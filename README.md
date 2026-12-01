@@ -75,7 +75,8 @@ gets its own.
 `confirm`, `text`, `secret` and `select` draw on stderr, so stdout stays for reports. While one
 waits, the live progress region is paused and program status is `blocked` (`permission` for
 `confirm`, `auth` for `secret`, `question` otherwise). A quit fails with `Terminal.QuitError` and
-leaves the session cancelled even when the caller catches it. They need `Prompt.Environment`,
+leaves the session cancelled even when the caller catches it. Without a TTY on stdin they fail
+with `PromptUnavailableError` before drawing anything, so callers can fall back to a flag. They need `Prompt.Environment`,
 which `BunServices.layer` provides.
 
 ## Scripts

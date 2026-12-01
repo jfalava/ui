@@ -2,7 +2,8 @@ import { Effect, Exit, FileSystem, Layer, Option, Path, Queue, Redacted, Termina
 import type { Cause } from "effect";
 import { describe, expect, it } from "vitest";
 
-import { confirm, secret, text } from "../src/cli/prompt.ts";
+import { confirm, PromptUnavailableError, secret, text } from "../src/cli/prompt.ts";
+import type { AskOptions } from "../src/cli/prompt.ts";
 import { createStatusSession, ProgramStatus } from "../src/cli/status.ts";
 import { makeUi, Style } from "../src/cli/style.ts";
 import { statusRecords } from "./support/osc.ts";
@@ -18,9 +19,10 @@ const typed = (value: string) => value.split("").map((character) => key(characte
 /** Runs `prompt` against scripted keys; the queue ends after them, as closed input does. */
 const answer = <A, E>(
   prompt: (
-    stream: NodeJS.WriteStream,
+    io: AskOptions,
   ) => Effect.Effect<A, E, Terminal.Terminal | FileSystem.FileSystem | Path.Path>,
   keys: readonly Terminal.UserInput[],
+  isTTY = true,
 ) => {
   let drawn = "";
   let status = "";
@@ -47,7 +49,7 @@ const answer = <A, E>(
   });
 
   return Effect.runPromise(
-    Effect.exit(prompt(stream)).pipe(
+    Effect.exit(prompt({ stream, input: { isTTY } })).pipe(
       Effect.provide(
         Layer.mergeAll(
           FileSystem.layerNoop({}),
@@ -74,7 +76,7 @@ const answer = <A, E>(
 describe("prompts", () => {
   it("draw on the given stream with the glyph set and block the status while waiting", async () => {
     const { value, drawn, records } = await answer(
-      (stream) => confirm("Apply 3 changes?", { stream }),
+      (io) => confirm("Apply 3 changes?", io),
       [key("y", "y")],
     );
 
@@ -92,15 +94,22 @@ describe("prompts", () => {
 
   it("returns the default text on Enter and validates", async () => {
     const accepted = await answer(
-      (stream) => text("Profile", { stream, default: "laptop" }),
+      (io) => text("Profile", { ...io, default: "laptop" }),
       [key("enter")],
     );
     expect(accepted.value).toBe("laptop");
 
+    // The default is an editable pre-fill: typed text edits it rather than replacing it.
+    const edited = await answer(
+      (io) => text("Profile", { ...io, default: "lap" }),
+      [...typed("top"), key("enter")],
+    );
+    expect(edited.value).toBe("laptop");
+
     const validated = await answer(
-      (stream) =>
+      (io) =>
         text("Port", {
-          stream,
+          ...io,
           validate: (value) =>
             /^\d+$/.test(value) ? Effect.succeed(value) : Effect.fail("Enter a number."),
         }),
@@ -112,7 +121,7 @@ describe("prompts", () => {
 
   it("masks secrets and reports auth", async () => {
     const { value, drawn, records } = await answer(
-      (stream) => secret("Token", { stream }),
+      (io) => secret("Token", io),
       [...typed("hunter2"), key("enter")],
     );
 
@@ -122,10 +131,29 @@ describe("prompts", () => {
   });
 
   it("fails with QuitError when input ends and leaves the session cancelled", async () => {
-    const { exit, session } = await answer((stream) => confirm("Continue?", { stream }), []);
+    const { exit, session } = await answer((io) => confirm("Continue?", io), []);
 
     expect(Exit.isFailure(exit)).toBe(true);
     expect(String(Exit.isFailure(exit) && exit.cause)).toContain("QuitError");
     expect(session.cancelled).toBe(true);
+  });
+
+  it("refuses to run without a TTY, before drawing or changing the status", async () => {
+    const { exit, drawn, records, session } = await answer(
+      (io) => confirm("Continue?", io),
+      [key("y", "y")],
+      false,
+    );
+
+    expect(Exit.isFailure(exit) && String(exit.cause)).toContain("needs an interactive terminal");
+    expect(
+      Exit.isFailure(exit) &&
+        exit.cause.reasons.some(
+          (reason) => "error" in reason && reason.error instanceof PromptUnavailableError,
+        ),
+    ).toBe(true);
+    expect(drawn).toBe("");
+    expect(records.map((record) => record.state)).toEqual(["working"]);
+    expect(session.cancelled).toBe(false);
   });
 });

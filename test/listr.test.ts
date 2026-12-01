@@ -235,6 +235,8 @@ describe("hierarchical terminal output", () => {
       ["manifold: Search MangaNato 75%", "75"],
       ["manifold: Search MangaNato 100%", "100"],
       ["manifold: Push entries", undefined],
+      // The run hands back the phase from before it.
+      ["manifold: Working", undefined],
     ]);
   });
 

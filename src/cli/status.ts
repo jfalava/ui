@@ -160,6 +160,8 @@ export interface StatusSession {
   readonly cancelled: boolean;
   /** Starts reporting with `Working`. `command` (such as `nix switch`) prefixes each `msg`. */
   begin(command?: string): void;
+  /** The current phase label, `Working` until one is set. */
+  readonly phaseLabel: string;
   /** Starts reporting. A new label drops the previous percentage. */
   phase(label: string): void;
   /** Percentage of the current phase; a zero or non-finite total reports indeterminate. */
@@ -280,6 +282,9 @@ export const createStatusSession = (options: StatusSessionOptions): StatusSessio
   return {
     get cancelled() {
       return cancelled;
+    },
+    get phaseLabel() {
+      return phase;
     },
     begin(name) {
       if (closed || begun) {
@@ -415,6 +420,7 @@ export const makeStatusSession = Effect.fnUntraced(function* (config: StatusConf
 /** Reports nothing; alerts still ring bells on a TTY stderr. */
 const inertSession = (): StatusSession => ({
   cancelled: false,
+  phaseLabel: "Working",
   begin: () => undefined,
   phase: () => undefined,
   progress: () => undefined,

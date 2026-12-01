@@ -297,6 +297,9 @@ export const createProgress = (
   let announced = false;
   let finished = false;
   let item = "";
+  // The phase to hand back when this region finishes, so a later prompt does not resume it.
+  const previousPhase = options.status?.phaseLabel;
+  let phased = false;
 
   const update = (label: string) => {
     if (finished || operationCount === 0) {
@@ -304,6 +307,7 @@ export const createProgress = (
     }
 
     options.status?.phase(title);
+    phased = true;
 
     if (operationCount !== undefined) {
       options.status?.progress(attempted, operationCount);
@@ -361,8 +365,20 @@ export const createProgress = (
         );
       }),
     finish: () => {
+      if (finished) {
+        return;
+      }
+
       finished = true;
       live.finish();
+
+      if (
+        phased &&
+        previousPhase !== undefined &&
+        options.status?.phaseLabel === terminalText(title)
+      ) {
+        options.status.phase(previousPhase);
+      }
     },
   };
 };

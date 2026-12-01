@@ -35,6 +35,7 @@ export class ProgressRenderer implements ListrRenderer {
   static rendererOptions: ProgressRendererOptions = {};
   static rendererTaskOptions = {};
   private live: LiveProgress | undefined;
+  private previousPhase: string | undefined;
   private active: RenderTask | undefined;
   private item = "";
   private detail = "";
@@ -54,6 +55,7 @@ export class ProgressRenderer implements ListrRenderer {
   }
 
   render(): void {
+    this.previousPhase = this.options.status?.phaseLabel;
     this.live = new LiveProgress({ ...this.options, output: this.output });
     this.subscribe(this.tasks);
   }
@@ -63,6 +65,11 @@ export class ProgressRenderer implements ListrRenderer {
     this.live?.finish();
     this.disposers.forEach((dispose) => dispose());
     this.disposers = [];
+
+    // Hand back the phase from before the run, so a later prompt does not resume a task's.
+    if (this.active !== undefined && this.previousPhase !== undefined) {
+      this.options.status?.phase(this.previousPhase);
+    }
   }
 
   private draw(task: RenderTask): void {

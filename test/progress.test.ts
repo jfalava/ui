@@ -2,7 +2,7 @@ import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 
 import { Output, TerminalOutput, writeOutput } from "../src/cli/output.ts";
-import { withProgress } from "../src/cli/progress.ts";
+import { withActivity, withProgress } from "../src/cli/progress.ts";
 import { createStatusSession, ProgramStatus } from "../src/cli/status.ts";
 import { makeUi, Style } from "../src/cli/style.ts";
 import { statusRecords } from "./support/osc.ts";
@@ -45,6 +45,8 @@ describe("withProgress", () => {
       "33",
       "66",
       "100",
+      // The phase from before the region comes back, without a percentage.
+      undefined,
     ]);
   });
 
@@ -68,5 +70,35 @@ describe("writeOutput", () => {
     stream.destroy();
 
     expect(written).toBe("ok]0;pwned\n");
+  });
+});
+
+describe("program status phases", () => {
+  it("hands the phase back when an activity ends, so a later prompt does not resume it", async () => {
+    let status = "";
+    const stream = new TerminalStream(80, () => undefined, false);
+    const session = createStatusSession({
+      app: "app",
+      output: { isTTY: true, write: (chunk) => (status += chunk) },
+    });
+    session.phase("Configuring");
+
+    await Effect.runPromise(
+      withActivity("Loading registry", Effect.void, { stream }).pipe(
+        Effect.provideService(ProgramStatus, session),
+        Effect.provideService(Output, new TerminalOutput()),
+      ),
+    );
+    session.blocked("question", "Profile?");
+    session.resume();
+    stream.destroy();
+
+    expect(statusRecords(status).map((record) => record.title)).toEqual([
+      "app: Configuring",
+      "app: Loading registry",
+      "app: Configuring",
+      "app: Profile?",
+      "app: Configuring",
+    ]);
   });
 });

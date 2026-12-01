@@ -3,7 +3,7 @@
  * current glyph set, with the live progress region paused and program status `blocked` while
  * they wait.
  */
-import { Effect, Terminal } from "effect";
+import { Data, Effect, Terminal } from "effect";
 import { Prompt } from "effect/cli";
 import type { Redacted } from "effect";
 
@@ -47,23 +47,46 @@ export interface AskOptions {
   readonly label?: string | undefined;
   /** Where the prompt draws. Default: stderr. */
   readonly stream?: NodeJS.WriteStream | undefined;
+  /** Where answers come from; the prompt runs only when it is a TTY. Default: stdin. */
+  readonly input?: { readonly isTTY?: boolean | undefined } | undefined;
 }
+
+/**
+ * The prompt could not run because its input is not a terminal, such as piped stdin or CI.
+ * Nothing was drawn and program status is unchanged; callers fall back or ask for a flag.
+ */
+export class PromptUnavailableError extends Data.TaggedError("PromptUnavailableError")<{
+  readonly message: string;
+}> {}
 
 /** The caller's options, with this prompt's kind and label where the caller set none. */
 const askOptions = (options: AskOptions, kind: BlockedKind, label: string): AskOptions => ({
   kind: options.kind ?? kind,
   label: options.label ?? label,
   stream: options.stream,
+  input: options.input,
 });
 
 /**
- * Runs `prompt` on stderr. A prompt quit fails with `Terminal.QuitError` and leaves the program
+ * Runs `prompt` on stderr. Without a TTY on the input it fails with `PromptUnavailableError`
+ * before drawing anything. A prompt quit fails with `Terminal.QuitError` and leaves the program
  * status cancelled, even when the caller catches it.
  */
 export const ask = <A>(
   prompt: Prompt.Prompt<A>,
   options: AskOptions = {},
-): Effect.Effect<A, Terminal.QuitError, Prompt.Environment> =>
+): Effect.Effect<A, Terminal.QuitError | PromptUnavailableError, Prompt.Environment> =>
+  Effect.gen(function* () {
+    if ((options.input ?? process.stdin).isTTY !== true) {
+      return yield* new PromptUnavailableError({
+        message: `${options.label ?? "This prompt"} needs an interactive terminal.`,
+      });
+    }
+
+    return yield* run(prompt, options);
+  });
+
+const run = <A>(prompt: Prompt.Prompt<A>, options: AskOptions) =>
   Effect.gen(function* () {
     const terminal = yield* Terminal.Terminal;
     const ui = yield* Style;
@@ -91,7 +114,7 @@ export const confirm = (
   );
 
 export interface TextOptions extends AskOptions {
-  /** The Enter answer. */
+  /** Pre-filled, editable answer: Enter accepts it as is, and typing edits it. */
   readonly default?: string | undefined;
   /** Fails with the message to show, or succeeds with the value to return. */
   readonly validate?: ((value: string) => Effect.Effect<string, string>) | undefined;
@@ -113,8 +136,11 @@ export const text = (message: string, options: TextOptions = {}) =>
 export const secret = (
   message: string,
   options: AskOptions = {},
-): Effect.Effect<Redacted.Redacted, Terminal.QuitError, Prompt.Environment> =>
-  ask(Prompt.Password({ message }), askOptions(options, "auth", message));
+): Effect.Effect<
+  Redacted.Redacted,
+  Terminal.QuitError | PromptUnavailableError,
+  Prompt.Environment
+> => ask(Prompt.Password({ message }), askOptions(options, "auth", message));
 
 /** Asks for one of `choices`. */
 export const select = <const A>(
