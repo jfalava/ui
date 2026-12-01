@@ -26,12 +26,29 @@ describe("ui", () => {
 
   it("keeps every status glyph one cell wide so continuation lines align", () => {
     for (const glyphs of Object.values(glyphSets)) {
-      const { ellipsis: _ellipsis, ...single } = glyphs;
-
-      for (const glyph of Object.values(single)) {
-        expect(stringWidth(glyph), glyph).toBe(1);
+      for (const key of [
+        "success",
+        "failure",
+        "info",
+        "note",
+        "warning",
+        "error",
+        "activity",
+        "item",
+        "detail",
+      ] as const) {
+        expect(stringWidth(glyphs[key]), glyphs[key]).toBe(1);
       }
     }
+  });
+
+  it("writes machine-memory's failure headline and hint", () => {
+    const ui = makeUi({ glyphs: "ascii", color: false });
+
+    expect([ui.failed("remote setup failed"), ui.hint("Pass --url.")]).toEqual([
+      "x remote setup failed",
+      "  Hint  Pass --url.",
+    ]);
   });
 
   it("colours only when asked", () => {

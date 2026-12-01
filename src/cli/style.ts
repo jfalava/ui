@@ -28,9 +28,18 @@ export interface Glyphs {
   readonly ellipsis: string;
   /** An empty value, such as a blank table cell. */
   readonly none: string;
+  /** Prompt choices and answers. */
+  readonly pointer: string;
+  readonly pointerSmall: string;
+  readonly checkboxOn: string;
+  readonly checkboxOff: string;
+  readonly arrowUp: string;
+  readonly arrowDown: string;
+  /** Table borders use Unicode box drawing rather than `+`, `-` and `|`. */
+  readonly boxDrawing: boolean;
 }
 
-/** Every glyph is one terminal cell wide, so continuation lines indent by four columns. */
+/** Status glyphs are one terminal cell wide, so continuation lines indent by four columns. */
 export const glyphSets: Readonly<Record<GlyphSetName, Glyphs>> = {
   nerd: {
     success: "✓",
@@ -47,6 +56,13 @@ export const glyphSets: Readonly<Record<GlyphSetName, Glyphs>> = {
     barIncomplete: "─",
     ellipsis: "…",
     none: "—",
+    pointer: "❯",
+    pointerSmall: "›",
+    checkboxOn: "󰄲",
+    checkboxOff: "󰄱",
+    arrowUp: "↑",
+    arrowDown: "↓",
+    boxDrawing: true,
   },
   unicode: {
     success: "✓",
@@ -63,6 +79,13 @@ export const glyphSets: Readonly<Record<GlyphSetName, Glyphs>> = {
     barIncomplete: "─",
     ellipsis: "…",
     none: "—",
+    pointer: "❯",
+    pointerSmall: "›",
+    checkboxOn: "☒",
+    checkboxOff: "☐",
+    arrowUp: "↑",
+    arrowDown: "↓",
+    boxDrawing: true,
   },
   ascii: {
     success: "+",
@@ -79,6 +102,13 @@ export const glyphSets: Readonly<Record<GlyphSetName, Glyphs>> = {
     barIncomplete: "-",
     ellipsis: "...",
     none: "-",
+    pointer: ">",
+    pointerSmall: ">",
+    checkboxOn: "[x]",
+    checkboxOff: "[ ]",
+    arrowUp: "^",
+    arrowDown: "v",
+    boxDrawing: false,
   },
 };
 
@@ -93,6 +123,8 @@ export interface StyleOptions {
 
 export interface Ui {
   readonly glyphs: Glyphs;
+  /** Whether this style writes colour; prompts and help follow it. */
+  readonly color: boolean;
   readonly colors: Colors;
   success(message: string): string;
   key(value: string): string;
@@ -104,6 +136,10 @@ export interface Ui {
   note(message: string): string;
   warning(message: string): string;
   error(message: string): string;
+  /** A failed command's headline, such as `✗ remote setup failed`. */
+  failed(title: string): string;
+  /** `  Hint  <text>`, the next step after a failure. */
+  hint(text: string): string;
 }
 
 const statusLine = (icon: string, color: (value: string) => string, message: string): string =>
@@ -117,10 +153,12 @@ const statusLine = (icon: string, color: (value: string) => string, message: str
 export const makeUi = (options: StyleOptions = {}): Ui => {
   const glyphs =
     typeof options.glyphs === "object" ? options.glyphs : glyphSets[options.glyphs ?? "nerd"];
-  const colors = pc.createColors(options.color ?? pc.isColorSupported);
+  const color = options.color ?? pc.isColorSupported;
+  const colors = pc.createColors(color);
 
   return {
     glyphs,
+    color,
     colors,
     success: (message) => `${colors.green(glyphs.success)} ${message}`,
     key: (value) => colors.cyan(value),
@@ -131,6 +169,8 @@ export const makeUi = (options: StyleOptions = {}): Ui => {
     note: (message) => statusLine(glyphs.note, colors.blue, message),
     warning: (message) => statusLine(glyphs.warning, colors.yellow, message),
     error: (message) => statusLine(glyphs.error, colors.red, message),
+    failed: (title) => colors.red(colors.bold(`${glyphs.failure} ${title}`)),
+    hint: (text) => `  ${colors.dim("Hint")}  ${text}`,
   };
 };
 

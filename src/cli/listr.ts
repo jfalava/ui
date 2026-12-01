@@ -7,7 +7,8 @@ import { Data, Effect } from "effect";
 import { Listr, ListrTaskEventType, ListrTaskState } from "listr2";
 import type { ListrRenderer, ListrRendererTask, ListrTask } from "listr2";
 
-import { barLine, LiveProgress, progressContext, TerminalOutput } from "./progress.ts";
+import { TerminalOutput } from "./output.ts";
+import { barLine, LiveProgress, progressContext } from "./progress.ts";
 import type { ProgressOptions } from "./progress.ts";
 import { terminalText } from "./sanitize.ts";
 // oxlint-disable-next-line anti-slop-effect/no-service-constructor-imports -- listr2 callbacks pass no Style; makeUi() is the same default Style provides.

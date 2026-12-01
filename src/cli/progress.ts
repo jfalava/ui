@@ -1,66 +1,24 @@
 /**
  * @effect-diagnostics nodeBuiltinImport:off — ANSI-aware width math for the live region.
  *
- * A live progress region on stderr that replaces its rows in place, and retained output that
- * clears the region before it is written so the two never interleave.
+ * A live progress region on stderr that replaces its rows in place, drawn through the
+ * invocation's `TerminalOutput` so retained output never interleaves with it.
  */
 import { stripVTControlCharacters } from "node:util";
 
 import cliProgress from "cli-progress";
 import cliTruncate from "cli-truncate";
-import { Context, Effect } from "effect";
+import { Effect } from "effect";
 import stringWidth from "string-width";
 
-import { retainedOutput, terminalText } from "./sanitize.ts";
+import { Output, TerminalOutput } from "./output.ts";
+import type { LiveRegion } from "./output.ts";
+import { terminalText } from "./sanitize.ts";
 import { ProgramStatus } from "./status.ts";
 import type { StatusSession } from "./status.ts";
 // oxlint-disable-next-line anti-slop-effect/no-service-constructor-imports -- Promise callers pass no Style; makeUi() is the same default Style provides.
 import { makeUi, Style } from "./style.ts";
 import type { Ui } from "./style.ts";
-
-/**
- * One terminal: the live region that currently owns it, and retained writes around that
- * region. Use one per invocation; `Output` provides it to Effect code.
- */
-export class TerminalOutput {
-  #active: LiveProgress | undefined;
-
-  get active(): LiveProgress | undefined {
-    return this.#active;
-  }
-
-  /** A new region replaces the previous owner. */
-  claim(live: LiveProgress): void {
-    if (this.#active !== live) {
-      this.#active?.finish();
-      this.#active = live;
-    }
-  }
-
-  release(live: LiveProgress): void {
-    if (this.#active === live) {
-      this.#active = undefined;
-    }
-  }
-
-  /** Clears the live region, writes sanitized retained text, then redraws the region. */
-  write(message: string, stream: NodeJS.WriteStream = process.stdout): void {
-    const current = this.#active;
-    current?.pause();
-    stream.write(retainedOutput(message));
-    current?.resume();
-  }
-
-  /** Invocation finalizer: stops the live region and restores the cursor. */
-  finish(): void {
-    this.#active?.finish();
-  }
-}
-
-/** The invocation's terminal output. The default is process-wide, as the terminal is. */
-export const Output = Context.Reference<TerminalOutput>("@jfalava/ui/cli/progress/Output", {
-  defaultValue: () => new TerminalOutput(),
-});
 
 export interface ProgressOptions {
   /** Where the live region draws. Default: stderr. */
@@ -74,7 +32,7 @@ export interface ProgressOptions {
 }
 
 /** One cli-progress owner for all live rows, never one renderer per callback. */
-export class LiveProgress {
+export class LiveProgress implements LiveRegion {
   private container: cliProgress.MultiBar | undefined;
   private bars: ReturnType<cliProgress.MultiBar["create"]>[] = [];
   private lines: string[] = [];
@@ -250,21 +208,6 @@ export class LiveProgress {
     this.output.release(this);
   }
 }
-
-/** Retained text through the invocation's output, which clears the live region first. */
-export const writeOutput = (message: string, stream?: NodeJS.WriteStream) =>
-  Effect.flatMap(Output, (output) => Effect.sync(() => output.write(message, stream)));
-
-/** Pauses the live region while another renderer, such as a prompt, owns the terminal. */
-export const withProgressPaused = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-  Effect.flatMap(Output, (output) =>
-    Effect.suspend(() => {
-      const current = output.active;
-      current?.pause();
-
-      return effect.pipe(Effect.ensuring(Effect.sync(() => current?.resume())));
-    }),
-  );
 
 export const fmtDuration = (ms: number): string => {
   const s = Math.round(ms / 1000);

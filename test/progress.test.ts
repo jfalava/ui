@@ -1,7 +1,8 @@
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 
-import { Output, TerminalOutput, withProgress, writeOutput } from "../src/cli/progress.ts";
+import { Output, TerminalOutput, writeOutput } from "../src/cli/output.ts";
+import { withProgress } from "../src/cli/progress.ts";
 import { createStatusSession, ProgramStatus } from "../src/cli/status.ts";
 import { makeUi, Style } from "../src/cli/style.ts";
 import { statusRecords } from "./support/osc.ts";

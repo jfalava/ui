@@ -29,7 +29,13 @@
     "plugins": [
       {
         "name": "@effect/language-service",
-        "allowedUnstableApis": ["effect/Terminal"]
+        "allowedUnstableApis": [
+          "effect/Terminal",
+          "effect/cli",
+          "effect/FileSystem",
+          "effect/Path",
+          "@effect/platform-bun/BunServices"
+        ]
       }
     ]
   },

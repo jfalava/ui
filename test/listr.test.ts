@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { createRun, makePhaseReporter, runTasks } from "../src/cli/listr.ts";
 import type { ReporterTask } from "../src/cli/listr.ts";
-import { Output, TerminalOutput } from "../src/cli/progress.ts";
+import { Output, TerminalOutput } from "../src/cli/output.ts";
 import { createStatusSession, ProgramStatus } from "../src/cli/status.ts";
 import { makeUi } from "../src/cli/style.ts";
 import { required, statusRecords } from "./support/osc.ts";
