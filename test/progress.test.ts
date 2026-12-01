@@ -1,0 +1,71 @@
+import { Effect } from "effect";
+import { describe, expect, it } from "vitest";
+
+import { Output, TerminalOutput, withProgress, writeOutput } from "../src/cli/progress.ts";
+import { createStatusSession, ProgramStatus } from "../src/cli/status.ts";
+import { makeUi, Style } from "../src/cli/style.ts";
+import { statusRecords } from "./support/osc.ts";
+import { TerminalStream } from "./support/terminal-stream.ts";
+
+describe("withProgress", () => {
+  it("announces once off a TTY, keeps logs and reports each finished operation", async () => {
+    let written = "";
+    let status = "";
+    const stream = new TerminalStream(80, (text) => (written += text), false);
+    const session = createStatusSession({
+      app: "app",
+      output: { isTTY: true, write: (chunk) => (status += chunk) },
+    });
+
+    await Effect.runPromise(
+      withProgress(
+        "Copy",
+        3,
+        (progress) =>
+          Effect.forEach(["a", "b", "c"], (name) =>
+            progress.track(
+              `Copying ${name}`,
+              Effect.sync(() => progress.log(`copied ${name}\u001b[2J\n`)),
+            ),
+          ),
+        { stream },
+      ).pipe(
+        Effect.provideService(ProgramStatus, session),
+        Effect.provideService(Style, makeUi({ glyphs: "ascii", color: false })),
+        Effect.provideService(Output, new TerminalOutput()),
+      ),
+    );
+    stream.destroy();
+
+    expect(written).toBe("* Copy (3 operations)\ncopied a[2J\ncopied b[2J\ncopied c[2J\n");
+    expect(statusRecords(status).map((record) => record.progress)).toEqual([
+      undefined,
+      "0",
+      "33",
+      "66",
+      "100",
+    ]);
+  });
+
+  it("draws nothing for zero operations", async () => {
+    let written = "";
+    const stream = new TerminalStream(80, (text) => (written += text), false);
+
+    await Effect.runPromise(withProgress("Empty", 0, () => Effect.void, { stream }));
+    stream.destroy();
+
+    expect(written).toBe("");
+  });
+});
+
+describe("writeOutput", () => {
+  it("sanitizes retained text on the chosen stream", async () => {
+    let written = "";
+    const stream = new TerminalStream(80, (text) => (written += text), false);
+
+    await Effect.runPromise(writeOutput("ok\u001b]0;pwned\u0007\n", stream));
+    stream.destroy();
+
+    expect(written).toBe("ok]0;pwned\n");
+  });
+});
