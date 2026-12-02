@@ -2,6 +2,8 @@ import { readdirSync, readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
+import tokens from "../tokens.json" with { type: "json" };
+
 const read = (name: string) => readFileSync(new URL(`../${name}`, import.meta.url), "utf8");
 
 /** The custom properties declared in the first block that `selector` opens. */
@@ -59,5 +61,26 @@ describe("plain CSS", () => {
       }),
     );
     expect(unknown).toEqual([]);
+  });
+});
+
+describe("tokens.json", () => {
+  // Expected hexes come from outside this package: Tailwind's palette publishes the same oklch
+  // values with these sRGB hexes (indigo-600, indigo-400, neutral-900), and the docs sites' web
+  // manifests carry #4f39f6 as the brand's theme colour.
+  it("converts oklch to the sRGB hex other tools publish for it", () => {
+    expect(tokens.color.light.primary.hex).toBe("#4f39f6");
+    expect(tokens.color.dark.primary.hex).toBe("#7c86ff");
+    expect(tokens.color.light.foreground.hex).toBe("#171717");
+    expect(tokens.color.light.background.hex).toBe("#ffffff");
+  });
+
+  it("keeps alpha as a fourth byte and hex values as they are", () => {
+    expect(tokens.color.dark.border).toEqual({ css: "oklch(1 0 0 / 12%)", hex: "#ffffff1f" });
+    expect(tokens.color.dark.stage.hex).toBe("#0e1116");
+  });
+
+  it("gives dark mode every colour light mode has", () => {
+    expect(Object.keys(tokens.color.dark)).toEqual(Object.keys(tokens.color.light));
   });
 });

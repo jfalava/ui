@@ -12,5 +12,13 @@ export default defineConfig({
   insertFinalNewline: true,
   sortPackageJson: { sortScripts: true },
   // astro/nimbus/ is Cloudflare's code, copied unchanged by astro/scripts/sync-nimbus.ts.
-  ignorePatterns: ["node_modules/**", "dist/**", "astro/nimbus/**"],
+  // brand's JSON files are written by brand/scripts/tokens.ts, and tokens:check compares them byte
+  // for byte with its output.
+  ignorePatterns: [
+    "node_modules/**",
+    "dist/**",
+    "astro/nimbus/**",
+    "brand/tokens.json",
+    "brand/tailwind-merge.json",
+  ],
 });

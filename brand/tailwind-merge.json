@@ -1,0 +1,15 @@
+{
+  "extend": {
+    "classGroups": {
+      "font-size": [
+        {
+          "text": [
+            "label",
+            "kbd",
+            "kbd-xs"
+          ]
+        }
+      ]
+    }
+  }
+}

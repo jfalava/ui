@@ -1,7 +1,7 @@
 {
   "name": "@jfalava/ui-brand",
   "version": "0.3.0",
-  "description": "jfalava's brand in plain CSS, with no dependencies: colour, radius, type and font tokens, element defaults, type roles and layout classes, the IBM Plex Sans, Zilla Slab and Google Sans Code webfonts (OFL-1.1), and an optional Tailwind CSS v4 theme.",
+  "description": "jfalava's brand in plain CSS, with no dependencies: colour, radius, type and font tokens (also as JSON with hex values), element defaults, type roles and layout classes, the IBM Plex Sans, Zilla Slab and Google Sans Code webfonts plus IBM Plex Sans TTFs for image rendering (OFL-1.1), an optional Tailwind CSS v4 theme and its tailwind-merge config.",
   "license": "MIT AND OFL-1.1",
   "repository": {
     "type": "git",
@@ -15,7 +15,10 @@
     "base.css",
     "classes.css",
     "tailwind.css",
+    "tokens.json",
+    "tailwind-merge.json",
     "fonts",
+    "ttf",
     "LICENSES"
   ],
   "type": "module",
@@ -33,7 +36,10 @@
     "./base.css": "./base.css",
     "./classes.css": "./classes.css",
     "./tailwind.css": "./tailwind.css",
+    "./tokens.json": "./tokens.json",
+    "./tailwind-merge.json": "./tailwind-merge.json",
     "./fonts/*": "./fonts/*",
+    "./ttf/*": "./ttf/*",
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -41,13 +47,15 @@
   },
   "scripts": {
     "build:npm": "rm -f *.tgz && bun pm pack --ignore-scripts --quiet",
-    "check": "bun run lint && bun run format:check && bun run typecheck && bun run test",
+    "check": "bun run lint && bun run format:check && bun run typecheck && bun run test && bun run tokens:check",
     "fix": "bun run lint:fix && bun run format",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "lint": "oxlint --type-aware --type-check --report-unused-disable-directives-severity=error",
     "lint:fix": "oxlint --type-aware --type-check --report-unused-disable-directives-severity=error --fix",
     "test": "vitest run",
+    "tokens": "bun scripts/tokens.ts",
+    "tokens:check": "bun scripts/tokens.ts --check",
     "typecheck": "effect-tsgo tsrs --noEmit"
   },
   "devDependencies": {

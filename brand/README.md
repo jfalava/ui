@@ -35,9 +35,38 @@ own styles, import it into a cascade layer: `@import "@jfalava/ui-brand" layer(b
 Tailwind's base and components layers, so a utility on an element overrides a role. jfa.dev's
 own Tailwind classes compute the same styles with this file as with jfa.dev's.
 
+Merging classes with tailwind-merge or [cn](https://github.com/shadcn-ui/cn) needs the brand's
+custom text sizes, or `cn("text-kbd text-primary")` reads `text-kbd` as a colour and drops it:
+
+```ts
+import { createCn } from "cn/config"; // or extendTailwindMerge from "tailwind-merge"
+import merge from "@jfalava/ui-brand/tailwind-merge.json" with { type: "json" };
+
+export const cn = createCn(merge);
+```
+
+## Outside CSS
+
+`tokens.json` holds the same tokens for what cannot read CSS: web manifests, OG image renderers,
+terminals and other languages. Each colour has its CSS value and an sRGB hex (`#rrggbbaa` when it
+has alpha); `color.dark` is the full dark set. Fonts give the family and the CSS stack.
+
+```ts
+import tokens from "@jfalava/ui-brand/tokens.json" with { type: "json" };
+
+tokens.color.light.primary.hex; // "#4f39f6", for a manifest's theme_color
+```
+
+`ttf/` holds IBM Plex Sans Regular, SemiBold and Bold as static TTF, from IBM's
+`@ibm/plex-sans@1.3.6` release, for renderers such as Satori and canvaskit that read neither woff2
+nor variable fonts.
+
+`tokens.css` is the source: after changing it, run `bun run tokens` to rewrite `tokens.json` and
+`tailwind-merge.json`; `bun run check` fails while they are out of date.
+
 ## Fonts
 
 `fonts.css` names its files relative to itself (`./fonts/...`), so build with a bundler that
 rewrites CSS URLs, such as Vite (which Astro and `@tailwindcss/vite` use). The Tailwind CLI inlines
-the file without rewriting them. The fonts are under the SIL Open Font License 1.1, with the texts
-in `LICENSES/`; the rest of the package is MIT.
+the file without rewriting them. The fonts, in `fonts/` and `ttf/`, are under the SIL Open Font
+License 1.1, with the texts in `LICENSES/`; the rest of the package is MIT.
