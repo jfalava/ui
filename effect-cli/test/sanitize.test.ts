@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { retainedOutput, terminalText, utf8Length } from "../src/cli/sanitize.ts";
+import { retainedOutput, terminalText, utf8Length } from "../src/sanitize.ts";
 
 describe("terminalText", () => {
   it("replaces C0, DEL, C1 and bidi overrides and collapses whitespace", () => {

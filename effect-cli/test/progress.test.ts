@@ -1,10 +1,10 @@
 import { Effect } from "effect";
 import { describe, expect, it, vi } from "vitest";
 
-import { Output, TerminalOutput, writeOutput } from "../src/cli/output.ts";
-import { LiveProgress, withActivity, withProgress } from "../src/cli/progress.ts";
-import { createStatusSession, ProgramStatus } from "../src/cli/status.ts";
-import { makeUi, Style } from "../src/cli/style.ts";
+import { Output, TerminalOutput, writeOutput } from "../src/output.ts";
+import { LiveProgress, withActivity, withProgress } from "../src/progress.ts";
+import { createStatusSession, ProgramStatus } from "../src/status.ts";
+import { makeUi, Style } from "../src/style.ts";
 import { statusRecords } from "./support/osc.ts";
 import { TerminalStream } from "./support/terminal-stream.ts";
 

@@ -2,17 +2,16 @@
   "$schema": "./node_modules/@effect/tsgo/schema.json",
   "compilerOptions": {
     "lib": ["ES2024"],
-    "types": ["bun-types", "node"],
     "target": "ES2022",
     "module": "Preserve",
     "moduleDetection": "force",
     "moduleResolution": "bundler",
-    // Source imports end in `.ts`; `bun run build` rewrites them to `.js` in dist.
+    // Source imports end in `.ts`; each package's `build:npm` rewrites them to `.js` in dist.
     "allowImportingTsExtensions": true,
     "rewriteRelativeImportExtensions": true,
     "verbatimModuleSyntax": true,
     "isolatedModules": true,
-    // `bun run build` overrides this on the command line to emit dist.
+    // `build:npm` overrides this on the command line to emit dist.
     "noEmit": true,
 
     "strict": true,
@@ -25,6 +24,7 @@
     "noUnusedParameters": true,
     "exactOptionalPropertyTypes": true,
 
+    // Strict flags and the Effect plugin live here only; package tsconfigs set none.
     // Effect diagnostics. Without this entry typecheck passes a floating Effect.
     "plugins": [
       {
@@ -38,7 +38,5 @@
         ]
       }
     ]
-  },
-  // The build publishes dist/src only; tests and configs compile into dist beside it.
-  "include": ["*.ts", "src/**/*.ts", "test/**/*.ts"]
+  }
 }

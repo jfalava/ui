@@ -175,7 +175,7 @@ export const makeUi = (options: StyleOptions = {}): Ui => {
 };
 
 /** The invocation's style. Defaults to Nerd Font glyphs with detected colour. */
-export const Style = Context.Reference<Ui>("@jfalava/ui/cli/style/Style", {
+export const Style = Context.Reference<Ui>("@jfalava/ui-effect-cli/style/Style", {
   defaultValue: () => makeUi(),
 });
 

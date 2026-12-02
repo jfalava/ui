@@ -500,7 +500,7 @@ const inertSession = (): StatusSession => ({
 
 /** The invocation's session. Library code that runs outside `withProgramStatus` gets bells only. */
 export const ProgramStatus = Context.Reference<StatusSession>(
-  "@jfalava/ui/cli/status/ProgramStatus",
+  "@jfalava/ui-effect-cli/status/ProgramStatus",
   { defaultValue: inertSession },
 );
 

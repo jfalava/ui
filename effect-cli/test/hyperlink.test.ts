@@ -1,8 +1,8 @@
 import { ConfigProvider, Effect } from "effect";
 import { describe, expect, it } from "vitest";
 
-import { chunkText, hyperlink, hyperlinksEnabled } from "../src/cli/hyperlink.ts";
-import { retainedOutput } from "../src/cli/sanitize.ts";
+import { chunkText, hyperlink, hyperlinksEnabled } from "../src/hyperlink.ts";
+import { retainedOutput } from "../src/sanitize.ts";
 
 describe("hyperlink", () => {
   it("writes an OSC 8 link that retained output keeps", () => {

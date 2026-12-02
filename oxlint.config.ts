@@ -5,13 +5,33 @@ import { recommended } from "@effect/tsgo/oxlint-presets";
 import { defineConfig } from "oxlint";
 import type { DummyRuleMap, OxlintConfig } from "oxlint";
 
-// @cloudflare/oxlint-config is the base. `options` is root-only, so it is added back below.
+// @cloudflare/oxlint-config without its root-only options, which only the default export adds.
 const { options: presetOptions, ...preset } = cloudflare;
 
-// The anti-slop rules the preset does not carry. This package lists `effect`, so it loads the
-// Effect plugin too.
+// The anti-slop rules the preset does not carry. Absolute paths resolve the same from every
+// package config that spreads `base`.
 const antiSlop = fileURLToPath(import.meta.resolve("@jfalava/ts-standard/oxlint"));
-const antiSlopEffect = fileURLToPath(import.meta.resolve("@jfalava/ts-standard/oxlint/effect"));
+
+const antiSlopRules: DummyRuleMap = {
+  "anti-slop/no-module-mocking": "error",
+  "anti-slop/require-safety-comment-for-type-assertion": "error",
+};
+
+// Packages whose package.json lists `effect` add this plugin and its rules, and no others do:
+// its rules match code shape and would report code that is not Effect.
+export const antiSlopEffect = {
+  jsPlugin: {
+    name: "anti-slop-effect",
+    specifier: fileURLToPath(import.meta.resolve("@jfalava/ts-standard/oxlint/effect")),
+  },
+  rules: {
+    "anti-slop-effect/no-manual-effect-error-tag": "error",
+    "anti-slop-effect/no-manual-tag-comparison": "error",
+    "anti-slop-effect/no-manual-tagged-construction": "error",
+    "anti-slop-effect/no-service-constructor-imports": "error",
+    "anti-slop-effect/prefer-effect-match": "error",
+  } satisfies DummyRuleMap,
+};
 
 const plugins: NonNullable<OxlintConfig["plugins"]> = [
   ...(preset.plugins ?? []),
@@ -21,16 +41,6 @@ const plugins: NonNullable<OxlintConfig["plugins"]> = [
   "oxc",
   "import",
 ];
-
-const antiSlopRules: DummyRuleMap = {
-  "anti-slop/no-module-mocking": "error",
-  "anti-slop/require-safety-comment-for-type-assertion": "error",
-  "anti-slop-effect/no-manual-effect-error-tag": "error",
-  "anti-slop-effect/no-manual-tag-comparison": "error",
-  "anti-slop-effect/no-manual-tagged-construction": "error",
-  "anti-slop-effect/no-service-constructor-imports": "error",
-  "anti-slop-effect/prefer-effect-match": "error",
-};
 
 // Preset rules turned off for good, each with its reason.
 const policyRules: DummyRuleMap = {
@@ -49,19 +59,15 @@ const policyRules: DummyRuleMap = {
 // finding is fixed or disabled at its line with a reason. The map ends empty.
 const pendingRules: DummyRuleMap = {};
 
-// `bun run lint` passes `--type-aware --type-check`; the default export sets them too.
-export default defineConfig({
+// The shared base for package configs. Packages spread it; `extends` would drop env and overrides.
+export const base = defineConfig({
   ...preset,
   plugins: plugins.filter((plugin, index) => plugins.indexOf(plugin) === index),
-  jsPlugins: [
-    ...(preset.jsPlugins ?? []),
-    { name: "anti-slop", specifier: antiSlop },
-    { name: "anti-slop-effect", specifier: antiSlopEffect },
-  ],
+  jsPlugins: [...(preset.jsPlugins ?? []), { name: "anti-slop", specifier: antiSlop }],
   // The preset turns oxlint's correctness category off.
   categories: { correctness: "error" },
   env: { ...preset.env, builtin: true },
-  ignorePatterns: ["dist/**"],
+  ignorePatterns: ["**/dist/**"],
   rules: {
     ...preset.rules,
     ...recommended.rules,
@@ -69,6 +75,12 @@ export default defineConfig({
     ...policyRules,
     ...pendingRules,
   },
+});
+
+// Root-only options. Package lint scripts pass `--type-aware --type-check` and
+// `--report-unused-disable-directives-severity=error` on the command line instead.
+export default defineConfig({
+  ...base,
   options: {
     ...presetOptions,
     typeAware: true,

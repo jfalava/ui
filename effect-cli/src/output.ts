@@ -51,7 +51,7 @@ export class TerminalOutput {
 }
 
 /** The invocation's terminal output. The default is process-wide, as the terminal is. */
-export const Output = Context.Reference<TerminalOutput>("@jfalava/ui/cli/output/Output", {
+export const Output = Context.Reference<TerminalOutput>("@jfalava/ui-effect-cli/output/Output", {
   defaultValue: () => new TerminalOutput(),
 });
 

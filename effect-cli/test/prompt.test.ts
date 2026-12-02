@@ -9,10 +9,10 @@ import {
   PromptUnavailableError,
   secret,
   text,
-} from "../src/cli/prompt.ts";
-import type { AskOptions } from "../src/cli/prompt.ts";
-import { createStatusSession, ProgramStatus } from "../src/cli/status.ts";
-import { makeUi, Style } from "../src/cli/style.ts";
+} from "../src/prompt.ts";
+import type { AskOptions } from "../src/prompt.ts";
+import { createStatusSession, ProgramStatus } from "../src/status.ts";
+import { makeUi, Style } from "../src/style.ts";
 import { statusRecords } from "./support/osc.ts";
 import { TerminalStream } from "./support/terminal-stream.ts";
 

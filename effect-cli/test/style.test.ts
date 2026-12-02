@@ -2,8 +2,8 @@ import { ConfigProvider, Effect } from "effect";
 import stringWidth from "string-width";
 import { describe, expect, it } from "vitest";
 
-import { barLine } from "../src/cli/progress.ts";
-import { glyphSetConfig, glyphSets, makeUi } from "../src/cli/style.ts";
+import { barLine } from "../src/progress.ts";
+import { glyphSetConfig, glyphSets, makeUi } from "../src/style.ts";
 
 describe("ui", () => {
   it("indents status lines and aligns multiline details under the text", () => {

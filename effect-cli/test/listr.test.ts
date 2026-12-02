@@ -5,11 +5,11 @@ import { Terminal } from "@xterm/headless";
 import { Effect } from "effect";
 import { describe, expect, it, vi } from "vitest";
 
-import { createRun, makePhaseReporter, runTasks } from "../src/cli/listr.ts";
-import type { ReporterTask } from "../src/cli/listr.ts";
-import { Output, TerminalOutput } from "../src/cli/output.ts";
-import { createStatusSession, ProgramStatus } from "../src/cli/status.ts";
-import { makeUi } from "../src/cli/style.ts";
+import { createRun, makePhaseReporter, runTasks } from "../src/listr.ts";
+import type { ReporterTask } from "../src/listr.ts";
+import { Output, TerminalOutput } from "../src/output.ts";
+import { createStatusSession, ProgramStatus } from "../src/status.ts";
+import { makeUi } from "../src/style.ts";
 import { required, statusRecords } from "./support/osc.ts";
 import { TerminalStream } from "./support/terminal-stream.ts";
 

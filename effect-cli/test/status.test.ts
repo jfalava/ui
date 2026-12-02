@@ -14,8 +14,8 @@ import {
   ringBell,
   withInput,
   withProgramStatus,
-} from "../src/cli/status.ts";
-import type { ProgramStatusReport, StatusSessionOptions } from "../src/cli/status.ts";
+} from "../src/status.ts";
+import type { ProgramStatusReport, StatusSessionOptions } from "../src/status.ts";
 import { oscPayloads, statusRecords } from "./support/osc.ts";
 
 const encode = (report: ProgramStatusReport) => Effect.runPromise(encodeReport(report));
@@ -413,7 +413,7 @@ describe("withProgramStatus", () => {
 const statusSource = (source: string) => `
   import { BunRuntime } from '@effect/platform-bun';
   import { Effect, Fiber } from 'effect';
-  import { ProgramStatus, withProgramStatus } from './src/cli/status.ts';
+  import { ProgramStatus, withProgramStatus } from './src/status.ts';
   Object.defineProperty(process.stderr, 'isTTY', {value:true});
   process.env.TERM = 'xterm-256color';
   delete process.env.MANIFOLD_PROGRAM_STATUS;

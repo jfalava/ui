@@ -1,8 +1,8 @@
 import stringWidth from "string-width";
 import { describe, expect, it } from "vitest";
 
-import { makeUi } from "../src/cli/style.ts";
-import { compact, renderKeyValues, renderTable, wrapText } from "../src/cli/table.ts";
+import { makeUi } from "../src/style.ts";
+import { compact, renderKeyValues, renderTable, wrapText } from "../src/table.ts";
 
 const ascii = makeUi({ glyphs: "ascii", color: false });
 

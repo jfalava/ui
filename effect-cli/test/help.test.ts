@@ -4,7 +4,7 @@ import { Effect } from "effect";
 import { Argument, Command, Flag } from "effect/cli";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { commandHelpLayer } from "../src/cli/help.ts";
+import { commandHelpLayer } from "../src/help.ts";
 
 beforeEach(() => {
   vi.spyOn(console, "log").mockImplementation(() => undefined);

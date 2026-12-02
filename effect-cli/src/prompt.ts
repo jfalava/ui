@@ -39,7 +39,7 @@ export interface PromptIO {
 }
 
 /** Default: stdin decides, and prompts draw on stderr. */
-export const PromptIO = Context.Reference<PromptIO>("@jfalava/ui/cli/prompt/PromptIO", {
+export const PromptIO = Context.Reference<PromptIO>("@jfalava/ui-effect-cli/prompt/PromptIO", {
   defaultValue: () => ({ input: process.stdin, stream: process.stderr }),
 });
 
