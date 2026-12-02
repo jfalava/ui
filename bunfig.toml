@@ -16,4 +16,9 @@ minimumReleaseAgeExcludes = [
   "@effect/tsgo-linux-x64",
   "@effect/tsgo-win32-arm64",
   "@effect/tsgo-win32-x64",
+  # Effect releases in lockstep, and the packages here follow its latest the day it ships,
+  # with @effect/platform-bun's own dependency on the shared Node platform.
+  "effect",
+  "@effect/platform-bun",
+  "@effect/platform-node-shared",
 ]
