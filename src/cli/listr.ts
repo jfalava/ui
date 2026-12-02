@@ -242,15 +242,34 @@ export interface PhaseReporter {
   progress(done: number, total: number, counts?: readonly (readonly [string, number])[]): void;
 }
 
+interface ReporterListrTask {
+  readonly rendererOptions?: ProgressRendererOptions | undefined;
+  readonly listr?: { readonly parentTask?: ReporterListrTask | undefined } | undefined;
+}
+
 /** A listr2 task wrapper. Other renderers receive plain task output. */
 export interface ReporterTask {
   output: unknown;
-  readonly task?: { readonly rendererOptions?: ProgressRendererOptions | undefined } | undefined;
+  readonly task?: ReporterListrTask | undefined;
 }
+
+/**
+ * The run's renderer options. listr2 merges subtask options shallowly, so a subtask run given
+ * its own `rendererOptions` loses `outputs`; the run's options are then found on a parent task.
+ */
+const runOptions = (task: ReporterListrTask | undefined) => {
+  for (let current = task; current !== undefined; current = current.listr?.parentTask) {
+    if (current.rendererOptions?.outputs !== undefined) {
+      return current.rendererOptions;
+    }
+  }
+
+  return task?.rendererOptions;
+};
 
 export const makePhaseReporter = (task: ReporterTask): PhaseReporter => {
   let startedAt: number | undefined;
-  const options = task.task?.rendererOptions;
+  const options = runOptions(task.task);
   const output = task.task === undefined ? undefined : options?.outputs?.get(task.task);
   const ui = options?.ui ?? makeUi();
 

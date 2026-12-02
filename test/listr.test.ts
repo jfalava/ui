@@ -240,6 +240,43 @@ describe("hierarchical terminal output", () => {
     ]);
   });
 
+  it("keeps notes from a subtask run that sets its own renderer options", async () => {
+    const reports: string[] = [];
+    const stream = new TerminalStream(80, () => undefined, false);
+    const stdout = vi.spyOn(process.stdout, "write").mockImplementation((chunk) => {
+      reports.push(String(chunk));
+
+      return true;
+    });
+
+    try {
+      await createRun(
+        [
+          {
+            title: "Push entries",
+            task: (_ctx, task) =>
+              // listr2 merges subtask options shallowly, so these replace the run's renderer options.
+              task.newListr(
+                [
+                  {
+                    title: "Read markers",
+                    task: (_ctx, child) => makePhaseReporter(child).note("MARKERS 3 read"),
+                  },
+                ],
+                { rendererOptions: {} },
+              ),
+          },
+        ],
+        { stream },
+      ).run();
+    } finally {
+      stdout.mockRestore();
+      stream.destroy();
+    }
+
+    expect(reports.join("")).toContain("MARKERS 3 read");
+  });
+
   it("falls back to plain task output under another renderer", () => {
     const task: ReporterTask = { output: undefined };
     const reporter = makePhaseReporter(task);
