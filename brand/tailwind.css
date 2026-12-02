@@ -1,8 +1,8 @@
 /*
  * The brand as a Tailwind CSS v4 theme: colour, radius, font and text-size names for utilities
  * (`bg-background`, `text-primary`, `rounded-lg`, `font-serif`, `text-kbd` ...), and `dark:`
- * inside `.dark` (jfa.dev, shadcn) or `[data-mode="dark"]` (Nimbus). jfa.dev/common/src/styles.css
- * is the canon. The element defaults (base.css) and the type roles, layout classes and input
+ * inside `.dark` (jfa.dev, shadcn) or `[data-mode="dark"]` (Nimbus). jfa.dev imports this file as
+ * its whole theme. The element defaults (base.css) and the type roles, layout classes and input
  * defaults (classes.css) are plain CSS, imported here into Tailwind's base and components layers.
  *
  * Import it after `@import "tailwindcss";`, then add `@source` for your own components. The

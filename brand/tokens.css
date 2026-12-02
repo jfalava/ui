@@ -1,7 +1,7 @@
 /*
- * The brand's design tokens as plain CSS variables, for any framework. jfa.dev/common/src/styles.css
- * is the canon; the values here are its `:root` and `.dark` blocks and font stacks with a `--jfa-`
- * prefix, so they never collide with a site's own `--background` or Tailwind's `--font-sans`.
+ * The brand's design tokens as plain CSS variables, for any framework, and the source of every
+ * other format (tokens.json, tailwind-merge.json). Each has a `--jfa-` prefix, so they never
+ * collide with a site's own `--background` or Tailwind's `--font-sans`.
  *
  * Dark values apply on and under `.dark` (jfa.dev, shadcn) or `[data-mode="dark"]` (Nimbus). The
  * dark selectors have the same specificity as `:root` and come after it, so they win on <html>.

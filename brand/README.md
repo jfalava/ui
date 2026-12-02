@@ -1,8 +1,8 @@
 # @jfalava/ui-brand
 
 jfalava's brand in plain CSS, with no dependencies: colours, radius, type sizes, fonts, element
-defaults, type roles and layout classes. `jfa.dev/common/src/styles.css` and `fonts.css` are the
-canon; this package carries the same values.
+defaults, type roles and layout classes. This package is the brand's source: jfa.dev imports
+`tailwind.css` as its whole theme, and the Nimbus docs sites map `tokens.css` onto their own names.
 
 ## Without Tailwind
 
@@ -32,8 +32,7 @@ own styles, import it into a cascade layer: `@import "@jfalava/ui-brand" layer(b
 
 `tailwind.css` adds the theme names (`bg-background`, `text-primary`, `rounded-lg`, `font-serif`,
 `text-kbd` ...) and `dark:` under `.dark` or `[data-mode="dark"]`, and imports the plain files into
-Tailwind's base and components layers, so a utility on an element overrides a role. jfa.dev's
-own Tailwind classes compute the same styles with this file as with jfa.dev's.
+Tailwind's base and components layers, so a utility on an element overrides a role.
 
 Merging classes with tailwind-merge or [cn](https://github.com/shadcn-ui/cn) needs the brand's
 custom text sizes, or `cn("text-kbd text-primary")` reads `text-kbd` as a colour and drops it:
