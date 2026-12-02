@@ -1,6 +1,6 @@
 {
   "name": "@jfalava/ui-brand",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "jfalava's brand in plain CSS, with no dependencies: colour, radius, type and font tokens (also as JSON with hex values), element defaults, type roles and layout classes, the IBM Plex Sans, Zilla Slab and Google Sans Code webfonts plus IBM Plex Sans TTFs for image rendering (OFL-1.1), an optional Tailwind CSS v4 theme and its tailwind-merge config.",
   "license": "MIT AND OFL-1.1",
   "repository": {
