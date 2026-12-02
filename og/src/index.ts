@@ -13,6 +13,8 @@ import { Resvg } from "@resvg/resvg-js";
 import satori from "satori";
 import type { Font } from "satori";
 
+export { cardFile } from "./paths.ts";
+
 const WIDTH = 1200;
 const HEIGHT = 630;
 /** Where the art panel starts; the paper's edge waves between here and 8px to the right. */
@@ -134,10 +136,12 @@ const block = (style: Style, text: string, lines: number, width = COLUMN): CardN
 const EMOJI = /\p{Extended_Pictographic}\uFE0F?/gu;
 
 export interface ShareCardSite {
-  /** The site's address, such as `https://clanka.jfa.dev`. */
+  /** The site's address, such as `https://clanka.jfa.dev` or `https://jfa.dev/docs`. */
   url: string | URL;
-  /** The site's name in the art panel, followed by "by JFA", such as `CLANKA`. */
+  /** The site's name in the art panel, such as `CLANKA`. */
   name: string;
+  /** Set after the name, lighter; `false` leaves the name alone. Default `"by JFA"`. */
+  byline?: string | false | undefined;
 }
 
 export interface ShareCard {
@@ -164,7 +168,10 @@ export async function createShareCards(
     font("IBMPlexSans-Regular.ttf", 400),
     font("IBMPlexSans-SemiBold.ttf", 600),
   ]);
-  const host = new URL(site.url).host;
+  const { host, pathname } = new URL(site.url);
+  // A site mounted under a path, such as https://jfa.dev/docs, keeps it in the crumb.
+  const place = `${host}${pathname.replace(/\/+$/u, "")}`;
+  const byline = site.byline ?? "by JFA";
 
   /** Lays `node` out without drawing it and returns the size of the element holding `text`. */
   const measure = async (node: CardNode, text: string, width: number) => {
@@ -222,7 +229,7 @@ export async function createShareCards(
       .replaceAll(/\s+/gu, " ")
       .trim()
       .replaceAll("-", "\u2011");
-    const crumb = [host, section].filter(Boolean).join(" / ");
+    const crumb = [place, section].filter(Boolean).join(" / ");
     const art: CardNode = {
       type: "img",
       props: {
@@ -270,7 +277,9 @@ export async function createShareCards(
           },
           [
             el({ fontWeight: 600, color: dark.foreground.hex }, site.name),
-            el({ fontWeight: 400, color: "rgb(250 250 250 / 0.7)", marginLeft: 8 }, "by JFA"),
+            byline === false
+              ? undefined
+              : el({ fontWeight: 400, color: "rgb(250 250 250 / 0.7)", marginLeft: 8 }, byline),
           ],
         ),
       ],

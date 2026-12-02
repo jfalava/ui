@@ -1,7 +1,7 @@
 {
   "name": "@jfalava/ui-og",
-  "version": "0.1.0",
-  "description": "jfalava's share cards (OG images) for any site or framework: 1200 × 630 PNGs drawn with Satori and resvg in the brand, with a mesh panel seeded from each page's address so every build draws the same card.",
+  "version": "0.2.0",
+  "description": "jfalava's share cards (OG images) for any site or framework: 1200 × 630 PNGs drawn with Satori and resvg in the brand, with a mesh panel seeded from each page's address so every build draws the same card, and a Vite plugin that emits them with a build's assets.",
   "keywords": [
     "og-image",
     "satori"
@@ -22,13 +22,21 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./paths": {
+      "types": "./dist/paths.d.ts",
+      "default": "./dist/paths.js"
+    },
+    "./vite": {
+      "types": "./dist/vite.d.ts",
+      "default": "./dist/vite.js"
+    },
     "./package.json": "./package.json"
   },
   "publishConfig": {
     "access": "public"
   },
   "scripts": {
-    "build:npm": "rm -rf dist && tsrs --ignoreConfig --declaration --outDir dist --rootDir src --target ES2022 --lib ES2024 --module preserve --moduleResolution bundler --moduleDetection force --rewriteRelativeImportExtensions --verbatimModuleSyntax --isolatedModules --strict --exactOptionalPropertyTypes --noUncheckedIndexedAccess --skipLibCheck --types bun-types,node src/index.ts && rm -f *.tgz && bun pm pack --ignore-scripts --quiet",
+    "build:npm": "rm -rf dist && tsrs --ignoreConfig --declaration --outDir dist --rootDir src --target ES2022 --lib ES2024 --module preserve --moduleResolution bundler --moduleDetection force --rewriteRelativeImportExtensions --verbatimModuleSyntax --isolatedModules --strict --exactOptionalPropertyTypes --noUncheckedIndexedAccess --skipLibCheck --types bun-types,node src/*.ts && rm -f *.tgz && bun pm pack --ignore-scripts --quiet",
     "check": "bun run lint && bun run format:check && bun run typecheck && bun run test",
     "fix": "bun run lint:fix && bun run format",
     "format": "oxfmt",
@@ -50,6 +58,15 @@
     "oxfmt": "catalog:build",
     "oxlint": "catalog:build",
     "tsrs": "catalog:build",
+    "vite": "8.4.0",
     "vitest": "catalog:build"
+  },
+  "peerDependencies": {
+    "vite": ">=7"
+  },
+  "peerDependenciesMeta": {
+    "vite": {
+      "optional": true
+    }
   }
 }

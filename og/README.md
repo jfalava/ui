@@ -26,7 +26,37 @@ const png = await draw({
 ```
 
 `draw` returns the PNG's bytes: write them to a file, or return `new Response(png, { headers:
-{ "Content-Type": "image/png" } })` from a route.
+{ "Content-Type": "image/png" } })` from a route. The site's name is followed by "by JFA"; pass
+`byline` to change that text, or `byline: false` for the name alone.
+
+## In a Vite app
+
+`@jfalava/ui-og/vite` draws the cards during `vite build` and emits them with the client's assets,
+at `<base>og/<path>.png`, so any Vite app (React, Solid, TanStack Start and so on) serves them as
+static files. The app lists its pages, with paths relative to `base` as its router sees them;
+`cardFile(path)`, from the dependency-free `@jfalava/ui-og/paths`, gives the file to put in each page's `og:image`. The dev server draws no cards.
+
+```ts
+// vite.config.ts
+import { shareCards } from "@jfalava/ui-og/vite";
+
+export default defineConfig({
+  base: "/docs/",
+  plugins: [
+    shareCards({
+      site: { url: "https://jfa.dev", name: "DOCS" },
+      pages: async () => [{ path: "/", title: "Docs", description: "Everything on jfa.dev." }],
+    }),
+  ],
+});
+```
+
+```ts
+// a route's head: /docs/og/index.png
+import { cardFile } from "@jfalava/ui-og/paths";
+
+const ogImage = `https://jfa.dev/docs/${cardFile("/")}`;
+```
 
 ## In a Nimbus docs site
 
