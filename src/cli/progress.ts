@@ -212,7 +212,10 @@ export class LiveProgress implements LiveRegion {
 
     this.finished = true;
     this.pause();
-    this.stream.off("resize", this.resize);
+    // Registered only on a TTY; a plain writable may have no `off`.
+    if (this.isTTY) {
+      this.stream.off("resize", this.resize);
+    }
     this.output.release(this);
   }
 }
@@ -319,16 +322,13 @@ export const createProgress = (
     if (status !== undefined) {
       // The region is the phase; its current operation is the step, so the percentage survives
       // operation changes and the window title names what is running now.
-      if (status.phaseLabel !== terminalText(title)) {
-        status.phase(title);
-      }
-
-      if (operationCount !== undefined) {
-        status.progress(attempted, operationCount);
-      }
-
       const operation = item || label;
-      status.step(operation && operation !== title ? operation : undefined);
+      status.report({
+        phase: title,
+        step: operation && operation !== title ? operation : undefined,
+        done: operationCount === undefined ? undefined : attempted,
+        total: operationCount,
+      });
     }
 
     phased = true;

@@ -54,7 +54,8 @@ const main = command.pipe(
 
 - A progress region is the phase while it runs. Its current operation (the item, else the
   detail or `track` label) is the session's `step`: the window title names it, `msg` reads
-  `<command>: <region> · <operation>`, and the percentage carries across operations. The
+  `<command>: <region> · <operation>`, and the percentage carries across operations. Each
+  change is one report (`StatusSession.report`). The
   earlier phase comes back when the region ends.
 
 ## Glyphs

@@ -41,8 +41,7 @@ describe("withProgress", () => {
     expect(written).toBe("* Copy (3 operations)\ncopied a[2J\ncopied b[2J\ncopied c[2J\n");
     // The title names the current operation and keeps the region's percentage across operations.
     expect(statusRecords(status).map((record) => record.title)).toEqual([
-      "app: Copy",
-      "app: Copy 0%",
+      // Phase, percentage and operation arrive in one report.
       "app: Copying a 0%",
       "app: Copying a 33%",
       "app: Copying b 33%",
@@ -83,8 +82,6 @@ describe("withProgress", () => {
 
     expect(statusRecords(status).map((record) => [record.title, record.msg])).toEqual([
       ["Outfitting: Working", "apply: Working"],
-      ["Outfitting: Linux apply", "apply: Linux apply"],
-      ["Outfitting: Linux apply 0%", "apply: Linux apply"],
       ["Outfitting: Installing curl 0%", "apply: Linux apply · Installing curl"],
       // The item wins over the detail, sanitized like other status text.
       ["Outfitting: curl ]0;x 8.11 0%", "apply: Linux apply · curl ]0;x 8.11"],
@@ -124,6 +121,16 @@ describe("withProgress", () => {
     expect(await draw(false)).toContain("Building");
     expect(await draw(false)).not.toContain("·");
     vi.unstubAllEnvs();
+  });
+
+  it("finishes on a non-TTY stream that has no listener methods", () => {
+    const stream = new TerminalStream(80, () => undefined, false);
+    // A test fake such as `{ isTTY: false, write }` has no `off`.
+    Object.defineProperty(stream, "off", { value: undefined });
+    const live = new LiveProgress({ stream });
+    live.update(["Building"]);
+    expect(() => live.finish()).not.toThrow();
+    stream.destroy();
   });
 
   it("draws nothing for zero operations", async () => {

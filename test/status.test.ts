@@ -313,6 +313,25 @@ describe("status session", () => {
     expect(records().at(-1)?.state).toBe("idle");
   });
 
+  it("works with members passed around on their own", () => {
+    const { session, records } = capture();
+    const { begin, phase, blocked, resume, report, close } = session;
+    begin("apply");
+    phase("Building");
+    blocked("question", "Retry?");
+    resume();
+    report({ phase: "Building", step: "curl", done: 1, total: 2 });
+    close();
+    expect(records().map((record) => record.title)).toEqual([
+      "Outfitting: Working",
+      "Outfitting: Building",
+      "Outfitting: Retry?",
+      "Outfitting: Building",
+      "Outfitting: curl 50%",
+      "Outfitting: Done",
+    ]);
+  });
+
   it("rings one password bell, two error bells, and nothing off a TTY", () => {
     const chunks: string[] = [];
     const output = { isTTY: true, write: (text: string) => chunks.push(text) };

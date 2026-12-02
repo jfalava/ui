@@ -155,35 +155,53 @@ export const ringBell = (alert: TerminalAlert, output: StatusOutput = stderrOutp
 export type CloseOutcome = "done" | "idle" | "error";
 
 /** One invocation's root record. Every method is synchronous and never throws. */
+/**
+ * One invocation's root record. Every member is synchronous, never throws and can be passed as a
+ * callback on its own (`onResume: session.resume`).
+ */
 export interface StatusSession {
   /** Set by `cancel`; the final report is `idle`. */
   readonly cancelled: boolean;
   /** Starts reporting with `Working`. `command` (such as `nix switch`) prefixes each `msg`. */
-  begin(command?: string): void;
+  readonly begin: (command?: string) => void;
   /** The current phase label, `Working` until one is set. */
   readonly phaseLabel: string;
   /** Starts reporting. A new label drops the previous percentage. Clears the step. */
-  phase(label: string): void;
+  readonly phase: (label: string) => void;
   /**
    * The current operation within the phase, or `undefined` for none. It names the window title
    * and joins the phase in `msg` (`<command>: <phase> · <step>`), and keeps the percentage.
    */
-  step(label: string | undefined): void;
+  readonly step: (label: string | undefined) => void;
   /** Percentage of the current phase; a zero or non-finite total reports indeterminate. */
-  progress(done: number, total: number): void;
-  blocked(kind: BlockedKind, label: string): void;
+  readonly progress: (done: number, total: number) => void;
+  /**
+   * Sets the phase, step and percentage together and writes one report, as `phase`, `progress`
+   * and `step` in turn would but without the intermediate reports.
+   */
+  readonly report: (update: StatusUpdate) => void;
+  readonly blocked: (kind: BlockedKind, label: string) => void;
   /** Leaves `blocked` and reports the phase and percentage from before it. */
-  resume(): void;
-  cancel(): void;
+  readonly resume: () => void;
+  readonly cancel: () => void;
   /** Kept for the final report's `msg`; `hasErrors` makes the outcome `error`. */
-  summary(message: string, hasErrors?: boolean): void;
+  readonly summary: (message: string, hasErrors?: boolean) => void;
   /**
    * `password-required` blocks for `auth`; `error` reports `error` and keeps it until close,
    * ignoring later phases and progress. Rings bells instead when reporting is off on a TTY.
    */
-  alert(alert: TerminalAlert): void;
+  readonly alert: (alert: TerminalAlert) => void;
   /** Writes the final report and hands the window title back. Later calls do nothing. */
-  close(outcome?: CloseOutcome): void;
+  readonly close: (outcome?: CloseOutcome) => void;
+}
+
+export interface StatusUpdate {
+  readonly phase: string;
+  /** Default: no step. */
+  readonly step?: string | undefined;
+  /** With `total`, the percentage; without, it carries over unless the phase changes. */
+  readonly done?: number | undefined;
+  readonly total?: number | undefined;
 }
 
 export interface StatusSessionOptions {
@@ -284,6 +302,29 @@ export const createStatusSession = (options: StatusSessionOptions): StatusSessio
     }
   };
 
+  const setPhase = (label: string) => {
+    begun = true;
+    const next = terminalText(label);
+
+    if (next !== phase) {
+      percentage = undefined;
+    }
+
+    phase = next;
+    step = undefined;
+  };
+
+  const setStep = (label: string | undefined) => {
+    step = label === undefined ? undefined : terminalText(label) || undefined;
+  };
+
+  const setProgress = (done: number, total: number) => {
+    percentage =
+      total > 0 && Number.isFinite(total) && Number.isFinite(done)
+        ? Math.floor((Math.max(0, Math.min(done, total)) * 100) / total)
+        : undefined;
+  };
+
   const block = (kind: BlockedKind, label: string) => {
     begun = true;
     blocked = { kind, label: terminalText(label) };
@@ -297,7 +338,7 @@ export const createStatusSession = (options: StatusSessionOptions): StatusSessio
     get phaseLabel() {
       return phase;
     },
-    begin(name) {
+    begin: (name) => {
       if (closed || begun) {
         return;
       }
@@ -306,68 +347,61 @@ export const createStatusSession = (options: StatusSessionOptions): StatusSessio
       command = name === undefined ? undefined : terminalText(name) || undefined;
       current();
     },
-    phase(label) {
-      if (closed || failed) {
-        return;
-      }
-
-      begun = true;
-      const next = terminalText(label);
-
-      if (next !== phase) {
-        percentage = undefined;
-      }
-
-      phase = next;
-      step = undefined;
-      current();
-    },
-    step(label) {
-      if (closed || failed) {
-        return;
-      }
-
-      const next = label === undefined ? undefined : terminalText(label) || undefined;
-
-      if (next !== step) {
-        step = next;
+    phase: (label) => {
+      if (!closed && !failed) {
+        setPhase(label);
         current();
       }
     },
-    progress(done, total) {
+    step: (label) => {
+      if (!closed && !failed) {
+        setStep(label);
+        current();
+      }
+    },
+    progress: (done, total) => {
+      if (!closed && !failed) {
+        setProgress(done, total);
+        current();
+      }
+    },
+    report: (update) => {
       if (closed || failed) {
         return;
       }
 
-      percentage =
-        total > 0 && Number.isFinite(total) && Number.isFinite(done)
-          ? Math.floor((Math.max(0, Math.min(done, total)) * 100) / total)
-          : undefined;
+      setPhase(update.phase);
+
+      if (update.done !== undefined && update.total !== undefined) {
+        setProgress(update.done, update.total);
+      }
+
+      setStep(update.step);
       current();
     },
-    blocked(kind, label) {
+    blocked: (kind, label) => {
       if (!closed && !failed) {
         block(kind, label);
       }
     },
-    resume() {
+    resume: () => {
       if (!closed && blocked !== undefined) {
         blocked = undefined;
         current();
       }
     },
-    cancel() {
+    cancel: () => {
       if (!closed) {
         cancelled = true;
       }
     },
-    summary(message, hasErrors = false) {
+    summary: (message, hasErrors = false) => {
       if (!closed) {
         summary = terminalText(message, 2048);
         errors ||= hasErrors;
       }
     },
-    alert(alert) {
+    alert: (alert) => {
       if (closed || !begun) {
         return;
       }
@@ -388,7 +422,7 @@ export const createStatusSession = (options: StatusSessionOptions): StatusSessio
         }
       }
     },
-    close(outcome = "done") {
+    close: (outcome = "done") => {
       if (closed) {
         return;
       }
@@ -448,6 +482,7 @@ const inertSession = (): StatusSession => ({
   begin: () => undefined,
   phase: () => undefined,
   step: () => undefined,
+  report: () => undefined,
   progress: () => undefined,
   blocked: () => undefined,
   resume: () => undefined,
