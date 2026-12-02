@@ -88,6 +88,5 @@ The `PromptIO` reference sets where prompts read and draw for a whole invocation
 which `BunServices.layer` provides.
 
 Formerly `@jfalava/ui` (0.1.5 and earlier), whose subpaths were `@jfalava/ui/cli/<name>`.
-`bun run build:npm` writes `dist/`. Releases are `v<version>` tags; `release.yml` checks the tag
-against `package.json`, runs `check` and publishes to npm with trusted publishing. The first
-version is published by hand.
+`bun run build:npm` writes `dist/`. Bumping `version` in `package.json` on `main` releases it:
+`release.yml` runs `check` and publishes to npm with trusted publishing.

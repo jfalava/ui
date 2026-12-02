@@ -1,11 +1,19 @@
 name: Release
 
+# Each package has its own version. Pushing a new version of a package's package.json to main
+# releases that package; versions already on npm are skipped, so other pushes publish nothing.
+#
+# This departs from @jfalava/ts-standard, whose release.yml runs on plain v<version> tags: those
+# fit a repo that ships one thing, but here they would force every package onto one version. The
+# checker's release rules cover tag-triggered workflows only, so there is no finding to except;
+# this comment records the decision instead.
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
+    paths: ["*/package.json"]
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release
   cancel-in-progress: false
 
 permissions:
@@ -24,12 +32,6 @@ jobs:
           key: bun-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('bun.lock') }}
           restore-keys: bun-${{ runner.os }}-${{ runner.arch }}-
       - run: bun install --frozen-lockfile
-      # Every package shares one version, so the tag must match each of them.
-      - name: Tag matches the package version
-        run: |
-          for manifest in */package.json; do
-            test "${GITHUB_REF_NAME#v}" = "$(jq -r .version "$manifest")" || { echo "::error::$manifest is not ${GITHUB_REF_NAME#v}"; exit 1; }
-          done
       - run: bun run check
 
   # Trusted publishing: npm exchanges this job's OIDC token for a one-off publish token, so no npm
@@ -59,7 +61,7 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run build:npm
       # A package's first version is published by hand (npm attaches a trusted publisher only to
-      # an existing package), so its tag finds that version on npm and skips it. `prepare` only
+      # an existing package), so this step finds that version on npm and skips it. `prepare` only
       # patches the dev toolchain, which is already installed.
       - name: Publish each package not on npm yet
         run: |

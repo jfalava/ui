@@ -15,5 +15,7 @@ run every package's script of the same name, then the repo-wide format and stand
 
 ## Releases
 
-Every package shares one version. A `v<version>` tag publishes each package whose version is not
-on npm yet.
+Each package has its own version. To release one, bump the `version` in its `package.json` and
+push to `main`: `release.yml` runs `check` and publishes, with npm trusted publishing, each package
+whose version is not on npm yet. A package's first version is published by hand, since npm only
+attaches a trusted publisher to a package that exists.
