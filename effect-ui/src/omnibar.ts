@@ -1,0 +1,711 @@
+import Add01Icon from "@hugeicons/core-free-icons/Add01Icon";
+import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon";
+import File01Icon from "@hugeicons/core-free-icons/File01Icon";
+import PlusSignSquareIcon from "@hugeicons/core-free-icons/PlusSignSquareIcon";
+import Search01Icon from "@hugeicons/core-free-icons/Search01Icon";
+import Tag01Icon from "@hugeicons/core-free-icons/Tag01Icon";
+import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
+import { Data, Schema } from "effect";
+import { Component, UiSchema } from "effect/ui";
+import { Html, HtmlCommand, HtmlSubscription } from "effect/ui/html";
+
+import { Icon, Kbd, segment } from "./parts.ts";
+
+/**
+ * The omnibar: a search bar for an app's header. On a page with its own search it is that
+ * page's search: a scope chip naming the page, filter chips, the text, and + Filter for the
+ * page's conditions; a typed condition such as `rating:e` becomes a filter. Dropping the scope
+ * chip (its ×, or Backspace in the empty field), or a page without a search, makes it search
+ * everything: the app's pages and actions as you type, and its records on Enter.
+ *
+ * The page owns its search state, as props in and events out; the omnibar owns only what is open
+ * and highlighted. Press / anywhere to focus it.
+ */
+
+// PROPS
+
+/** A pill's colour, for kinds of record such as tag categories. */
+export const Tone = Schema.Literals(["plain", "red", "orange", "green", "blue", "purple"]);
+export type Tone = typeof Tone.Type;
+
+export const Pill = Schema.Struct({ text: Schema.String, tone: Tone });
+export type Pill = typeof Pill.Type;
+
+/** One thing global search found: a page, an action or a record. */
+export const Result = Schema.Struct({
+  key: Schema.String,
+  kind: Schema.Literals(["page", "action", "record"]),
+  title: Schema.String,
+  meta: Schema.String,
+  href: Schema.String,
+  thumb: Schema.NullOr(Schema.String),
+  pills: Schema.Array(Pill),
+});
+export type Result = typeof Result.Type;
+
+/** What one record source found for `query`. */
+export const SourceResults = Schema.Struct({
+  source: Schema.String,
+  label: Schema.String,
+  query: Schema.String,
+  items: Schema.Array(Result),
+});
+export type SourceResults = typeof SourceResults.Type;
+
+export const ConditionOption = Schema.Struct({
+  value: Schema.String,
+  label: Schema.String,
+  selected: Schema.Boolean,
+});
+export type ConditionOption = typeof ConditionOption.Type;
+
+/** A filter a page offers: `rating` with `e`, `q` and `s`, typed as `rating:e`. */
+export const Condition = Schema.Struct({
+  key: Schema.String,
+  label: Schema.String,
+  options: Schema.Array(ConditionOption),
+});
+export type Condition = typeof Condition.Type;
+
+/** A filter the page has applied, drawn as a removable chip. */
+export const Filter = Schema.Struct({ key: Schema.String, label: Schema.String });
+export type Filter = typeof Filter.Type;
+
+/** The active page's search. */
+export const PageSearch = Schema.Struct({
+  /** The scope chip: the page's name. */
+  scope: Schema.String,
+  placeholder: Schema.String,
+  text: Schema.String,
+  filters: Schema.Array(Filter),
+  conditions: Schema.Array(Condition),
+  /** Whether Enter with nothing highlighted submits the text, for pages that search on Enter. */
+  submits: Schema.Boolean,
+});
+export type PageSearch = typeof PageSearch.Type;
+
+export const OmnibarProps = Schema.Struct({
+  /** Prefix for the element ids; give each omnibar on a page its own. */
+  id: Schema.String,
+  /** Shown when searching everything. */
+  placeholder: Schema.String,
+  /** The active page's search, or null for a page without one. */
+  page: Schema.NullOr(PageSearch),
+  /** Pages and actions, searched as you type. With no text, its actions are listed. */
+  index: Schema.Array(Result),
+  /** What the record sources found; only results for the searched query show. */
+  results: Schema.Array(SourceResults),
+  /** Whether record sources are still searching. */
+  searching: Schema.Boolean,
+  /** Home's big centred bar, with results always listed under it. */
+  big: Schema.Boolean,
+});
+export type OmnibarProps = typeof OmnibarProps.Type;
+
+/** What the omnibar reports. The page applies the first four to its own search. */
+export const OmnibarEvents = UiSchema.TaggedEnum({
+  ChangedText: { text: Schema.String },
+  SubmittedText: { text: Schema.String },
+  RemovedFilter: { key: Schema.String },
+  /** Toggle condition `key:value`, and set the text to `text` (what was typed before it). */
+  PickedCondition: { key: Schema.String, value: Schema.String, text: Schema.String },
+  /** Go to a page, action or record. */
+  Navigated: { href: Schema.String },
+  /** Search the record sources for `query`, and pass what they find back in `results`. */
+  SearchedRecords: { query: Schema.String },
+});
+export type OmnibarEvents = typeof OmnibarEvents.Type;
+
+// MODEL
+
+export const OmnibarModel = Schema.Struct({
+  open: Schema.Boolean,
+  picker: Schema.Boolean,
+  /** The condition group the picker shows: a condition's key, or `all`. */
+  group: Schema.String,
+  /** The highlighted row, or -1. */
+  highlight: Schema.Int,
+  /** The page's search was dropped: search everything. */
+  global: Schema.Boolean,
+  /** The text when searching everything. */
+  query: Schema.String,
+  /** The query Enter asked the record sources for; typing alone only filters pages. */
+  searched: Schema.String,
+});
+export type OmnibarModel = typeof OmnibarModel.Type;
+
+const closed: OmnibarModel = {
+  open: false,
+  picker: false,
+  group: "all",
+  highlight: -1,
+  global: false,
+  query: "",
+  searched: "",
+};
+
+// ITEMS
+
+/** What picking an item does. */
+export type Run = Data.TaggedEnum<{
+  Condition: { readonly key: string; readonly value: string; readonly text: string };
+  Go: { readonly href: string };
+  Everywhere: { readonly query: string };
+  Records: { readonly query: string };
+}>;
+export const Run = Data.taggedEnum<Run>();
+
+export type Item = Readonly<{
+  key: string;
+  section: string;
+  label: string;
+  meta: string;
+  lead: "condition" | "page" | "action" | "record" | "search";
+  thumb?: string | null;
+  pills?: ReadonlyArray<Pill>;
+  selected?: boolean;
+  run: Run;
+}>;
+
+const words = (text: string) => text.trim().split(/\s+/u).filter(Boolean);
+const normal = (text: string) => text.toLowerCase().replaceAll("_", " ");
+
+/** The condition being typed: the text's last word, unless a space ended it. */
+const lastToken = (text: string) => (/\s$/u.test(text) ? "" : (words(text).at(-1) ?? ""));
+/** The text before the last word, with a space to type on after, or nothing. */
+const beforeLast = (text: string) => {
+  const rest = words(text).slice(0, -1).join(" ");
+  return rest ? `${rest} ` : "";
+};
+
+/** Conditions matching the typed token: `rating:e`, `ra`, or an option name like `expl`. */
+export const conditionItems = (page: PageSearch): ReadonlyArray<Item> => {
+  const token = normal(lastToken(page.text));
+  if (token.length < 2) {
+    return [];
+  }
+  const [rawKey = "", rawValue] = token.split(":", 2);
+  return page.conditions
+    .flatMap((condition) =>
+      condition.options
+        .filter((option) => {
+          const keyMatches =
+            normal(condition.key).startsWith(rawKey) || normal(condition.label).startsWith(rawKey);
+          return rawValue === undefined
+            ? keyMatches || normal(option.label).startsWith(token) || normal(option.value) === token
+            : keyMatches &&
+                (normal(option.label).startsWith(rawValue) ||
+                  normal(option.value).startsWith(rawValue));
+        })
+        .map((option): Item => ({
+          key: `condition:${condition.key}:${option.value}`,
+          section: "Conditions",
+          label: `${condition.label}: ${option.label}`,
+          meta: option.selected ? "Remove" : `${condition.key}:${option.value}`,
+          lead: "condition",
+          selected: option.selected,
+          run: Run.Condition({
+            key: condition.key,
+            value: option.value,
+            text: beforeLast(page.text),
+          }),
+        })),
+    )
+    .slice(0, 8);
+};
+
+/** The condition the last word spells exactly (`rating:e`), which Space turns into a filter. */
+export const exactCondition = (page: PageSearch): Item | undefined => {
+  const key = `condition:${lastToken(page.text).toLowerCase()}`;
+  return conditionItems(page).find((item) => item.key.toLowerCase() === key);
+};
+
+/** Whether `values` contain every typed word. */
+export const matchesQuery = (query: string, ...values: ReadonlyArray<string>) => {
+  const haystack = normal(values.join(" "));
+  return words(normal(query)).every((word) => haystack.includes(word));
+};
+
+export const globalItems = (
+  query: string,
+  index: ReadonlyArray<Result>,
+  results: ReadonlyArray<SourceResults>,
+  searched: string,
+): ReadonlyArray<Item> => {
+  const asItem =
+    (section: string) =>
+    (result: Result): Item => ({
+      key: result.key,
+      section,
+      label: result.title,
+      meta: result.meta,
+      lead: result.kind,
+      thumb: result.thumb,
+      pills: result.pills,
+      run: Run.Go({ href: result.href }),
+    });
+  const trimmed = query.trim();
+  const shortcuts = index
+    .filter((result) =>
+      trimmed ? matchesQuery(trimmed, result.title, result.meta) : result.kind === "action",
+    )
+    .slice(0, trimmed ? 6 : 8)
+    .map(asItem("Pages and actions"));
+  // Records are only asked for on Enter, so the first row offers that until it has run.
+  const ask: ReadonlyArray<Item> =
+    trimmed && searched !== trimmed
+      ? [
+          {
+            key: "records",
+            section: "Records",
+            label: `Search records for “${trimmed}”`,
+            meta: "Enter",
+            lead: "search",
+            run: Run.Records({ query: trimmed }),
+          },
+        ]
+      : [];
+  const records =
+    trimmed && searched === trimmed
+      ? results
+          .filter((source) => source.query === trimmed)
+          .flatMap((source) => source.items.map(asItem(source.label)))
+      : [];
+  return [...ask, ...shortcuts, ...records];
+};
+
+export const pageItems = (page: PageSearch): ReadonlyArray<Item> => {
+  const text = page.text.trim();
+  return [
+    ...conditionItems(page),
+    ...(text
+      ? [
+          {
+            key: "everywhere",
+            section: "Everywhere",
+            label: `Search everything for “${text}”`,
+            meta: "Pages and records",
+            lead: "search" as const,
+            run: Run.Everywhere({ query: text }),
+          },
+        ]
+      : []),
+  ];
+};
+
+/** The page search in effect: none once its scope is dropped. */
+const activePage = (props: OmnibarProps, model: OmnibarModel) => (model.global ? null : props.page);
+
+export const itemsOf = (props: OmnibarProps, model: OmnibarModel): ReadonlyArray<Item> => {
+  const page = activePage(props, model);
+  return page
+    ? pageItems(page)
+    : globalItems(model.query, props.index, props.results, model.searched);
+};
+
+/** Which keys the field hands to the omnibar; the rest type as usual. */
+const handlesKey = (props: OmnibarProps, model: OmnibarModel, key: string) => {
+  const page = activePage(props, model);
+  const text = page ? page.text : model.query;
+  return (
+    ["ArrowDown", "ArrowUp", "Escape", "Enter"].includes(key) ||
+    (key === "Backspace" && text === "" && (page !== null || model.global)) ||
+    (key === " " && page !== null && exactCondition(page) !== undefined)
+  );
+};
+
+// COMPONENT
+
+export const OmnibarMessage = UiSchema.TaggedEnum({
+  FocusedInput: {},
+  PressedSlash: {},
+  ClickedBackdrop: {},
+  PressedKey: { key: Schema.String },
+  UpdatedText: { text: Schema.String },
+  ClickedItem: { index: Schema.Int },
+  HoveredItem: { index: Schema.Int },
+  ClickedFilterButton: {},
+  ClickedGroup: { group: Schema.String },
+  ClickedConditionOption: { key: Schema.String, value: Schema.String },
+  ClickedRemoveFilter: { key: Schema.String },
+  ClickedDropScope: {},
+});
+export type OmnibarMessage = typeof OmnibarMessage.Type;
+
+const Input = Html.ref("OmnibarInput", "input");
+
+const focusInput = HtmlCommand.focus(Input, () => Component.noop);
+
+const OmnibarDef = Html.component({
+  name: "Omnibar",
+  props: OmnibarProps,
+  model: OmnibarModel,
+  message: OmnibarMessage,
+  events: OmnibarEvents,
+});
+
+/** Carries out a picked row. */
+const run = OmnibarDef.update("ClickedItem", ($, { index }) => {
+  const item = itemsOf($.props, $.model)[index];
+  if (item === undefined) {
+    return $.model;
+  }
+  return Run.$match(item.run, {
+    Condition: ({ key, value, text }) =>
+      $.evolve({ highlight: -1, picker: false }).emit(
+        OmnibarEvents.PickedCondition({ key, value, text }),
+      ),
+    Go: ({ href }) => $.set(closed).emit(OmnibarEvents.Navigated({ href })),
+    Everywhere: ({ query }) =>
+      $.evolve({ global: true, query, searched: query, highlight: -1, open: true })
+        .emit(OmnibarEvents.SearchedRecords({ query }))
+        .run(focusInput),
+    Records: ({ query }) =>
+      $.evolve({ searched: query, highlight: -1 }).emit(OmnibarEvents.SearchedRecords({ query })),
+  });
+});
+
+const pressedKey = OmnibarDef.update("PressedKey", ($, { key }) => {
+  const items = itemsOf($.props, $.model);
+  const page = activePage($.props, $.model);
+  const { highlight } = $.model;
+  const pick = (index: number) => run($, OmnibarMessage.ClickedItem({ index }));
+  switch (key) {
+    case "ArrowDown":
+      return $.evolve({ open: true, highlight: Math.min(items.length - 1, highlight + 1) });
+    case "ArrowUp":
+      return $.evolve({ highlight: Math.max(-1, highlight - 1) });
+    case "Escape":
+      return $.evolve({ open: false, picker: false, highlight: -1 });
+    case " ": {
+      const exact = page ? exactCondition(page) : undefined;
+      return exact === undefined
+        ? $.model
+        : pick(items.findIndex((item) => item.key === exact.key));
+    }
+    case "Backspace": {
+      if (page) {
+        const last = page.filters.at(-1);
+        return last
+          ? $.emit(OmnibarEvents.RemovedFilter({ key: last.key }))
+          : $.evolve({ global: true, query: "", highlight: -1 });
+      }
+      return $.model.global ? $.evolve({ global: false, query: "", highlight: -1 }) : $.model;
+    }
+    case "Enter": {
+      if (highlight >= 0) {
+        return pick(highlight);
+      }
+      // Without a page, Enter runs the first row, which reads as highlighted.
+      if (page === null) {
+        return pick(0);
+      }
+      const first = items[0];
+      // A typed `key:value` picks its condition; so does Enter where text has no other use.
+      if (
+        first !== undefined &&
+        Run.$is("Condition")(first.run) &&
+        (page.text.includes(":") || !page.submits)
+      ) {
+        return pick(0);
+      }
+      return page.submits ? $.emit(OmnibarEvents.SubmittedText({ text: page.text })) : $.model;
+    }
+    default:
+      return $.model;
+  }
+});
+
+const Chip = <M>(
+  h: Html.H<M>,
+  options: Readonly<{ label: string; onRemove: M; removeLabel: string; scope?: boolean }>,
+) =>
+  h.span
+    .class(
+      "flex h-7 shrink-0 items-center gap-1 rounded-md pr-1 pl-2 text-[0.8125rem] font-medium",
+      options.scope ? "bg-raised" : "bg-nested",
+    )
+    .children(
+      options.label,
+      h.button
+        .attrs({ type: "button", "aria-label": options.removeLabel })
+        .on("click", options.onRemove)
+        .class("grid size-5 place-items-center rounded-sm bg-foreground/10 hover:bg-foreground/20")
+        .children(Icon(h, Cancel01Icon, { className: "size-3" })),
+    );
+
+const tones: Record<Tone, string> = {
+  plain: "bg-nested text-muted-foreground",
+  red: "bg-[#f87171]/15 text-[#b91c1c] dark:text-[#fca5a5]",
+  orange: "bg-[#fb923c]/15 text-[#c2410c] dark:text-[#fdba74]",
+  green: "bg-[#4ade80]/15 text-[#15803d] dark:text-[#86efac]",
+  blue: "bg-[#60a5fa]/15 text-[#1d4ed8] dark:text-[#93c5fd]",
+  purple: "bg-[#c084fc]/15 text-[#7e22ce] dark:text-[#d8b4fe]",
+};
+
+/** A coloured pill, as results show them; also for an app's own lists. */
+export const TonePill = <M>(h: Html.H<M>, pill: Pill) =>
+  h.span
+    .class("h-5 shrink-0 rounded-[5px] px-1.5 text-xs leading-5", tones[pill.tone])
+    .children(pill.text);
+
+const leadIcons = {
+  page: File01Icon,
+  action: PlusSignSquareIcon,
+  record: Tag01Icon,
+  search: Search01Icon,
+} as const;
+
+const LeadIcon = <M>(h: Html.H<M>, item: Item) => {
+  if (typeof item.thumb === "string") {
+    return h.img
+      .attrs({ src: item.thumb, alt: "", loading: "lazy" })
+      .class("size-8 shrink-0 rounded-md bg-nested object-cover");
+  }
+  const icon =
+    item.lead === "condition" ? (item.selected ? Tick02Icon : Add01Icon) : leadIcons[item.lead];
+  return h.span
+    .class("grid size-8 shrink-0 place-items-center rounded-md bg-nested text-muted-foreground")
+    .children(Icon(h, icon, { className: "size-4" }));
+};
+
+const dropdown = OmnibarDef.fragment(
+  (h, model: OmnibarModel, items: ReadonlyArray<Item>, page: PageSearch | null) => {
+    const { id, big, searching } = h.props;
+    // Without a page, Enter runs the first row, so it reads as highlighted.
+    const active = model.highlight < 0 && page === null ? 0 : model.highlight;
+    const rows = items.flatMap((item, index) => [
+      (index === 0 || items[index - 1]?.section !== item.section) &&
+        h.p.class("px-2.5 pt-2.5 pb-1 text-xs font-medium text-faint").children(item.section),
+      h.button
+        .key(item.key)
+        .attrs({
+          type: "button",
+          role: "option",
+          id: `${id}-item-${index}`,
+          "aria-selected": index === active ? "true" : "false",
+        })
+        .on("click", OmnibarMessage.ClickedItem({ index }))
+        .on("pointerenter", OmnibarMessage.HoveredItem({ index }))
+        .class(
+          "flex min-h-11 w-full items-center gap-2.5 rounded-md px-2 text-left text-sm",
+          index === active && "bg-nested",
+        )
+        .children(
+          LeadIcon(h, item),
+          h.span
+            .class("flex min-w-0 flex-1 items-center gap-2")
+            .children(
+              h.span.class("truncate").children(item.label),
+              ...(item.pills ?? []).slice(0, 4).map((pill) => TonePill(h, pill)),
+            ),
+          h.span
+            .class("hidden max-w-[40%] shrink-0 truncate text-xs text-faint sm:block")
+            .children(item.meta),
+        ),
+    ]);
+    return h.div
+      .attrs({ role: "listbox", id: `${id}-listbox`, "aria-label": "Search results" })
+      .class(
+        big
+          ? "mt-3 rounded-xl bg-surface p-1.5 inset-shadow-lit"
+          : "absolute top-full right-0 left-0 z-40 mt-1.5 max-h-[min(32rem,70dvh)] overflow-y-auto rounded-xl bg-raised p-1.5 inset-shadow-lit shadow-overlay",
+      )
+      .children(
+        ...(items.length > 0
+          ? rows
+          : [
+              h.p
+                .attr("role", "status")
+                .class("px-2.5 py-3 text-sm text-muted-foreground")
+                .children(searching ? "Searching…" : "Nothing found."),
+            ]),
+        h.p
+          .class(
+            "mt-1 hidden border-t border-background/60 px-2.5 pt-2 pb-1 text-xs text-muted-foreground md:block",
+          )
+          .children(
+            page
+              ? "↑↓ move · Enter picks · Backspace removes the last filter · Esc closes"
+              : "↑↓ move · Enter runs the highlighted row · Esc closes",
+          ),
+      );
+  },
+);
+
+const picker = OmnibarDef.fragment((h, model: OmnibarModel, page: PageSearch) => {
+  const shown = page.conditions.filter(
+    (condition) => model.group === "all" || model.group === condition.key,
+  );
+  return h.div
+    .attrs({ role: "dialog", "aria-label": "Filter conditions" })
+    .class(
+      "absolute top-full right-0 z-40 mt-1.5 w-[min(25rem,calc(100vw-1.5rem))] rounded-xl bg-raised inset-shadow-lit shadow-overlay",
+    )
+    .children(
+      h.div.class("flex items-center justify-between gap-2 px-3 pt-3").children(
+        h.h2.class("text-sm font-semibold").children("Add a condition"),
+        h.button
+          .attrs({ type: "button", "aria-label": "Close filters" })
+          .on("click", OmnibarMessage.ClickedBackdrop())
+          .class("grid size-8 place-items-center rounded-md bg-nested hover:text-foreground")
+          .children(Icon(h, Cancel01Icon, { className: "size-4" })),
+      ),
+      h.div
+        .attrs({ role: "group", "aria-label": "Condition fields" })
+        .class("flex flex-wrap gap-1 px-3 pt-2.5 pb-2")
+        .children(
+          [{ key: "all", label: "All" }, ...page.conditions].map((condition) =>
+            h.button
+              .attrs({
+                type: "button",
+                "aria-pressed": model.group === condition.key ? "true" : "false",
+              })
+              .on("click", OmnibarMessage.ClickedGroup({ group: condition.key }))
+              .class(segment(model.group === condition.key))
+              .children(condition.label),
+          ),
+        ),
+      h.div.class("max-h-80 overflow-y-auto border-t border-background/60 p-1.5").children(
+        shown.flatMap((condition) =>
+          condition.options.map((option) =>
+            h.button
+              .attrs({ type: "button", "aria-pressed": option.selected ? "true" : "false" })
+              .on(
+                "click",
+                OmnibarMessage.ClickedConditionOption({ key: condition.key, value: option.value }),
+              )
+              .class(
+                "flex min-h-10 w-full items-center gap-2.5 rounded-md px-2.5 text-left text-sm hover:bg-nested",
+              )
+              .children(
+                Icon(h, Tick02Icon, {
+                  className: Html.classNames("size-4", !option.selected && "invisible"),
+                }),
+                `${condition.label}: ${option.label}`,
+                h.span
+                  .class("ml-auto font-mono text-xs text-faint")
+                  .children(`${condition.key}:${option.value}`),
+              ),
+          ),
+        ),
+      ),
+      h.p
+        .class("border-t border-background/60 px-3 py-2.5 text-xs text-muted-foreground")
+        .children("Conditions combine with AND. Select again to remove, or type them: rating:e."),
+    );
+});
+
+export const Omnibar = OmnibarDef.make({
+  init: () => closed,
+  update: {
+    FocusedInput: ($) => $.evolve({ open: true }),
+    PressedSlash: ($) => $.evolve({ open: true }).run(focusInput),
+    ClickedBackdrop: ($) => $.evolve({ open: false, picker: false, highlight: -1 }),
+    PressedKey: pressedKey,
+    UpdatedText: ($, { text }) =>
+      activePage($.props, $.model)
+        ? $.evolve({ open: true, highlight: -1 }).emit(OmnibarEvents.ChangedText({ text }))
+        : $.evolve({ query: text, open: true, highlight: -1 }),
+    ClickedItem: run,
+    HoveredItem: ($, { index }) => $.evolve({ highlight: index }),
+    ClickedFilterButton: ($) => $.evolve({ picker: !$.model.picker, open: false }),
+    ClickedGroup: ($, { group }) => $.evolve({ group }),
+    ClickedConditionOption: ($, { key, value }) =>
+      $.emit(OmnibarEvents.PickedCondition({ key, value, text: $.props.page?.text ?? "" })),
+    ClickedRemoveFilter: ($, { key }) => $.emit(OmnibarEvents.RemovedFilter({ key })),
+    ClickedDropScope: ($) =>
+      $.evolve({ global: true, query: "", highlight: -1, open: true }).run(focusInput),
+  },
+  subscriptions: () => [
+    HtmlSubscription.keySequences([{ key: "/", message: OmnibarMessage.PressedSlash() }]),
+  ],
+  view: (h, model) => {
+    const { id, big } = h.props;
+    const page = activePage(h.props, model);
+    const text = page ? page.text : model.query;
+    const items = itemsOf(h.props, model);
+    // Home's big bar lists its results under it all the time; the header's drops down.
+    const showsDropdown =
+      big || (model.open && !model.picker && (text.trim() !== "" || page === null));
+    return h.div.class("relative min-w-0 flex-1", !big && "max-w-3xl").children(
+      h.div
+        .class(
+          "relative z-40 flex min-w-0 flex-wrap items-center gap-1.5 rounded-lg bg-surface py-1.5 pr-1.5 pl-3 focus-within:ring-2 focus-within:ring-ring/50",
+          big ? "min-h-14" : "min-h-10",
+        )
+        .children(
+          Icon(h, Search01Icon, { className: "size-[18px] text-muted-foreground" }),
+          ...(page
+            ? [
+                Chip(h, {
+                  label: page.scope,
+                  onRemove: OmnibarMessage.ClickedDropScope(),
+                  removeLabel: `Search everything instead of ${page.scope}`,
+                  scope: true,
+                }),
+                ...page.filters.map((filter) =>
+                  Chip(h, {
+                    label: filter.label,
+                    onRemove: OmnibarMessage.ClickedRemoveFilter({ key: filter.key }),
+                    removeLabel: `Remove ${filter.label}`,
+                  }),
+                ),
+              ]
+            : []),
+          h.label
+            .attr("for", `${id}-input`)
+            .class("sr-only")
+            .children(page ? `Search ${page.scope}` : "Search everything"),
+          h.input
+            .ref(Input)
+            .attrs({
+              id: `${id}-input`,
+              type: "search",
+              placeholder: page ? page.placeholder : h.props.placeholder,
+              autocomplete: "off",
+              role: "combobox",
+              "aria-expanded": showsDropdown ? "true" : "false",
+              "aria-controls": `${id}-listbox`,
+              "aria-activedescendant":
+                showsDropdown && model.highlight >= 0 ? `${id}-item-${model.highlight}` : undefined,
+            })
+            .value(text)
+            .on("focus", OmnibarMessage.FocusedInput())
+            .on("input", ({ value }) => OmnibarMessage.UpdatedText({ text: value }))
+            // Control+Backspace deletes a word, not a filter.
+            .on(
+              "keydown",
+              ({ key, ctrl }) =>
+                !ctrl && handlesKey(h.props, model, key)
+                  ? OmnibarMessage.PressedKey({ key })
+                  : undefined,
+              { preventDefault: true },
+            )
+            .class(
+              "h-8 min-w-24 flex-1 bg-transparent outline-none placeholder:text-faint [&::-webkit-search-cancel-button]:hidden",
+              big ? "text-base" : "text-sm",
+            ),
+          h.span
+            .attr("title", "Press / to search")
+            .class("hidden lg:contents")
+            .children(Kbd(h, ["/"])),
+          page !== null &&
+            page.conditions.length > 0 &&
+            h.button
+              .attrs({ type: "button", "aria-expanded": model.picker ? "true" : "false" })
+              .on("click", OmnibarMessage.ClickedFilterButton())
+              .class(
+                "flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-[0.8125rem] font-medium hover:bg-nested",
+                model.picker ? "bg-nested" : "bg-raised",
+              )
+              .children(Icon(h, Add01Icon, { className: "size-4" }), "Filter"),
+        ),
+      !big &&
+        (model.open || model.picker) &&
+        h.div.on("click", OmnibarMessage.ClickedBackdrop()).class("fixed inset-0 z-30"),
+      showsDropdown && dropdown(h, model, items, page),
+      page !== null && model.picker && picker(h, model, page),
+    );
+  },
+});

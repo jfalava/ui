@@ -34,7 +34,9 @@
           "effect/cli",
           "effect/FileSystem",
           "effect/Path",
-          "@effect/platform-bun/BunServices"
+          "@effect/platform-bun/BunServices",
+          // effect-ui: every effect/ui module is marked unstable while Effect UI is in preview.
+          "effect/ui"
         ]
       }
     ]

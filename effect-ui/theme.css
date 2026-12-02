@@ -1,0 +1,51 @@
+/*
+ * The theme Omnibar and Vellum are drawn with: @jfalava/ui-brand's Tailwind CSS v4 theme, plus
+ * the surface steps and edges the components use. Import it after `@import "tailwindcss";` in
+ * place of @jfalava/ui-brand/tailwind.css.
+ *
+ * Surfaces step up from the page by mixing toward the text colour, so they go the right way in
+ * both modes: `surface` (a field, a card), `raised` (a popover, a chip), `nested` (a selection
+ * inside either). `faint` is text quieter than muted. On dark, panels get a lit edge
+ * (`inset-shadow-lit`); floating ones also take `shadow-overlay`.
+ */
+
+@import "@jfalava/ui-brand/tailwind.css";
+
+/* Tailwind does not scan node_modules, so name the files whose classes it must generate. */
+@source "./dist";
+
+:root,
+.dark,
+[data-mode="dark"] {
+  /* Again wherever dark mode starts, so the mixes read that subtree's colours. */
+  --surface: color-mix(in oklab, var(--background), var(--foreground) 4%);
+  --raised: color-mix(in oklab, var(--surface), var(--foreground) 7%);
+  --nested: color-mix(in oklab, var(--surface), var(--foreground) 13%);
+  --faint: color-mix(in oklab, var(--muted-foreground) 82%, var(--background));
+}
+
+:root {
+  --lit-top: transparent;
+  --lit-bottom: transparent;
+  --lit-ring: transparent;
+  --overlay-shadow: rgb(0 0 0 / 0.14);
+}
+
+.dark,
+[data-mode="dark"] {
+  --lit-top: oklch(1 0 0 / 10%);
+  --lit-bottom: oklch(0 0 0 / 40%);
+  --lit-ring: oklch(1 0 0 / 5%);
+  --overlay-shadow: rgb(0 0 0 / 0.7);
+}
+
+@theme inline {
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-nested: var(--nested);
+  --color-faint: var(--faint);
+  --inset-shadow-lit:
+    inset 0 1px 0 0 var(--lit-top), inset 0 -1px 0 0 var(--lit-bottom),
+    inset 0 0 0 1px var(--lit-ring);
+  --shadow-overlay: 0 16px 40px var(--overlay-shadow);
+}

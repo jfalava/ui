@@ -1,0 +1,10 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    // Effect UI's HTML builders are typed against the DOM's element and event maps.
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "types": ["node"]
+  },
+  // `bun run build:npm` publishes dist from src only; tests and configs are typechecked here.
+  "include": ["*.ts", "src/**/*.ts", "test/**/*.ts"]
+}
