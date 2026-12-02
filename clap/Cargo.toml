@@ -9,7 +9,7 @@ repository = "https://github.com/jfalava/ui"
 readme = "README.md"
 keywords = ["cli", "terminal", "clap", "osc", "progress"]
 categories = ["command-line-interface"]
-# tests/ checks the glyphs against ../effect-cli, which is not in the package.
+# tests/ checks the glyphs and lines against ../effect-cli, which is not in the package.
 include = ["src/**", "README.md", "LICENSE"]
 
 [features]
@@ -26,4 +26,6 @@ serde = { version = "1", features = ["derive"], optional = true }
 [dev-dependencies]
 # The README example, which is the crate's docs and a doctest, parses with the derive.
 clap = { version = "4.6", features = ["derive"] }
+# tests/parity.rs reads effect-cli's lines fixture.
+serde_json = "1"
 tempfile = "3"

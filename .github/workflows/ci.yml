@@ -48,12 +48,13 @@ jobs:
               - "!.vscode/**"
               - "!.github/dependabot.yml"
             # ui: what cargo builds or tests reads, which `rust` runs on: the crates, the glyph
-            # sets tests/parity.rs reads from effect-cli, and the workflows.
+            # sets and lines fixture tests/parity.rs reads from effect-cli, and the workflows.
             rust:
               - "clap/**"
               - "Cargo.toml"
               - "Cargo.lock"
               - "effect-cli/src/style.ts"
+              - "effect-cli/test/fixtures/lines.json"
               - ".github/workflows/**"
 
   check:

@@ -1,0 +1,318 @@
+{
+  "$comment": "What @jfalava/ui-effect-cli's makeUi and jfalava-ui-clap's style::Ui write, read by test/lines.test.ts and clap/tests/parity.rs. Written by hand from the formats, not by either implementation. A case without colour compares the whole string; one with colour compares runs of text and the styles on them, so each side may end a style its own way. Styles are sorted.",
+  "cases": [
+    {
+      "set": "ascii",
+      "color": false,
+      "method": "success",
+      "input": "Saved",
+      "runs": [["+ Saved", []]]
+    },
+    {
+      "set": "ascii",
+      "color": false,
+      "method": "success",
+      "input": "a\nb",
+      "runs": [["+ a\nb", []]],
+      "why": "success is not a status line: no indent, later lines as given"
+    },
+    {
+      "set": "ascii",
+      "color": false,
+      "method": "info",
+      "input": "a",
+      "runs": [["  i a", []]]
+    },
+    {
+      "set": "ascii",
+      "color": false,
+      "method": "note",
+      "input": "a",
+      "runs": [["  - a", []]]
+    },
+    {
+      "set": "ascii",
+      "color": false,
+      "method": "warning",
+      "input": "a",
+      "runs": [["  ! a", []]]
+    },
+    {
+      "set": "ascii",
+      "color": false,
+      "method": "error",
+      "input": "a",
+      "runs": [["  x a", []]]
+    },
+    {
+      "set": "ascii",
+      "color": false,
+      "method": "info",
+      "input": "a\nb",
+      "runs": [["  i a\n    b", []]],
+      "why": "later lines align under the text, four columns in"
+    },
+    {
+      "set": "ascii",
+      "color": false,
+      "method": "warning",
+      "input": "a\r\nb\r\n",
+      "runs": [["  ! a\n    b", []]],
+      "why": "CRLF is a line break, and trailing ones go"
+    },
+    {
+      "set": "ascii",
+      "color": false,
+      "method": "info",
+      "input": "a\rb",
+      "runs": [["  i a\n    b", []]],
+      "why": "a lone CR is a line break too"
+    },
+    {
+      "set": "ascii",
+      "color": false,
+      "method": "info",
+      "input": "a\n\n",
+      "runs": [["  i a", []]],
+      "why": "every trailing newline goes"
+    },
+    {
+      "set": "ascii",
+      "color": false,
+      "method": "info",
+      "input": "a\n\nb",
+      "runs": [["  i a\n    \n    b", []]],
+      "why": "a blank line inside keeps its indent"
+    },
+    {
+      "set": "ascii",
+      "color": false,
+      "method": "info",
+      "input": "",
+      "runs": [["  i ", []]],
+      "why": "an empty message is still a line"
+    },
+    {
+      "set": "ascii",
+      "color": false,
+      "method": "info",
+      "input": "\n",
+      "runs": [["  i ", []]],
+      "why": "a message of only newlines is an empty one"
+    },
+    {
+      "set": "ascii",
+      "color": false,
+      "method": "failed",
+      "input": "remote setup failed",
+      "runs": [["x remote setup failed", []]]
+    },
+    {
+      "set": "ascii",
+      "color": false,
+      "method": "hint",
+      "input": "Pass --url.",
+      "runs": [["  Hint  Pass --url.", []]]
+    },
+    {
+      "set": "ascii",
+      "color": false,
+      "method": "key",
+      "input": "k",
+      "runs": [["k", []]]
+    },
+    {
+      "set": "ascii",
+      "color": false,
+      "method": "hash",
+      "input": "3f2a9c1",
+      "runs": [["3f2a9c1", []]]
+    },
+    {
+      "set": "ascii",
+      "color": false,
+      "method": "muted",
+      "input": "m",
+      "runs": [["m", []]]
+    },
+    {
+      "set": "ascii",
+      "color": false,
+      "method": "heading",
+      "input": "Heading",
+      "runs": [["Heading", []]]
+    },
+    {
+      "set": "unicode",
+      "color": false,
+      "method": "success",
+      "input": "Saved",
+      "runs": [["✓ Saved", []]]
+    },
+    {
+      "set": "unicode",
+      "color": false,
+      "method": "info",
+      "input": "a",
+      "runs": [["  ℹ a", []]]
+    },
+    {
+      "set": "unicode",
+      "color": false,
+      "method": "note",
+      "input": "a",
+      "runs": [["  › a", []]]
+    },
+    {
+      "set": "unicode",
+      "color": false,
+      "method": "warning",
+      "input": "a\nb",
+      "runs": [["  ⚠ a\n    b", []]]
+    },
+    {
+      "set": "unicode",
+      "color": false,
+      "method": "error",
+      "input": "a",
+      "runs": [["  ✗ a", []]]
+    },
+    {
+      "set": "unicode",
+      "color": false,
+      "method": "failed",
+      "input": "boom",
+      "runs": [["✗ boom", []]]
+    },
+    {
+      "set": "nerd",
+      "color": false,
+      "method": "info",
+      "input": "a",
+      "runs": [["  󰋼 a", []]]
+    },
+    {
+      "set": "nerd",
+      "color": false,
+      "method": "note",
+      "input": "a",
+      "runs": [["  󰎞 a", []]]
+    },
+    {
+      "set": "nerd",
+      "color": false,
+      "method": "warning",
+      "input": "Warning: apt could not refresh\r\nSome index files were ignored.\r\n",
+      "runs": [["  󰀪 Warning: apt could not refresh\n    Some index files were ignored.", []]]
+    },
+    {
+      "set": "nerd",
+      "color": false,
+      "method": "error",
+      "input": "a",
+      "runs": [["  󰅚 a", []]]
+    },
+    {
+      "set": "unicode",
+      "color": true,
+      "method": "success",
+      "input": "Saved",
+      "runs": [
+        ["✓", ["green"]],
+        [" Saved", []]
+      ],
+      "why": "only the mark is coloured"
+    },
+    {
+      "set": "unicode",
+      "color": true,
+      "method": "info",
+      "input": "a\nb",
+      "runs": [
+        ["  ", []],
+        ["ℹ", ["cyan"]],
+        [" a\n    b", []]
+      ]
+    },
+    {
+      "set": "unicode",
+      "color": true,
+      "method": "note",
+      "input": "a",
+      "runs": [
+        ["  ", []],
+        ["›", ["blue"]],
+        [" a", []]
+      ]
+    },
+    {
+      "set": "unicode",
+      "color": true,
+      "method": "warning",
+      "input": "a",
+      "runs": [
+        ["  ", []],
+        ["⚠", ["yellow"]],
+        [" a", []]
+      ]
+    },
+    {
+      "set": "unicode",
+      "color": true,
+      "method": "error",
+      "input": "a",
+      "runs": [
+        ["  ", []],
+        ["✗", ["red"]],
+        [" a", []]
+      ]
+    },
+    {
+      "set": "unicode",
+      "color": true,
+      "method": "failed",
+      "input": "boom",
+      "runs": [["✗ boom", ["bold", "red"]]],
+      "why": "the whole headline is red and bold"
+    },
+    {
+      "set": "unicode",
+      "color": true,
+      "method": "hint",
+      "input": "Pass --url.",
+      "runs": [
+        ["  ", []],
+        ["Hint", ["dim"]],
+        ["  Pass --url.", []]
+      ]
+    },
+    {
+      "set": "unicode",
+      "color": true,
+      "method": "key",
+      "input": "k",
+      "runs": [["k", ["cyan"]]]
+    },
+    {
+      "set": "unicode",
+      "color": true,
+      "method": "hash",
+      "input": "3f2a9c1",
+      "runs": [["3f2a9c1", ["yellow"]]]
+    },
+    {
+      "set": "unicode",
+      "color": true,
+      "method": "muted",
+      "input": "m",
+      "runs": [["m", ["dim"]]]
+    },
+    {
+      "set": "unicode",
+      "color": true,
+      "method": "heading",
+      "input": "Heading",
+      "runs": [["Heading", ["bold"]]]
+    }
+  ]
+}

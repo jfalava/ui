@@ -95,3 +95,97 @@ fn every_glyph_set_is_ui_effect_clis() {
         assert_eq!(ours, typescript(&source, set.name()), "{}", set.name());
     }
 }
+
+/// `text` as runs of text and the sorted styles on them, adjacent equal runs
+/// merged, so the fixture's colour cases compare what is styled, not which
+/// code ends a style.
+fn runs(text: &str) -> Vec<(String, Vec<String>)> {
+    let on = |code: &str| match code {
+        "1" => Some("bold"),
+        "2" => Some("dim"),
+        "31" => Some("red"),
+        "32" => Some("green"),
+        "33" => Some("yellow"),
+        "34" => Some("blue"),
+        "36" => Some("cyan"),
+        _ => None,
+    };
+    let mut out: Vec<(String, Vec<String>)> = Vec::new();
+    let mut active = std::collections::BTreeSet::new();
+    let mut rest = text;
+    while !rest.is_empty() {
+        if let Some(after) = rest.strip_prefix("\x1b[") {
+            let end = after.find('m').expect("an SGR sequence ends in m");
+            for code in after[..end].split(';') {
+                match code {
+                    "" | "0" => active.clear(),
+                    "22" => active.retain(|style| !matches!(*style, "bold" | "dim")),
+                    "39" => active.retain(|style| matches!(*style, "bold" | "dim")),
+                    code => active.extend(on(code)),
+                }
+            }
+            rest = &after[end + 1..];
+        } else {
+            let end = rest.find('\x1b').unwrap_or(rest.len());
+            let styles: Vec<String> = active.iter().map(|style| (*style).to_owned()).collect();
+            match out.last_mut() {
+                Some((text, last)) if *last == styles => text.push_str(&rest[..end]),
+                _ => out.push((rest[..end].to_owned(), styles)),
+            }
+            rest = &rest[end..];
+        }
+    }
+    out
+}
+
+/// The status lines against effect-cli/test/fixtures/lines.json, which
+/// effect-cli/test/lines.test.ts reads too: both sides write the same lines.
+#[test]
+fn every_status_line_is_ui_effect_clis() {
+    use jfalava_ui_clap::{paint::Paint, style::Ui};
+    use serde_json::Value;
+
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../effect-cli/test/fixtures/lines.json"
+    );
+    let fixture: Value = serde_json::from_str(
+        &std::fs::read_to_string(path).expect("effect-cli is beside this crate"),
+    )
+    .expect("lines.json is JSON");
+    let cases = fixture["cases"].as_array().expect("lines.json has cases");
+    assert!(!cases.is_empty());
+    for case in cases {
+        let field = |key: &str| case[key].as_str().expect("a string field").to_owned();
+        let (set, method, input) = (field("set"), field("method"), field("input"));
+        let color = case["color"].as_bool().expect("color is true or false");
+        let expected: Vec<(String, Vec<String>)> =
+            serde_json::from_value(case["runs"].clone()).expect("runs are [text, styles]");
+        let set = GlyphSet::ALL
+            .into_iter()
+            .find(|known| known.name() == set)
+            .unwrap_or_else(|| panic!("no glyph set {set}"));
+        let ui = Ui::new(set, Paint { marks: true, color });
+        let written = match method.as_str() {
+            "success" => ui.success(&input),
+            "info" => ui.info(&input),
+            "note" => ui.note(&input),
+            "warning" => ui.warning(&input),
+            "error" => ui.error(&input),
+            "failed" => ui.failed(&input),
+            "hint" => ui.hint(&input),
+            "key" => ui.key(&input),
+            "hash" => ui.hash(&input),
+            "muted" => ui.muted(&input),
+            "heading" => ui.heading(&input),
+            other => panic!("no method {other}"),
+        };
+        let what = format!("{} {method}, colour {color}: {input:?}", set.name());
+        if color {
+            assert_eq!(runs(&written), expected, "{what}");
+        } else {
+            let whole: String = expected.into_iter().map(|(text, _)| text).collect();
+            assert_eq!(written, whole, "{what}");
+        }
+    }
+}
