@@ -1,0 +1,93 @@
+/*
+ * Nimbus's theme with jfalava's brand. Import this in place of a Nimbus site's
+ * src/styles/globals.css and prose.css: it brings in Tailwind, Nimbus's theme and prose styles
+ * (vendored unchanged in nimbus/styles/), and @jfalava/ui-brand's fonts and tokens, then points
+ * Nimbus's --nb-* tokens at the brand's --jfa-* ones. Tokens the brand has no counterpart for
+ * (info, border-strong, selected, shadows, layout sizes) keep Nimbus's values.
+ *
+ * jfa.dev is the canon: headings follow its type-page-title (h1) and type-section-title (h2).
+ */
+
+@import "./nimbus/styles/globals.css";
+@import "./nimbus/styles/prose.css";
+@import "@jfalava/ui-brand/fonts.css";
+@import "@jfalava/ui-brand/tokens.css";
+
+/* Tailwind does not scan node_modules, so name the components whose classes it must generate. */
+@source "./nimbus";
+
+@theme {
+  --font-serif: var(--jfa-font-serif);
+}
+
+/* The --jfa-* tokens switch under [data-mode="dark"] themselves, so one mapping serves both modes.
+   Listing the dark selector here outranks Nimbus's own dark block, which comes earlier. */
+:root,
+[data-mode="dark"] {
+  --nb-background: var(--jfa-background);
+  --nb-foreground: var(--jfa-foreground);
+  --nb-card: var(--jfa-card);
+  --nb-card-foreground: var(--jfa-card-foreground);
+  --nb-muted: var(--jfa-muted);
+  --nb-muted-foreground: var(--jfa-muted-foreground);
+  --nb-accent: var(--jfa-accent);
+  --nb-accent-foreground: var(--jfa-accent-foreground);
+
+  --nb-primary: var(--jfa-primary);
+  --nb-primary-foreground: var(--jfa-primary-foreground);
+  /* jfa.dev's buttons hover at bg-primary/80. */
+  --nb-primary-hover: color-mix(in oklch, var(--jfa-primary) 80%, transparent);
+  /* Wayfinding (current page, section, tab, focus) uses the brand's violet. */
+  --nb-brand: var(--jfa-primary);
+  --nb-brand-wash: color-mix(in oklch, var(--jfa-primary) 8%, transparent);
+
+  --nb-border: var(--jfa-border);
+  --nb-ring: var(--jfa-ring);
+
+  /* Nimbus's status foregrounds are coloured text on the muted tint, unlike the brand's, which
+     are text on the solid colour; so text and line both take the solid colour. */
+  --nb-success: var(--jfa-success);
+  --nb-success-foreground: var(--jfa-success);
+  --nb-success-muted: color-mix(in oklch, var(--jfa-success) 10%, transparent);
+  --nb-warning: var(--jfa-warning);
+  --nb-warning-foreground: var(--jfa-warning);
+  --nb-warning-muted: color-mix(in oklch, var(--jfa-warning) 10%, transparent);
+  --nb-danger: var(--jfa-destructive);
+  --nb-danger-foreground: var(--jfa-destructive);
+  --nb-danger-muted: color-mix(in oklch, var(--jfa-destructive) 10%, transparent);
+
+  --nb-radius: var(--jfa-radius);
+  /* jfa.dev's rounded-sm. */
+  --nb-radius-sm: calc(var(--jfa-radius) - 4px);
+
+  --nb-font-sans: var(--jfa-font-sans);
+  --nb-font-mono: var(--jfa-font-mono);
+
+  --nb-h1-size: 2.25rem;
+  --nb-h1-leading: 0.95;
+  --nb-h1-weight: 600;
+  --nb-h1-tracking: -0.05em;
+  --nb-h2-size: 1.5rem;
+  --nb-h2-leading: 0.95;
+  --nb-h2-weight: 600;
+  --nb-h2-tracking: -0.05em;
+}
+
+@media (width >= 40rem) {
+  :root {
+    --nb-h1-size: 3.75rem;
+    --nb-h2-size: 1.875rem;
+  }
+}
+
+/* Nimbus sets Inter's character variants; IBM Plex Sans has none of them. */
+html {
+  font-feature-settings: normal;
+}
+
+/* Nimbus's documented hook for restyling a part without editing it is its data-slot attribute;
+   the page title is the h1 in the page-header slot. */
+[data-slot="page-header"] h1,
+.docs-content :where(h1:not([class]), h2:not([class])) {
+  text-transform: uppercase;
+}

@@ -3,6 +3,7 @@
   "private": true,
   "workspaces": {
     "packages": [
+      "astro",
       "brand",
       "effect-cli"
     ],

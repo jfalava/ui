@@ -1,0 +1,13 @@
+{
+  "repository": "https://github.com/cloudflare/nimbus",
+  "tag": "templates-v0.9.1",
+  "commit": "b72bac3aab7779ba6980901868c1fc3d5d87787c",
+  "sources": [
+    "components/ui",
+    "lib/cn.ts",
+    "lib/shortcuts.ts",
+    "lib/variants.ts",
+    "styles/globals.css",
+    "styles/prose.css"
+  ]
+}

@@ -11,5 +11,6 @@ export default defineConfig({
   trailingComma: "all",
   insertFinalNewline: true,
   sortPackageJson: { sortScripts: true },
-  ignorePatterns: ["node_modules/**", "dist/**"],
+  // astro/nimbus/ is Cloudflare's code, copied unchanged by astro/scripts/sync-nimbus.ts.
+  ignorePatterns: ["node_modules/**", "dist/**", "astro/nimbus/**"],
 });
