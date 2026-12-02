@@ -1,0 +1,8 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["bun-types", "node"]
+  },
+  // `bun run build:npm` publishes dist from src only; tests and configs are typechecked here.
+  "include": ["*.ts", "src/**/*.ts", "test/**/*.ts"]
+}

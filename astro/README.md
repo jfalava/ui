@@ -34,49 +34,6 @@ The site keeps its layouts, `Header.astro` and pages, and needs `@cloudflare/nim
 `tailwindcss` and `@iconify-json/ph`. `theme.css` tells Tailwind to scan the package, so no
 `@source` is needed.
 
-## Share cards
-
-`@jfalava/ui-astro/og` draws each page's 1200 × 630 share card at build time with Nimbus's card
-renderer: the section, title and description on paper, and a panel of blurred brand colours behind
-a wave edge with the site's name. The panel is seeded from the page's address, so every page gets
-its own card and every build draws the same one. The site needs `satori` and `@resvg/resvg-js`.
-
-```ts
-// src/pages/og/_card.ts
-import { createShareCards } from "@jfalava/ui-astro/og";
-import { config } from "virtual:nimbus/config";
-
-export const drawCard = await createShareCards({ url: config.site, name: "CLANKA" });
-```
-
-```ts
-// src/pages/og/[...slug].ts
-import { getOgImagePages, getPageSection } from "@cloudflare/nimbus-docs/runtime";
-import type { APIRoute, GetStaticPaths } from "astro";
-import { drawCard } from "./_card";
-
-export const prerender = true;
-
-export const getStaticPaths = (async () =>
-  Object.entries(await getOgImagePages()).map(([slug, page]) => ({
-    params: { slug },
-    props: { page },
-  }))) satisfies GetStaticPaths;
-
-type Page = Awaited<ReturnType<typeof getOgImagePages>>[string];
-
-export const GET: APIRoute<{ page: Page }> = async ({ props: { page } }) =>
-  new Response(
-    await drawCard({
-      path: page.url,
-      title: page.title,
-      section: await getPageSection(page),
-      description: page.description,
-    }),
-    { headers: { "Content-Type": "image/png" } },
-  );
-```
-
 ## Upgrade Nimbus
 
 ```sh

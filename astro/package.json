@@ -1,7 +1,7 @@
 {
   "name": "@jfalava/ui-astro",
-  "version": "0.4.0",
-  "description": "Nimbus docs UI for Astro with jfalava's brand: Cloudflare Nimbus's starter components, vendored unchanged, a theme that maps Nimbus's tokens onto @jfalava/ui-brand, and share cards (OG images) drawn at build time.",
+  "version": "0.5.0",
+  "description": "Nimbus docs UI components for Astro with jfalava's brand: Cloudflare Nimbus's starter components, vendored unchanged, and a theme that maps Nimbus's tokens onto @jfalava/ui-brand.",
   "keywords": [
     "astro-component",
     "nimbus"
@@ -14,7 +14,6 @@
   },
   "files": [
     "nimbus",
-    "og.ts",
     "theme.css"
   ],
   "type": "module",
@@ -24,7 +23,6 @@
   ],
   "exports": {
     "./theme.css": "./theme.css",
-    "./og": "./og.ts",
     "./ui/*": "./nimbus/components/ui/*/index.ts",
     "./components/*": "./nimbus/components/*",
     "./lib/*": "./nimbus/lib/*.ts",
@@ -51,31 +49,18 @@
     "tailwind-merge": "3.7.1"
   },
   "devDependencies": {
-    "@cloudflare/nimbus-docs": "0.20.2",
     "@oxlint/plugins": "catalog:build",
-    "@resvg/resvg-js": "2.6.2",
     "@types/node": "catalog:types",
     "bun-types": "catalog:build",
     "oxfmt": "catalog:build",
     "oxlint": "catalog:build",
-    "satori": "0.63.2",
     "tsrs": "catalog:build",
     "vitest": "catalog:build"
   },
   "peerDependencies": {
     "@cloudflare/nimbus-docs": "^0.20.1",
     "@iconify-json/ph": "^1.2.2",
-    "@resvg/resvg-js": "^2.6.2",
     "astro": "^7.4.8",
-    "satori": "^0.63.2",
     "tailwindcss": "^4.3.5"
-  },
-  "peerDependenciesMeta": {
-    "@resvg/resvg-js": {
-      "optional": true
-    },
-    "satori": {
-      "optional": true
-    }
   }
 }

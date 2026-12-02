@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createShareCards } from "../og.ts";
+import { createShareCards } from "../src/index.ts";
 
 const draw = await createShareCards({ url: "https://clanka.jfa.dev", name: "CLANKA" });
 const page = { path: "/souls/traits/", title: "Traits and persona changes", section: "Souls" };
