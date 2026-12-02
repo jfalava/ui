@@ -18,7 +18,7 @@ runs at import. `effect` is a peer dependency; `listr2` is an optional peer depe
 | `@jfalava/ui/cli/status`    | OSC 7501 rev 0.4 encoder and schema, `createStatusSession`, `withProgramStatus`, `withInput`, the `ProgramStatus` reference, `ringBell`                                                       | none                                        |
 | `@jfalava/ui/cli/hyperlink` | `hyperlink` (OSC 8), `hyperlinksEnabled`, `chunkText`                                                                                                                                         | none                                        |
 | `@jfalava/ui/cli/progress`  | `LiveProgress`, `createProgress`, `withProgress`, `withActivity`, `barLine`, `fmtDuration`                                                                                                    | cli-progress, cli-truncate, string-width    |
-| `@jfalava/ui/cli/prompt`    | `ask`, `confirm`, `text`, `secret`, `select`, `promptTheme`: Effect prompts on stderr, themed with the glyph set                                                                              | none beyond `effect/cli`                    |
+| `@jfalava/ui/cli/prompt`    | `ask`, `confirm`, `text`, `secret`, `select`, `multiSelect`, `PromptIO`, `promptTheme`: Effect prompts on stderr, themed with the glyph set                                                   | none beyond `effect/cli`                    |
 | `@jfalava/ui/cli/table`     | `renderTable`, `renderKeyValues`, `compact`, `truncate`, `titleCase`, `wrapText`                                                                                                              | table, string-width                         |
 | `@jfalava/ui/cli/help`      | `commandHelpLayer`, `makeCommandHelpFormatter`: Effect CLI help with a related-commands section on leaf commands                                                                              | none beyond `effect/cli`                    |
 | `@jfalava/ui/cli/listr`     | `ProgressRenderer`, `createRun`, `runTasks`, `makePhaseReporter`                                                                                                                              | listr2 (optional peer), and `/cli/progress` |
@@ -76,7 +76,9 @@ gets its own.
 waits, the live progress region is paused and program status is `blocked` (`permission` for
 `confirm`, `auth` for `secret`, `question` otherwise). A quit fails with `Terminal.QuitError` and
 leaves the session cancelled even when the caller catches it. Without a TTY on stdin they fail
-with `PromptUnavailableError` before drawing anything, so callers can fall back to a flag. They need `Prompt.Environment`,
+with `PromptUnavailableError` before drawing anything, so callers can fall back to a flag.
+The `PromptIO` reference sets where prompts read and draw for a whole invocation; tests provide
+`{ input: { isTTY: true } }` to drive prompts deep in a call chain through a test `Terminal`. They need `Prompt.Environment`,
 which `BunServices.layer` provides.
 
 ## Scripts

@@ -2,7 +2,14 @@ import { Effect, Exit, FileSystem, Layer, Option, Path, Queue, Redacted, Termina
 import type { Cause } from "effect";
 import { describe, expect, it } from "vitest";
 
-import { confirm, PromptUnavailableError, secret, text } from "../src/cli/prompt.ts";
+import {
+  confirm,
+  multiSelect,
+  PromptIO,
+  PromptUnavailableError,
+  secret,
+  text,
+} from "../src/cli/prompt.ts";
 import type { AskOptions } from "../src/cli/prompt.ts";
 import { createStatusSession, ProgramStatus } from "../src/cli/status.ts";
 import { makeUi, Style } from "../src/cli/style.ts";
@@ -16,15 +23,21 @@ const key = (name: string, input?: string): Terminal.UserInput => ({
 
 const typed = (value: string) => value.split("").map((character) => key(character, character));
 
-/** Runs `prompt` against scripted keys; the queue ends after them, as closed input does. */
+/**
+ * Runs `prompt` against scripted keys; the queue ends after them, as closed input does. With
+ * `via: "options"` the call gets its stream and input; with `via: "context"` it gets neither and
+ * `PromptIO` points it at the test `Terminal`, as a deep call chain would.
+ */
 const answer = <A, E>(
   prompt: (
     io: AskOptions,
   ) => Effect.Effect<A, E, Terminal.Terminal | FileSystem.FileSystem | Path.Path>,
   keys: readonly Terminal.UserInput[],
   isTTY = true,
+  via: "options" | "context" = "options",
 ) => {
   let drawn = "";
+  let displayed = "";
   let status = "";
   const stream = new TerminalStream(80, (chunk) => (drawn += chunk));
   const session = createStatusSession({
@@ -45,11 +58,15 @@ const answer = <A, E>(
       return queue;
     }),
     readLine: Effect.die("unused"),
-    display: () => Effect.die("prompts draw on the stream they are given"),
+    display: (text) =>
+      Effect.sync(() => {
+        displayed += text;
+      }),
   });
 
   return Effect.runPromise(
-    Effect.exit(prompt({ stream, input: { isTTY } })).pipe(
+    Effect.exit(prompt(via === "options" ? { stream, input: { isTTY } } : {})).pipe(
+      Effect.provideService(PromptIO, { input: { isTTY: via === "context" && isTTY } }),
       Effect.provide(
         Layer.mergeAll(
           FileSystem.layerNoop({}),
@@ -67,6 +84,7 @@ const answer = <A, E>(
       exit,
       value: Exit.isSuccess(exit) ? exit.value : undefined,
       drawn,
+      displayed,
       records: statusRecords(status),
       session,
     };
@@ -75,12 +93,13 @@ const answer = <A, E>(
 
 describe("prompts", () => {
   it("draw on the given stream with the glyph set and block the status while waiting", async () => {
-    const { value, drawn, records } = await answer(
+    const { value, drawn, displayed, records } = await answer(
       (io) => confirm("Apply 3 changes?", io),
       [key("y", "y")],
     );
 
     expect(value).toBe(true);
+    expect(displayed).toBe("");
     expect(drawn).toContain("Apply 3 changes?");
     // The ASCII set's success glyph marks the answered prompt.
     expect(drawn).toContain("+ Apply 3 changes?");
@@ -155,5 +174,53 @@ describe("prompts", () => {
     expect(drawn).toBe("");
     expect(records.map((record) => record.state)).toEqual(["working"]);
     expect(session.cancelled).toBe(false);
+  });
+
+  it("run through PromptIO and the provided Terminal when a caller passes no options", async () => {
+    const { value, drawn, displayed } = await answer(
+      (io) =>
+        multiSelect(
+          "Profiles",
+          [
+            { title: "laptop", value: "laptop", selected: true },
+            { title: "desktop", value: "desktop" },
+            { title: "server", value: "server", selected: true },
+          ],
+          io,
+        ),
+      [key("enter")],
+      true,
+      "context",
+    );
+
+    expect(value).toEqual(["laptop", "server"]);
+    expect(drawn).toBe("");
+    expect(displayed).toContain("Profiles");
+    expect(displayed).toContain("[x]");
+  });
+
+  it("take the TTY check from PromptIO", async () => {
+    const { exit, displayed } = await answer(
+      (io) => confirm("Continue?", io),
+      [],
+      false,
+      "context",
+    );
+
+    expect(Exit.isFailure(exit) && String(exit.cause)).toContain("needs an interactive terminal");
+    expect(displayed).toBe("");
+  });
+
+  it("hold a multi-select to its minimum", async () => {
+    const { value, displayed } = await answer(
+      (io) => multiSelect("Sources", [{ title: "nix", value: "nix" }], { ...io, min: 1 }),
+      [key("enter")],
+      true,
+      "context",
+    );
+
+    // Enter with nothing chosen is refused; input then ends, so no value is returned.
+    expect(value).toBeUndefined();
+    expect(displayed).toContain("At least 1 are required");
   });
 });

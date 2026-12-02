@@ -3,7 +3,7 @@
  * current glyph set, with the live progress region paused and program status `blocked` while
  * they wait.
  */
-import { Data, Effect, Terminal } from "effect";
+import { Context, Data, Effect, Terminal } from "effect";
 import { Prompt } from "effect/cli";
 import type { Redacted } from "effect";
 
@@ -28,6 +28,21 @@ export const promptTheme = (ui: Ui): Prompt.Theme =>
     colors: ui.color,
   });
 
+/**
+ * Where prompts read and draw. `input` decides whether a prompt may run; `stream`, when set,
+ * replaces the `Terminal`'s own display and size. Provide one in tests to drive prompts through
+ * a test `Terminal` layer: `{ input: { isTTY: true } }` draws with that layer's `display`.
+ */
+export interface PromptIO {
+  readonly input: { readonly isTTY?: boolean | undefined };
+  readonly stream?: NodeJS.WriteStream | undefined;
+}
+
+/** Default: stdin decides, and prompts draw on stderr. */
+export const PromptIO = Context.Reference<PromptIO>("@jfalava/ui/cli/prompt/PromptIO", {
+  defaultValue: () => ({ input: process.stdin, stream: process.stderr }),
+});
+
 /** The terminal's input with output on `stream` and its size. */
 const displayOn = (terminal: Terminal.Terminal, stream: NodeJS.WriteStream): Terminal.Terminal =>
   Terminal.make({
@@ -45,9 +60,9 @@ export interface AskOptions {
   readonly kind?: BlockedKind | undefined;
   /** The `blocked` label. Default: the prompt's message. */
   readonly label?: string | undefined;
-  /** Where the prompt draws. Default: stderr. */
+  /** Where the prompt draws. Default: `PromptIO`'s stream. */
   readonly stream?: NodeJS.WriteStream | undefined;
-  /** Where answers come from; the prompt runs only when it is a TTY. Default: stdin. */
+  /** Where answers come from; the prompt runs only when it is a TTY. Default: `PromptIO`'s input. */
   readonly input?: { readonly isTTY?: boolean | undefined } | undefined;
 }
 
@@ -77,16 +92,22 @@ export const ask = <A>(
   options: AskOptions = {},
 ): Effect.Effect<A, Terminal.QuitError | PromptUnavailableError, Prompt.Environment> =>
   Effect.gen(function* () {
-    if ((options.input ?? process.stdin).isTTY !== true) {
+    const io = yield* PromptIO;
+
+    if ((options.input ?? io.input).isTTY !== true) {
       return yield* new PromptUnavailableError({
         message: `${options.label ?? "This prompt"} needs an interactive terminal.`,
       });
     }
 
-    return yield* run(prompt, options);
+    return yield* run(prompt, options.stream ?? io.stream, options);
   });
 
-const run = <A>(prompt: Prompt.Prompt<A>, options: AskOptions) =>
+const run = <A>(
+  prompt: Prompt.Prompt<A>,
+  stream: NodeJS.WriteStream | undefined,
+  options: AskOptions,
+) =>
   Effect.gen(function* () {
     const terminal = yield* Terminal.Terminal;
     const ui = yield* Style;
@@ -94,7 +115,7 @@ const run = <A>(prompt: Prompt.Prompt<A>, options: AskOptions) =>
     return yield* Prompt.run(prompt).pipe(
       Effect.provideService(
         Terminal.Terminal,
-        displayOn(terminal, options.stream ?? process.stderr),
+        stream === undefined ? terminal : displayOn(terminal, stream),
       ),
       Effect.provideService(Prompt.Theme, promptTheme(ui)),
     );
@@ -148,3 +169,35 @@ export const select = <const A>(
   choices: ReadonlyArray<Prompt.SelectChoice<A>>,
   options: AskOptions = {},
 ) => ask(Prompt.Select({ message, choices }), askOptions(options, "question", message));
+
+export interface MultiSelectOptions extends AskOptions {
+  /** Fewest choices Enter accepts. */
+  readonly min?: number | undefined;
+  /** Most choices Enter accepts. */
+  readonly max?: number | undefined;
+}
+
+type MultiSelectBounds = { min?: number; max?: number };
+
+/** Asks for any number of `choices`, between `min` and `max` when set. */
+export const multiSelect = <const A>(
+  message: string,
+  choices: ReadonlyArray<Prompt.SelectChoice<A>>,
+  options: MultiSelectOptions = {},
+) => {
+  // Effect's options take no explicit undefined, so add only the bounds that are set.
+  const bounds: MultiSelectBounds = {};
+
+  if (options.min !== undefined) {
+    bounds.min = options.min;
+  }
+
+  if (options.max !== undefined) {
+    bounds.max = options.max;
+  }
+
+  return ask(
+    Prompt.MultiSelect({ message, choices, ...bounds }),
+    askOptions(options, "question", message),
+  );
+};

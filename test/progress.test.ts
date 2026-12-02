@@ -1,8 +1,8 @@
 import { Effect } from "effect";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { Output, TerminalOutput, writeOutput } from "../src/cli/output.ts";
-import { withActivity, withProgress } from "../src/cli/progress.ts";
+import { LiveProgress, withActivity, withProgress } from "../src/cli/progress.ts";
 import { createStatusSession, ProgramStatus } from "../src/cli/status.ts";
 import { makeUi, Style } from "../src/cli/style.ts";
 import { statusRecords } from "./support/osc.ts";
@@ -48,6 +48,39 @@ describe("withProgress", () => {
       // The phase from before the region comes back, without a percentage.
       undefined,
     ]);
+  });
+
+  it("names a single operation in the singular", async () => {
+    let written = "";
+    const stream = new TerminalStream(80, (text) => (written += text), false);
+
+    await Effect.runPromise(
+      withProgress("Copy", 1, (progress) => progress.track("a", Effect.void), { stream }).pipe(
+        Effect.provideService(Style, makeUi({ glyphs: "ascii", color: false })),
+      ),
+    );
+    stream.destroy();
+
+    expect(written).toBe("* Copy (1 operation)\n");
+  });
+
+  it("leaves the elapsed time off the first row when asked", async () => {
+    vi.stubEnv("TERM", "xterm-256color");
+    const draw = async (showElapsed: boolean) => {
+      let written = "";
+      const stream = new TerminalStream(80, (text) => (written += text));
+      const live = new LiveProgress({ stream, showElapsed });
+      live.update(["Building"]);
+      live.finish();
+      stream.destroy();
+
+      return written;
+    };
+
+    expect(await draw(true)).toContain("Building · 0s");
+    expect(await draw(false)).toContain("Building");
+    expect(await draw(false)).not.toContain("·");
+    vi.unstubAllEnvs();
   });
 
   it("draws nothing for zero operations", async () => {

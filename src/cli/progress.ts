@@ -25,6 +25,8 @@ export interface ProgressOptions {
   readonly stream?: NodeJS.WriteStream | undefined;
   /** Print the title once when the stream is not a TTY. Default: true. */
   readonly announceNonTTY?: boolean | undefined;
+  /** Append ` · <elapsed>` to the first row. Default: true; turn off when rows carry their own. */
+  readonly showElapsed?: boolean | undefined;
   readonly ui?: Ui | undefined;
   readonly output?: TerminalOutput | undefined;
   /** Receives the phase and percentage. */
@@ -43,6 +45,7 @@ export class LiveProgress implements LiveRegion {
   private readonly startedAt = Date.now();
   private readonly graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
   private readonly output: TerminalOutput;
+  private readonly showElapsed: boolean;
   readonly stream: NodeJS.WriteStream;
   readonly isTTY: boolean;
 
@@ -50,6 +53,7 @@ export class LiveProgress implements LiveRegion {
     this.stream = options.stream ?? process.stderr;
     this.isTTY = this.stream.isTTY === true && process.env.TERM !== "dumb";
     this.output = options.output ?? new TerminalOutput();
+    this.showElapsed = options.showElapsed !== false;
     this.output.claim(this);
 
     if (this.isTTY) {
@@ -164,7 +168,11 @@ export class LiveProgress implements LiveRegion {
 
             const formatted = cliTruncate(
               cliProgress.Format.Formatter(
-                { ...options, format: index === 0 ? "{line} · {duration_formatted}" : "{line}" },
+                {
+                  ...options,
+                  format:
+                    index === 0 && this.showElapsed ? "{line} · {duration_formatted}" : "{line}",
+                },
                 { ...params, startTime: this.startedAt },
                 payload,
               ),
@@ -315,7 +323,7 @@ export const createProgress = (
 
     if (!live.isTTY && !announced && options.announceNonTTY !== false) {
       live.stream.write(
-        `${glyphs.activity} ${terminalText(title, 4096)}${operationCount === undefined ? "" : ` (${operationCount} operations)`}\n`,
+        `${glyphs.activity} ${terminalText(title, 4096)}${operationCount === undefined ? "" : ` (${operationCount} operation${operationCount === 1 ? "" : "s"})`}\n`,
       );
       announced = true;
     }
