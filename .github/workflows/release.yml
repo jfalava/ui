@@ -1,7 +1,8 @@
 name: Release
 
-# Each package has its own version. Pushing a new version of a package's package.json to main
-# releases that package; versions already on npm are skipped, so other pushes publish nothing.
+# Each package and crate has its own version. Pushing a new version of a package's package.json,
+# or of a crate's Cargo.toml, to main releases it; versions already on npm or crates.io are
+# skipped, so other pushes publish nothing.
 #
 # This departs from @jfalava/ts-standard, whose release.yml runs on plain v<version> tags: those
 # fit a repo that ships one thing, but here they would force every package onto one version.
@@ -9,7 +10,7 @@ name: Release
 on:
   push:
     branches: [main]
-    paths: ["*/package.json"]
+    paths: ["*/package.json", "*/Cargo.toml"]
 
 concurrency:
   group: release
@@ -72,4 +73,49 @@ jobs:
               continue
             fi
             npm publish "./$tarball" --provenance --access public --ignore-scripts
+          done
+
+  # crates.io trusted publishing: the auth action exchanges this job's OIDC token for a one-off
+  # publish token, so none is stored. The crates.io trusted publisher names this repository and
+  # this file. A crate's first version is published by hand, as crates.io attaches a trusted
+  # publisher only to an existing crate, so this job finds that version and skips it.
+  crates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install Rust
+        run: |
+          version=$(sed -n 's/^rust-version = "\(.*\)"/\1/p' clap/Cargo.toml)
+          rustup toolchain install "$version" --profile minimal
+          rustup default "$version"
+      # Never cache in a job that holds a publish credential.
+      - uses: leostera/cargo-gc@d3333f7cac802990fdf9ba72677e51ec7414689a # v0.2
+      - run: cargo gc test --workspace --all-features --locked
+      - name: Find each crate not on crates.io yet
+        id: new
+        run: |
+          crates=""
+          while read -r name version; do
+            if curl -sf -A "jfalava/ui release" "https://crates.io/api/v1/crates/$name/$version" > /dev/null; then
+              echo "$name@$version is already on crates.io"
+            else
+              crates="$crates $name"
+            fi
+          done < <(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | "\(.name) \(.version)"')
+          echo "crates=${crates# }" >> "$GITHUB_OUTPUT"
+      - uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+        if: steps.new.outputs.crates != ''
+        id: auth
+      - name: Publish them
+        if: steps.new.outputs.crates != ''
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+          CRATES: ${{ steps.new.outputs.crates }}
+        run: |
+          for crate in $CRATES; do
+            cargo gc publish -p "$crate" --locked
           done

@@ -1,0 +1,27 @@
+[package]
+name = "jfalava-ui-clap"
+version = "0.1.0"
+description = "The terminal UI shared by jfalava's clap CLIs: glyph sets, status lines, OSC 7501 program status and a live row."
+edition = "2024"
+rust-version = "1.95"
+license = "MIT"
+repository = "https://github.com/jfalava/ui"
+readme = "README.md"
+keywords = ["cli", "terminal", "clap", "osc", "progress"]
+categories = ["command-line-interface"]
+# tests/ checks the glyphs against ../effect-cli, which is not in the package.
+include = ["src/**", "README.md", "LICENSE"]
+
+[features]
+# `Deserialize` for `GlyphSetting`, to read it from a config file.
+serde = ["dep:serde"]
+
+[dependencies]
+base64 = "0.23.1"
+# Only the styling types: the CLI that depends on this crate picks clap's features.
+clap = { version = "4.6", default-features = false, features = ["std"] }
+indicatif = "0.18.6"
+serde = { version = "1", features = ["derive"], optional = true }
+
+[dev-dependencies]
+tempfile = "3"

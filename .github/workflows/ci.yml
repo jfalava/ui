@@ -62,3 +62,26 @@ jobs:
           restore-keys: bun-${{ runner.os }}-${{ runner.arch }}-
       - run: bun install --frozen-lockfile
       - run: bun run check
+
+  # The Rust crates in Cargo.toml's workspace. Cargo is its own task runner, so the steps stay
+  # inline. Each goes through cargo gc, which collects target/ before the action caches it.
+  rust:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The crate's rust-version, not a moving stable.
+      - name: Install Rust
+        run: |
+          version=$(sed -n 's/^rust-version = "\(.*\)"/\1/p' clap/Cargo.toml)
+          rustup toolchain install "$version" --profile minimal --component rustfmt,clippy
+          rustup default "$version"
+      - uses: leostera/cargo-gc@d3333f7cac802990fdf9ba72677e51ec7414689a # v0.2
+        with:
+          cache-target: true
+      - run: cargo gc fmt --all --check
+      - run: cargo gc clippy --workspace --all-targets --all-features --locked -- -D warnings
+      # tests/parity.rs reads effect-cli's glyph sets from this checkout.
+      - run: cargo gc test --workspace --all-features --locked

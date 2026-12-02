@@ -1,0 +1,4 @@
+# The Rust crates, beside the Bun workspace in package.json. Each crate has its own version.
+[workspace]
+resolver = "3"
+members = ["clap"]
