@@ -162,8 +162,13 @@ export interface StatusSession {
   begin(command?: string): void;
   /** The current phase label, `Working` until one is set. */
   readonly phaseLabel: string;
-  /** Starts reporting. A new label drops the previous percentage. */
+  /** Starts reporting. A new label drops the previous percentage. Clears the step. */
   phase(label: string): void;
+  /**
+   * The current operation within the phase, or `undefined` for none. It names the window title
+   * and joins the phase in `msg` (`<command>: <phase> · <step>`), and keeps the percentage.
+   */
+  step(label: string | undefined): void;
   /** Percentage of the current phase; a zero or non-finite total reports indeterminate. */
   progress(done: number, total: number): void;
   blocked(kind: BlockedKind, label: string): void;
@@ -199,6 +204,7 @@ export const createStatusSession = (options: StatusSessionOptions): StatusSessio
   let begun = false;
   let command: string | undefined;
   let phase = "Working";
+  let step: string | undefined;
   let percentage: number | undefined;
   let blocked: { readonly kind: BlockedKind; readonly label: string } | undefined;
   let failed = false;
@@ -225,7 +231,12 @@ export const createStatusSession = (options: StatusSessionOptions): StatusSessio
    * The window title goes first so the tab label never lags the record. The final report keeps
    * its record and then resets the title, since terminals such as Rex name the tab after it.
    */
-  const publish = (state: Exclude<ProgramState, "clear">, label: string, final = false) => {
+  const publish = (
+    state: Exclude<ProgramState, "clear">,
+    label: string,
+    final = false,
+    messageLabel = label,
+  ) => {
     if (!enabled || !begun) {
       return;
     }
@@ -237,7 +248,7 @@ export const createStatusSession = (options: StatusSessionOptions): StatusSessio
     const message =
       final && summary !== undefined
         ? summary
-        : terminalText(command ? `${command}: ${label}` : label, 2048);
+        : terminalText(command ? `${command}: ${messageLabel}` : messageLabel, 2048);
 
     const report = decodeReport({
       state,
@@ -267,7 +278,7 @@ export const createStatusSession = (options: StatusSessionOptions): StatusSessio
     if (failed) {
       publish("error", "Failed");
     } else if (blocked === undefined) {
-      publish("working", phase);
+      publish("working", step ?? phase, false, step === undefined ? phase : `${phase} · ${step}`);
     } else {
       publish("blocked", blocked.label);
     }
@@ -308,7 +319,20 @@ export const createStatusSession = (options: StatusSessionOptions): StatusSessio
       }
 
       phase = next;
+      step = undefined;
       current();
+    },
+    step(label) {
+      if (closed || failed) {
+        return;
+      }
+
+      const next = label === undefined ? undefined : terminalText(label) || undefined;
+
+      if (next !== step) {
+        step = next;
+        current();
+      }
     },
     progress(done, total) {
       if (closed || failed) {
@@ -423,6 +447,7 @@ const inertSession = (): StatusSession => ({
   phaseLabel: "Working",
   begin: () => undefined,
   phase: () => undefined,
+  step: () => undefined,
   progress: () => undefined,
   blocked: () => undefined,
   resume: () => undefined,

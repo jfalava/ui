@@ -52,6 +52,11 @@ const main = command.pipe(
   `process.exitCode` or a summary with errors, and `done` otherwise. It keeps its record and then
   resets the window title, since terminals such as Rex name the tab after it.
 
+- A progress region is the phase while it runs. Its current operation (the item, else the
+  detail or `track` label) is the session's `step`: the window title names it, `msg` reads
+  `<command>: <region> · <operation>`, and the percentage carries across operations. The
+  earlier phase comes back when the region ends.
+
 ## Glyphs
 
 `nerd` needs a Nerd Font. `unicode` uses common Unicode symbols. `ascii` is for output that agents

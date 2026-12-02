@@ -39,14 +39,57 @@ describe("withProgress", () => {
     stream.destroy();
 
     expect(written).toBe("* Copy (3 operations)\ncopied a[2J\ncopied b[2J\ncopied c[2J\n");
-    expect(statusRecords(status).map((record) => record.progress)).toEqual([
-      undefined,
-      "0",
-      "33",
-      "66",
-      "100",
-      // The phase from before the region comes back, without a percentage.
-      undefined,
+    // The title names the current operation and keeps the region's percentage across operations.
+    expect(statusRecords(status).map((record) => record.title)).toEqual([
+      "app: Copy",
+      "app: Copy 0%",
+      "app: Copying a 0%",
+      "app: Copying a 33%",
+      "app: Copying b 33%",
+      "app: Copying b 66%",
+      "app: Copying c 66%",
+      "app: Copying c 100%",
+      // The phase from before the region comes back, without a percentage or step.
+      "app: Working",
+    ]);
+  });
+
+  it("names the operation in msg beside the region title, preferring the item", async () => {
+    let status = "";
+    const stream = new TerminalStream(80, () => undefined, false);
+    const session = createStatusSession({
+      app: "outfitting-manager",
+      titlePrefix: "Outfitting",
+      output: { isTTY: true, write: (chunk) => (status += chunk) },
+    });
+    session.begin("apply");
+
+    await Effect.runPromise(
+      withProgress(
+        "Linux apply",
+        3,
+        (progress) =>
+          progress.track(
+            "Installing curl",
+            Effect.sync(() => {
+              progress.item("curl\u001b]0;x\u0007 8.11");
+              progress.detail("Unpacking");
+            }),
+          ),
+        { stream },
+      ).pipe(Effect.provideService(ProgramStatus, session)),
+    );
+    stream.destroy();
+
+    expect(statusRecords(status).map((record) => [record.title, record.msg])).toEqual([
+      ["Outfitting: Working", "apply: Working"],
+      ["Outfitting: Linux apply", "apply: Linux apply"],
+      ["Outfitting: Linux apply 0%", "apply: Linux apply"],
+      ["Outfitting: Installing curl 0%", "apply: Linux apply · Installing curl"],
+      // The item wins over the detail, sanitized like other status text.
+      ["Outfitting: curl ]0;x 8.11 0%", "apply: Linux apply · curl ]0;x 8.11"],
+      ["Outfitting: curl ]0;x 8.11 33%", "apply: Linux apply · curl ]0;x 8.11"],
+      ["Outfitting: Working", "apply: Working"],
     ]);
   });
 

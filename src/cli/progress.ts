@@ -314,12 +314,24 @@ export const createProgress = (
       return;
     }
 
-    options.status?.phase(title);
-    phased = true;
+    const { status } = options;
 
-    if (operationCount !== undefined) {
-      options.status?.progress(attempted, operationCount);
+    if (status !== undefined) {
+      // The region is the phase; its current operation is the step, so the percentage survives
+      // operation changes and the window title names what is running now.
+      if (status.phaseLabel !== terminalText(title)) {
+        status.phase(title);
+      }
+
+      if (operationCount !== undefined) {
+        status.progress(attempted, operationCount);
+      }
+
+      const operation = item || label;
+      status.step(operation && operation !== title ? operation : undefined);
     }
+
+    phased = true;
 
     if (!live.isTTY && !announced && options.announceNonTTY !== false) {
       live.stream.write(
