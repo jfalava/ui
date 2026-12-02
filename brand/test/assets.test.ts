@@ -1,0 +1,63 @@
+import { readdirSync, readFileSync } from "node:fs";
+
+import { describe, expect, it } from "vitest";
+
+const read = (name: string) => readFileSync(new URL(`../${name}`, import.meta.url), "utf8");
+
+/** The custom properties declared in the first block that `selector` opens. */
+const declared = (css: string, selector: string) => {
+  const start = css.indexOf(`${selector} {`);
+  if (start === -1) {
+    throw new Error(`no \`${selector} {\` block`);
+  }
+  const body = css.slice(start, css.indexOf("\n}", start));
+  return new Set([...body.matchAll(/^\s*(--[\w-]+):/gm)].map((match) => match[1] ?? ""));
+};
+
+describe("fonts.css", () => {
+  it("names every shipped font file, and only shipped files", () => {
+    const named = new Set(
+      [...read("fonts.css").matchAll(/url\("\.\/fonts\/([^"]+)"\)/g)].map(
+        (match) => match[1] ?? "",
+      ),
+    );
+    const shipped = new Set(readdirSync(new URL("../fonts", import.meta.url)));
+    const sorted = (names: Set<string>) => [...names].toSorted((a, b) => a.localeCompare(b));
+    expect(sorted(named)).toEqual(sorted(shipped));
+  });
+});
+
+describe("tokens.css", () => {
+  it("only overrides light tokens in dark mode, so no token exists in one mode alone", () => {
+    const css = read("tokens.css");
+    const light = declared(css, ":root");
+    const missing = [...declared(css, '.dark,\n[data-mode="dark"]')].filter(
+      (name) => !light.has(name),
+    );
+    expect(missing).toEqual([]);
+  });
+});
+
+describe("tailwind.css", () => {
+  it("reads every token tokens.css declares, and no other", () => {
+    const tokens = declared(read("tokens.css"), ":root");
+    const used = new Set(
+      [...read("tailwind.css").matchAll(/var\((--jfa-[\w-]+)\)/g)].map((match) => match[1] ?? ""),
+    );
+    const sorted = (names: Set<string>) => [...names].toSorted((a, b) => a.localeCompare(b));
+    expect(sorted(used)).toEqual(sorted(tokens));
+  });
+});
+
+describe("plain CSS", () => {
+  it("only reads tokens that tokens.css declares", () => {
+    const tokens = declared(read("tokens.css"), ":root");
+    const unknown = ["base.css", "classes.css"].flatMap((name) =>
+      [...read(name).matchAll(/var\((--jfa-[\w-]+)\)/g)].flatMap((match) => {
+        const token = match[1] ?? "";
+        return tokens.has(token) ? [] : [`${name}: ${token}`];
+      }),
+    );
+    expect(unknown).toEqual([]);
+  });
+});

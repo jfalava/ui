@@ -1,0 +1,11 @@
+/*
+ * The whole brand without Tailwind: fonts, tokens, element defaults and the classes (type roles,
+ * layout classes, jfa.dev's input and button defaults). Import it as `@jfalava/ui-brand`. To keep
+ * it below your own styles, import it into a cascade layer:
+ * `@import "@jfalava/ui-brand" layer(brand);`.
+ */
+
+@import "./fonts.css";
+@import "./tokens.css";
+@import "./base.css";
+@import "./classes.css";

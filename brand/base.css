@@ -1,0 +1,71 @@
+/*
+ * Element defaults, in plain CSS: page colours and fonts, dotted links, and Zilla Slab for text
+ * people type. Tailwind builds import this file into its base layer (see tailwind.css).
+ *
+ * Border-box sizing, links in the text colour and form controls in the page colours are what
+ * Tailwind's preflight sets too; the brand's classes rely on them, so they are here for sites
+ * without Tailwind. Nothing else from preflight is: margins and lists keep the browser's styles.
+ */
+
+*,
+::before,
+::after {
+  box-sizing: border-box;
+}
+
+* {
+  border-color: var(--jfa-border);
+  outline-color: color-mix(in oklab, var(--jfa-ring) 50%, transparent);
+}
+
+html {
+  min-width: 320px;
+  background-color: var(--jfa-background);
+  font-family: var(--jfa-font-sans);
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  background-color: var(--jfa-background);
+  font-family: var(--jfa-font-sans);
+  color: var(--jfa-foreground);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+a {
+  color: inherit;
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 4px;
+  transition-property:
+    color, background-color, border-color, outline-color, text-decoration-color, fill, stroke;
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  transition-duration: 150ms;
+}
+
+@media (hover: hover) {
+  a:hover {
+    text-decoration-style: solid;
+  }
+}
+
+.site-header :where(a, button) {
+  text-decoration-line: none;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+  background-color: transparent;
+}
+
+input,
+textarea,
+[contenteditable="true"] {
+  font-family: var(--jfa-font-serif);
+}

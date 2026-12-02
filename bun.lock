@@ -14,6 +14,19 @@
         "tsrs": "catalog:build",
       },
     },
+    "brand": {
+      "name": "@jfalava/ui-brand",
+      "version": "0.2.0",
+      "devDependencies": {
+        "@oxlint/plugins": "catalog:build",
+        "@types/node": "catalog:types",
+        "bun-types": "catalog:build",
+        "oxfmt": "catalog:build",
+        "oxlint": "catalog:build",
+        "tsrs": "catalog:build",
+        "vitest": "catalog:build",
+      },
+    },
     "effect-cli": {
       "name": "@jfalava/ui-effect-cli",
       "version": "0.2.0",
@@ -91,6 +104,8 @@
     "@effect/tsgo-win32-x64": ["@effect/tsgo-win32-x64@0.74.1", "", { "os": "win32", "cpu": "x64" }, "sha512-QK/FVrXElIXQlVyQFxFPFly2bobOZEfUILhoesyQf5xc4eHlxszD6JdskSjA1pLZYsFmcE+EH5uND//+J0Yn8g=="],
 
     "@jfalava/ts-standard": ["@jfalava/ts-standard@0.3.6", "", { "peerDependencies": { "@oxlint/plugins": "^1.95.0" }, "bin": { "ts-standard": "src/cli.ts" } }, "sha512-5IFBu3UrJB+f5s/7zyRPZ7uyCAKjZIGb0Xi95xaPp9cuT8jMy/IAAV2+xcxKt3DwBfbYpgXij/EcWlO5KXGKBA=="],
+
+    "@jfalava/ui-brand": ["@jfalava/ui-brand@workspace:brand"],
 
     "@jfalava/ui-effect-cli": ["@jfalava/ui-effect-cli@workspace:effect-cli"],
 
