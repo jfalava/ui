@@ -4,9 +4,8 @@ name: Release
 # releases that package; versions already on npm are skipped, so other pushes publish nothing.
 #
 # This departs from @jfalava/ts-standard, whose release.yml runs on plain v<version> tags: those
-# fit a repo that ships one thing, but here they would force every package onto one version. The
-# checker's release rules cover tag-triggered workflows only, so there is no finding to except;
-# this comment records the decision instead.
+# fit a repo that ships one thing, but here they would force every package onto one version.
+# standard.config.ts excepts workflows/release-trigger for this file.
 on:
   push:
     branches: [main]
