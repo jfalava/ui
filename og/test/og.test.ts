@@ -23,4 +23,25 @@ describe("createShareCards", () => {
     expect(Buffer.compare(first, again)).toBe(0);
     expect(Buffer.compare(first, other)).not.toBe(0);
   });
+
+  // Social sites show the card, so the opt-in must not change any card it does not ask for.
+  it("titles the site's own card with its name and signs it with home, only when home is set", async () => {
+    const page = (title: string) => ({ path: "/docs/", title });
+    const [part, standalone] = await Promise.all([
+      createShareCards({ url: "https://jfa.dev/docs", name: "DOCS", home: "JFA.dev" }),
+      createShareCards({ url: "https://jfa.dev/docs", name: "DOCS" }),
+    ]);
+    const [root, retitled, sub, subRetitled, plain, plainRetitled] = await Promise.all([
+      part(page("DOCS by JFA")),
+      part(page("Anything else")),
+      part({ path: "/docs/keweke/", title: "KEWEKE" }),
+      part({ path: "/docs/keweke/", title: "Anything else" }),
+      standalone(page("DOCS by JFA")),
+      standalone(page("Anything else")),
+    ]);
+    expect(Buffer.compare(root, retitled)).toBe(0);
+    expect(Buffer.compare(root, plain)).not.toBe(0);
+    expect(Buffer.compare(sub, subRetitled)).not.toBe(0);
+    expect(Buffer.compare(plain, plainRetitled)).not.toBe(0);
+  });
 });

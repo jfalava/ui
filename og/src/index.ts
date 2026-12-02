@@ -142,6 +142,12 @@ export interface ShareCardSite {
   name: string;
   /** Set after the name, lighter; `false` leaves the name alone. Default `"by JFA"`. */
   byline?: string | false | undefined;
+  /**
+   * For a site that is one part of a larger one, such as an app on jfa.dev: the site's own card,
+   * at its root path, is titled with `name`, whatever its `title` says, and its panel shows
+   * `home`, such as `JFA.dev`, alone. Unset, the root's card is drawn like any page's.
+   */
+  home?: string | undefined;
 }
 
 export interface ShareCard {
@@ -170,7 +176,8 @@ export async function createShareCards(
   ]);
   const { host, pathname } = new URL(site.url);
   // A site mounted under a path, such as https://jfa.dev/docs, keeps it in the crumb.
-  const place = `${host}${pathname.replace(/\/+$/u, "")}`;
+  const root = pathname.replace(/\/+$/u, "");
+  const place = `${host}${root}`;
   const byline = site.byline ?? "by JFA";
 
   /** Lays `node` out without drawing it and returns the size of the element holding `text`. */
@@ -221,7 +228,10 @@ export async function createShareCards(
     return TITLE_SIZES.at(-1) ?? 40;
   };
 
-  return async ({ path, title, section, description }) => {
+  return async ({ path, title: pageTitle, section, description }) => {
+    // The site's own card, under `home`: the root, such as /docs/ for https://jfa.dev/docs.
+    const home = path.replace(/\/+$/u, "") === root ? site.home : undefined;
+    const title = home === undefined ? pageTitle : site.name;
     // Satori breaks lines at hyphens, which would split command names such as
     // mangadex-to-anilist; non-breaking hyphens keep each word whole.
     const heading = title
@@ -276,8 +286,8 @@ export async function createShareCards(
             letterSpacing: "-0.02em",
           },
           [
-            el({ fontWeight: 600, color: dark.foreground.hex }, site.name),
-            byline === false
+            el({ fontWeight: 600, color: dark.foreground.hex }, home ?? site.name),
+            home !== undefined || byline === false
               ? undefined
               : el({ fontWeight: 400, color: "rgb(250 250 250 / 0.7)", marginLeft: 8 }, byline),
           ],

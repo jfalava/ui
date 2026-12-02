@@ -26,8 +26,13 @@ const png = await draw({
 ```
 
 `draw` returns the PNG's bytes: write them to a file, or return `new Response(png, { headers:
-{ "Content-Type": "image/png" } })` from a route. The site's name is followed by "by JFA"; pass
-`byline` to change that text, or `byline: false` for the name alone.
+{ "Content-Type": "image/png" } })` from a route. The panel shows the site's name followed by
+"by JFA"; pass `byline` to change that text, or `byline: false` for the name alone.
+
+A site that is one part of a larger one, such as an app on jfa.dev, sets `home: "JFA.dev"`. Its own
+card, at its root path (`/`, or `/docs/` for `https://jfa.dev/docs`), is then titled with `name`,
+whatever `title` says, and its panel shows `home` alone; its pages' cards are unchanged. Sites that
+stand on their own, such as the Nimbus docs sites, leave it unset.
 
 ## In a Vite app
 

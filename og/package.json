@@ -1,6 +1,6 @@
 {
   "name": "@jfalava/ui-og",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "jfalava's share cards (OG images) for any site or framework: 1200 × 630 PNGs drawn with Satori and resvg in the brand, with a mesh panel seeded from each page's address so every build draws the same card, and a Vite plugin that emits them with a build's assets.",
   "keywords": [
     "og-image",
