@@ -29,6 +29,7 @@ jobs:
       pull-requests: read
     outputs:
       code: ${{ steps.filter.outputs.code }}
+      rust: ${{ steps.filter.outputs.rust }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
@@ -46,6 +47,14 @@ jobs:
               - "!.zed/**"
               - "!.vscode/**"
               - "!.github/dependabot.yml"
+            # ui: what cargo builds or tests reads, which `rust` runs on: the crates, the glyph
+            # sets tests/parity.rs reads from effect-cli, and the workflows.
+            rust:
+              - "clap/**"
+              - "Cargo.toml"
+              - "Cargo.lock"
+              - "effect-cli/src/style.ts"
+              - ".github/workflows/**"
 
   check:
     needs: changes
@@ -63,11 +72,12 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run check
 
-  # The Rust crates in Cargo.toml's workspace. Cargo is its own task runner, so the steps stay
-  # inline. Each goes through cargo gc, which collects target/ before the action caches it.
+  # The Rust crates in Cargo.toml's workspace, skipped only when `changes` reports `rust` as
+  # false. Cargo is its own task runner, so the steps stay inline. Each goes through cargo gc,
+  # which collects target/ before the action caches it.
   rust:
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    if: ${{ !cancelled() && needs.changes.outputs.rust != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
