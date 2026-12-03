@@ -22,6 +22,8 @@ jfa.dev's brand for [Rune](https://github.com/anomalyco/rune) apps, the native c
 - `SettingsGroup` and `SettingsRow`: settings as macOS draws them, an optional heading above a
   surface of rows split by hairlines. A row has a title and, optionally, a muted description
   that wraps, a leading element on the title's line (a status dot) and a control on the right.
+- `Tabs`: jfa.dev's underline tabs, plain labels on a hairline across the page with the selected
+  one over an accent underline, and rune-kit's tab roles and keys.
 - `Callout` (a boxed note in a `Tone`), `Mark` (a small pill) and `code` (mono on the muted
   surface, selectable).
 

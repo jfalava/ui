@@ -17,10 +17,12 @@
 
 mod components;
 mod settings;
+mod tabs;
 mod update_badge;
 
 pub use components::{Callout, Mark, Tone, code};
 pub use settings::{SettingsGroup, SettingsRow};
+pub use tabs::Tabs;
 pub use update_badge::{UpdateBadge, UpdateState};
 
 use std::sync::OnceLock;

@@ -4,8 +4,8 @@
 //! of the update badge, and `settings`, a companion's page of grouped settings (`--list-scenes`).
 
 use jfalava_ui_rune::{
-    Callout, FAMILIES, FONTS, Mark, SettingsGroup, SettingsRow, Tone, UpdateBadge, UpdateState,
-    code, display, kit, label, meta, page_title,
+    Callout, FAMILIES, FONTS, Mark, SettingsGroup, SettingsRow, Tabs, Tone, UpdateBadge,
+    UpdateState, code, display, kit, label, meta, page_title,
 };
 use rune::{AppSpec, Cx, El, TextEdit, col, row, text};
 use rune_kit::{
@@ -15,6 +15,7 @@ use rune_kit::{
 
 struct Gallery {
     settings: bool,
+    page: usize,
     badge: Option<UpdateState>,
     help: bool,
     on: bool,
@@ -25,6 +26,7 @@ struct Gallery {
 fn init() -> Gallery {
     Gallery {
         settings: false,
+        page: 4,
         badge: None,
         help: true,
         on: true,
@@ -62,6 +64,14 @@ fn settings(s: &Gallery, k: &rune_kit::Kit) -> El {
                 .gap(4.0)
                 .child(display(k, "Hermes"))
                 .child(meta(k, "A companion on jfa-mac-mini, awake since 09:12.")),
+        )
+        .child(
+            Tabs::new("companion")
+                .label("Companion")
+                .tabs(["Overview", "Memories", "Dreams", "Log", "Settings"])
+                .selected(s.page)
+                .on_select(|s: &mut Gallery, i, _| s.page = i)
+                .build(k),
         )
         .child(
             SettingsGroup::titled("Appearance").row(
