@@ -1,0 +1,44 @@
+# A workspace of its own, excluded from the root one: release.yml publishes every package the
+# root workspace lists, and this crate can't be published while Rune is git-only. It also keeps
+# wgpu and winit out of clap's lockfile and its Linux CI.
+[workspace]
+resolver = "3"
+
+[package]
+name = "jfalava-ui-rune"
+version = "0.1.0"
+description = "jfa.dev's brand for Rune apps: a rune-kit theme from @jfalava/ui-brand's tokens and fonts, plus an update badge, callouts, marks and code blocks."
+edition = "2024"
+rust-version = "1.95"
+# The code is MIT; the fonts it embeds from ../brand/ttf are OFL-1.1 (../brand/LICENSES).
+license = "MIT AND OFL-1.1"
+repository = "https://github.com/jfalava/ui"
+readme = "README.md"
+publish = false
+
+# Rune is declared peer-style: an app that uses this crate declares `rune` and `rune-kit` from
+# the same git URL at the same rev, so Cargo builds one copy of each. Two revs are two crates,
+# and a `Kit` from one is not a `Kit` to the other. Bump the rev here and in every app together.
+[dependencies]
+rune = { git = "https://github.com/anomalyco/rune", rev = "8011712f6cda04c94f62134b30dba14c8e2b761f", default-features = false }
+rune-kit = { git = "https://github.com/anomalyco/rune", rev = "8011712f6cda04c94f62134b30dba14c8e2b761f", default-features = false }
+serde_json = "1"
+
+# The gallery opens a window and renders headless, which take Rune's default features.
+[dev-dependencies]
+rune = { git = "https://github.com/anomalyco/rune", rev = "8011712f6cda04c94f62134b30dba14c8e2b761f" }
+rune-kit = { git = "https://github.com/anomalyco/rune", rev = "8011712f6cda04c94f62134b30dba14c8e2b761f" }
+
+# Cargo takes no `[patch]` from a dependency, so Rune's own list is repeated here at the same
+# rev, as every app that builds Rune repeats it. When bumping the rev, copy the list from that
+# rev's Cargo.toml, and check that `cargo build` says no patch went unused.
+[patch.crates-io]
+winit = { git = "https://github.com/anomalyco/rune", rev = "8011712f6cda04c94f62134b30dba14c8e2b761f" }
+sctk-adwaita = { git = "https://github.com/anomalyco/rune", rev = "8011712f6cda04c94f62134b30dba14c8e2b761f" }
+parley_engine = { git = "https://github.com/anomalyco/rune", rev = "8011712f6cda04c94f62134b30dba14c8e2b761f" }
+wgpu-hal = { git = "https://github.com/anomalyco/rune", rev = "8011712f6cda04c94f62134b30dba14c8e2b761f" }
+naga = { git = "https://github.com/anomalyco/rune", rev = "8011712f6cda04c94f62134b30dba14c8e2b761f" }
+accesskit_windows = { git = "https://github.com/anomalyco/rune", rev = "8011712f6cda04c94f62134b30dba14c8e2b761f" }
+accesskit_macos = { git = "https://github.com/anomalyco/rune", rev = "8011712f6cda04c94f62134b30dba14c8e2b761f" }
+accesskit_atspi_common = { git = "https://github.com/anomalyco/rune", rev = "8011712f6cda04c94f62134b30dba14c8e2b761f" }
+accesskit_unix = { git = "https://github.com/anomalyco/rune", rev = "8011712f6cda04c94f62134b30dba14c8e2b761f" }

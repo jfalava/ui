@@ -2,14 +2,15 @@
 
 jfalava's shared UI: a Bun workspace of npm packages and a Cargo workspace of Rust crates.
 
-| Package                                 | Folder        | What it is                                                                            |
-| --------------------------------------- | ------------- | ------------------------------------------------------------------------------------- |
-| [`@jfalava/ui-astro`](astro/)           | `astro/`      | Nimbus docs components for Astro sites, themed with the brand                         |
-| [`@jfalava/ui-brand`](brand/)           | `brand/`      | The brand in plain CSS with no dependencies, plus an optional Tailwind v4 theme       |
-| [`@jfalava/ui-effect-cli`](effect-cli/) | `effect-cli/` | Terminal UI for Effect CLIs: styles and glyphs, OSC 7501 status, progress, prompts    |
-| [`@jfalava/ui-effect-ui`](effect-ui/)   | `effect-ui/`  | Web UI for Effect UI apps: Omnibar (scoped search) and Vellum (block Markdown writer) |
-| [`@jfalava/ui-og`](og/)                 | `og/`         | Share cards (OG images) for any site or framework, drawn with Satori and resvg        |
-| [`jfalava-ui-clap`](clap/) (crates.io)  | `clap/`       | Terminal UI for clap CLIs: ui-effect-cli's glyphs and lines, OSC 7501, a live row     |
+| Package                                 | Folder        | What it is                                                                             |
+| --------------------------------------- | ------------- | -------------------------------------------------------------------------------------- |
+| [`@jfalava/ui-astro`](astro/)           | `astro/`      | Nimbus docs components for Astro sites, themed with the brand                          |
+| [`@jfalava/ui-brand`](brand/)           | `brand/`      | The brand in plain CSS with no dependencies, plus an optional Tailwind v4 theme        |
+| [`@jfalava/ui-effect-cli`](effect-cli/) | `effect-cli/` | Terminal UI for Effect CLIs: styles and glyphs, OSC 7501 status, progress, prompts     |
+| [`@jfalava/ui-effect-ui`](effect-ui/)   | `effect-ui/`  | Web UI for Effect UI apps: Omnibar (scoped search) and Vellum (block Markdown writer)  |
+| [`@jfalava/ui-og`](og/)                 | `og/`         | Share cards (OG images) for any site or framework, drawn with Satori and resvg         |
+| [`jfalava-ui-clap`](clap/) (crates.io)  | `clap/`       | Terminal UI for clap CLIs: ui-effect-cli's glyphs and lines, OSC 7501, a live row      |
+| [`jfalava-ui-rune`](rune/) (git)        | `rune/`       | The brand for Rune apps: a rune-kit theme, its fonts, and an update badge and callouts |
 
 ## Scripts
 
@@ -17,6 +18,9 @@ jfalava's shared UI: a Bun workspace of npm packages and a Cargo workspace of Ru
 run every package's script of the same name, then the repo-wide format and standard checks. The
 crates have their own gate, run through cargo gc: `cargo gc fmt --all --check`,
 `cargo gc clippy --all-targets --all-features -- -D warnings` and `cargo gc test --all-features`.
+`rune/` is a Cargo workspace of its own, built on macOS: run `cargo fmt --check`,
+`cargo clippy --all-targets -- -D warnings` and `cargo test` there, and its README says how to
+render the gallery.
 
 ## Releases
 

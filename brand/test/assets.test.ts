@@ -29,6 +29,27 @@ describe("fonts.css", () => {
   });
 });
 
+describe("ttf/", () => {
+  // Satori, canvaskit and Rune read TrueType only; a woff2 or CFF file renamed .ttf loads nowhere.
+  it("holds only TrueType fonts, each a family with its licence in LICENSES/", () => {
+    // OFL-1.1-IBM-Plex-Sans.txt licenses IBMPlexSans-*.ttf.
+    const families = new Set(
+      readdirSync(new URL("../LICENSES", import.meta.url)).map((name) =>
+        name
+          .replace(/^OFL-1\.1-/, "")
+          .replace(/\.txt$/, "")
+          .replaceAll("-", ""),
+      ),
+    );
+    const wrong = readdirSync(new URL("../ttf", import.meta.url)).flatMap((name) => {
+      const bytes = readFileSync(new URL(`../ttf/${name}`, import.meta.url));
+      const licensed = families.has(name.split("-")[0] ?? "");
+      return bytes.readUInt32BE(0) === 0x00_01_00_00 && licensed ? [] : [name];
+    });
+    expect(wrong).toEqual([]);
+  });
+});
+
 describe("tokens.css", () => {
   it("only overrides light tokens in dark mode, so no token exists in one mode alone", () => {
     const css = read("tokens.css");

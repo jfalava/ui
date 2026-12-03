@@ -2,3 +2,6 @@
 [workspace]
 resolver = "3"
 members = ["clap"]
+# rune/ (jfalava-ui-rune) is a workspace of its own: release.yml publishes every member listed
+# here, and that crate depends on git-only Rune.
+exclude = ["rune"]

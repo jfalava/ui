@@ -3,7 +3,8 @@ import { defineStandard } from "@jfalava/ts-standard";
 // Where this repo differs from the TypeScript scripts and workflows standard; STANDARD.md says why.
 export default defineStandard({
   // The Rust crates' fmt, clippy and test, beside the Bun check.
-  ci: { filters: ["rust"], jobs: ["rust"] },
+  // rune/ (jfalava-ui-rune), its own Cargo workspace, checked and rendered on macOS.
+  ci: { filters: ["rust", "rune"], jobs: ["rust", "rune"] },
   exceptions: [
     {
       rule: "workflows/release-trigger",

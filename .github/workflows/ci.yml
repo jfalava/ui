@@ -30,6 +30,7 @@ jobs:
     outputs:
       code: ${{ steps.filter.outputs.code }}
       rust: ${{ steps.filter.outputs.rust }}
+      rune: ${{ steps.filter.outputs.rune }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
@@ -55,6 +56,13 @@ jobs:
               - "Cargo.lock"
               - "effect-cli/src/style.ts"
               - "effect-cli/test/fixtures/lines.json"
+              - ".github/workflows/**"
+            # rune: what rune/'s own workspace builds, which reads the brand's tokens and TTFs.
+            rune:
+              - "rune/**"
+              - "brand/tokens.css"
+              - "brand/tokens.json"
+              - "brand/ttf/**"
               - ".github/workflows/**"
 
   check:
@@ -96,3 +104,47 @@ jobs:
       - run: cargo gc clippy --workspace --all-targets --all-features --locked -- -D warnings
       # tests/parity.rs reads effect-cli's glyph sets from this checkout.
       - run: cargo gc test --workspace --all-features --locked
+
+  # jfalava-ui-rune, rune/'s own Cargo workspace (excluded from the root one), skipped only when
+  # `changes` reports `rune` as false. On macOS, as Rune apps are built and checked there: its
+  # gallery's headless renders use the runner's Metal adapter. The renders are uploaded for a
+  # person to look at.
+  rune:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.rune != 'false' }}
+    runs-on: macos-15
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: rune
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install Rust
+        run: |
+          version=$(sed -n 's/^rust-version = "\(.*\)"/\1/p' Cargo.toml)
+          rustup toolchain install "$version" --profile minimal --component rustfmt,clippy
+          rustup default "$version"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            rune/target
+          key: rune-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rune/Cargo.lock') }}
+          restore-keys: rune-${{ runner.os }}-${{ runner.arch }}-
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets --locked -- -D warnings
+      - run: cargo test --locked
+      - run: cargo build --example gallery --locked
+      - name: Render the gallery
+        run: |
+          mkdir -p renders
+          for scene in $(target/debug/examples/gallery --list-scenes); do
+            for theme in light dark; do
+              target/debug/examples/gallery --snap "renders/$scene-$theme.png" --scene "$scene" --size 760x960 --theme "$theme"
+            done
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rune-gallery
+          path: rune/renders

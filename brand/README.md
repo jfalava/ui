@@ -58,7 +58,10 @@ tokens.color.light.primary.hex; // "#4f39f6", for a manifest's theme_color
 
 `ttf/` holds IBM Plex Sans Regular, SemiBold and Bold as static TTF, from IBM's
 `@ibm/plex-sans@1.3.6` release, for renderers such as Satori and canvaskit that read neither woff2
-nor variable fonts.
+nor variable fonts. Beside them, for native apps (`jfalava-ui-rune` embeds them), are IBM Plex Sans
+and Google Sans Code as variable TTF and Zilla Slab Regular and SemiBold, from Google Fonts'
+`ofl/` (Plex pinned to its normal width), cut to the Latin and Latin Extended ranges `fonts.css`
+gives their woff2 subsets.
 
 `tokens.css` is the source: after changing it, run `bun run tokens` to rewrite `tokens.json` and
 `tailwind-merge.json`; `bun run check` fails while they are out of date.
