@@ -60,6 +60,7 @@
     "@oxlint/plugins": "catalog:build",
     "@types/node": "catalog:types",
     "effect": "catalog:effect",
+    "happy-dom": "catalog:build",
     "oxfmt": "catalog:build",
     "oxlint": "catalog:build",
     "tsrs": "catalog:build",
