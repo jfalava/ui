@@ -85,10 +85,11 @@
     },
     "effect-ui": {
       "name": "@jfalava/ui-effect-ui",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "dependencies": {
         "@hugeicons/core-free-icons": "4.4.0",
         "@jfalava/ui-brand": "workspace:*",
+        "@tanstack/hotkeys": "0.40.2",
         "marked": "18.4.0",
       },
       "devDependencies": {
@@ -516,6 +517,8 @@
     "@shikijs/vscode-textmate": ["@shikijs/vscode-textmate@10.1.0", "", {}, "sha512-cVBuhDQjBZaNMTwBquYfPydrUP+E3hE6oYGasx8h6ZrODIM7/r+gxLDXdd66oszbrggZHEntdE6j+5gYIVyMWQ=="],
 
     "@shuding/opentype.js": ["@shuding/opentype.js@1.4.0-beta.0", "", { "dependencies": { "fflate": "^0.7.3", "string.prototype.codepointat": "^0.2.1" }, "bin": { "ot": "bin/ot" } }, "sha512-3NgmNyH3l/Hv6EvsWJbsvpcpUba6R8IREQ83nH83cyakCw7uM1arZKNfHwv1Wz6jgqrF/j4x5ELvR6PnK9nTcA=="],
+
+    "@tanstack/hotkeys": ["@tanstack/hotkeys@0.40.2", "", {}, "sha512-ZpNJ2KXstBFZz7gCIjNsUUenYuagYyy086/5fSZneVDR2kEkRPHJlNAI3uERQfglEAkg+LaY8bhSOZMac+oixQ=="],
 
     "@tsrs/darwin-arm64": ["@tsrs/darwin-arm64@7.1.0-beta.tsrs5", "", { "os": "darwin", "cpu": "arm64" }, "sha512-wRLJq3IDZjdLrh+lsipipCfYPpFjNW/0zjeM9azNLjA33OWjOIxT2THiKExf7bjkbr6SGCrrjDR+ZZyXYz4Rjg=="],
 

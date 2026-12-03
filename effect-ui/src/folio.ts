@@ -12,7 +12,9 @@ import { Html } from "effect/ui/html";
 import { AlertDialog } from "effect/ui/kit";
 
 import type * as History from "./history.ts";
-import { Icon, ShortcutHint, labelOf, resolveMod, segment } from "./parts.ts";
+import { ShortcutHint, labelOf, resolveMod } from "./hotkeys.ts";
+import type { Binding, HotkeyChord } from "./hotkeys.ts";
+import { Icon, segment } from "./parts.ts";
 import type { IconData } from "./parts.ts";
 
 export * as History from "./history.ts";
@@ -31,15 +33,28 @@ type Children<M> = ReadonlyArray<View.Input<M>>;
 
 // UNDO
 
-/**
- * The keys Undo and Redo take everywhere in the writer, inputs included: the browser's own undo
- * cannot follow values the view rewrites, so each writer keeps its own history. Bind them with
- * the app's key handling; `Mod` is ⌘ on Apple platforms and Ctrl elsewhere.
- */
+/** The keys Undo and Redo take; the first of each is the one the bar shows. */
 export const historyKeys = {
   undo: ["Mod+Z"],
   redo: ["Mod+Shift+Z", "Control+Y"],
-} as const;
+} as const satisfies Readonly<Record<"undo" | "redo", ReadonlyArray<HotkeyChord>>>;
+
+/**
+ * Undo and Redo everywhere in the writer, inputs included, for `Hotkeys.stream`: the browser's
+ * own undo cannot follow values the view rewrites, so each writer keeps its own history.
+ */
+export const historyBindings = <M>(undo: M, redo: M): ReadonlyArray<Binding<M>> => [
+  ...historyKeys.undo.map((keys) => ({
+    keys,
+    whileTyping: "Allow" as const,
+    mapEvent: () => undo,
+  })),
+  ...historyKeys.redo.map((keys) => ({
+    keys,
+    whileTyping: "Allow" as const,
+    mapEvent: () => redo,
+  })),
+];
 
 // SAVING
 
@@ -131,8 +146,8 @@ export const ToolButton = <M>(
     icon: IconData;
     text?: string;
     onClick: M;
-    /** In `aria-keyshortcuts` syntax, with `Mod` for ⌘ or Ctrl. */
-    shortcut?: string | undefined;
+    /** Such as `Mod+Shift+Z`, with `Mod` for ⌘ or Ctrl. */
+    shortcut?: HotkeyChord | undefined;
     isPressed?: boolean;
     isDisabled?: boolean;
     attrs?: Readonly<Record<string, string | undefined>>;
@@ -228,7 +243,7 @@ export type Save = Readonly<{
   /** Create, with a plus, in place of Save with a floppy disk. */
   isNew: boolean;
   /** The app's save shortcut, for the tooltip and hint; Folio does not bind it. */
-  shortcut?: string;
+  shortcut?: HotkeyChord;
 }>;
 
 export type BarConfig<M> = Readonly<{
@@ -246,7 +261,7 @@ export type BarConfig<M> = Readonly<{
     onToggle: M;
     panelId: string;
     label: string;
-    shortcut?: string;
+    shortcut?: HotkeyChord;
     attrs?: Readonly<Record<string, string | undefined>>;
   }>;
   save: Save;

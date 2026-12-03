@@ -9,7 +9,8 @@ import { Data, Schema } from "effect";
 import { Component, UiSchema } from "effect/ui";
 import { Html, HtmlCommand, HtmlSubscription } from "effect/ui/html";
 
-import { Icon, Kbd, segment } from "./parts.ts";
+import { Kbd } from "./hotkeys.ts";
+import { Icon, segment } from "./parts.ts";
 
 /**
  * The omnibar: a search bar for an app's header. On a page with its own search it is that

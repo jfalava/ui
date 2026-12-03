@@ -17,6 +17,10 @@ later), first drawn for the tBC admin in Foldkit:
   lead and field cards, a settings panel, a phone bar, and the dialog that asks before unsaved
   work is thrown away. Comes with the History it undoes through and schema validation with
   per-field errors.
+- **Hotkeys** (`/hotkeys`): keyboard shortcuts through
+  [TanStack Hotkeys](https://tanstack.com/hotkeys), which matches chords as each platform types
+  them, as a Stream of Messages for a Subscription; app commands on Ctrl+Alt (Ctrl+⌘ on macOS);
+  and key caps and shortcut hints labelled as the user's platform names its keys.
 
 ESM only, compiled JS with `.d.ts`. `effect` is a peer dependency. Every `effect/ui` API is
 unstable while Effect UI is in preview, so expect this package to follow its breaking changes.
@@ -128,7 +132,38 @@ Screen(h, {
 });
 ```
 
-Folio binds no keys: bind `historyKeys` (Undo and Redo, inputs included) and your save shortcut
-with the app's key handling. Shortcuts are written as in `aria-keyshortcuts`, with `Mod` for ⌘
-on Apple platforms and Ctrl elsewhere. `Screen` carries `data-writing`, so the app's CSS can hide
-its own chrome while a writer shows.
+The page binds the keys: `historyBindings` gives Undo and Redo for `Hotkeys.stream`, inputs
+included, and the bar only shows the save shortcut you pass. `Screen` carries `data-writing`, so
+the app's CSS can hide its own chrome while a writer shows.
+
+## Hotkeys
+
+A binding table becomes a Stream of Messages; wrap it in a Subscription so the keys are bound
+only while the page wants them. Chords are TanStack Hotkeys strings, where `Mod` is ⌘ on Apple
+platforms and Ctrl elsewhere.
+
+```ts
+import { historyBindings } from "@jfalava/ui-effect-ui/folio";
+import * as Hotkeys from "@jfalava/ui-effect-ui/hotkeys";
+
+subscriptions: (model) => [
+  isWriting &&
+    Subscription.make(
+      "keys",
+      Hotkeys.stream({
+        bindings: [
+          ...Hotkeys.commandBindings("S", () => Message.RequestedSave()),
+          ...historyBindings(Message.PressedUndo(), Message.PressedRedo()),
+          { keys: "Escape", mapEvent: () => Message.PressedEscape() },
+        ],
+      }),
+    ),
+],
+```
+
+Bindings stay quiet inside inputs unless `whileTyping: "Allow"`, call `preventDefault` unless told
+not to, and leave the event to other listeners. `commandBindings` binds an app command on both
+Ctrl+Alt and Ctrl+⌘, so a habit from either platform works; `commandChord` is the local one to
+show. `ShortcutHint(h, chord)` draws the chord's caps beside a label from `lg` (or `xl`), hidden
+from assistive tech, which reads the control's `aria-keyshortcuts` (`resolveMod(chord)`);
+`labelOf` is the same chord as text, for a tooltip.
