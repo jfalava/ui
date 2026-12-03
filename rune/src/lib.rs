@@ -28,7 +28,7 @@ pub use update_badge::{UpdateBadge, UpdateState};
 use std::sync::OnceLock;
 
 use rune::{Color, El, Family, TextCase, TextStyle, text};
-use rune_kit::{Kit, PaletteFocus, PaletteSeed, Radius, StateColors};
+use rune_kit::{Kit, PaletteFocus, PaletteSeed, Radius, SegmentedMetrics, StateColors};
 use serde_json::Value;
 
 /// `@jfalava/ui-brand`'s tokens, generated from `brand/tokens.css`: every colour in light and
@@ -172,6 +172,15 @@ fn build(dark: bool) -> Kit {
         lg: r,
         xl: r + 4.0,
     };
+    // Segmented controls hold the selected pill 2 points in from their edge, so the two
+    // borders don't meet; the control's corners are md plus that, so the pill's are md,
+    // concentric.
+    let inset = 2.0;
+    k.metrics.segmented = Some(SegmentedMetrics {
+        radius: k.radius.md + inset,
+        inset,
+        ..SegmentedMetrics::kit(&k)
+    });
     k
 }
 
