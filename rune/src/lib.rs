@@ -174,13 +174,14 @@ fn build(dark: bool) -> Kit {
         lg: r,
         xl: r + 4.0,
     };
-    // Segmented controls hold the selected pill 2 points in from their edge, so the two
-    // borders don't meet; the control's corners are md plus that, so the pill's are md,
-    // concentric.
-    let inset = 2.0;
+    // Segmented controls hold their pills 3 points in from the edge and 3 apart, one even
+    // groove, so a hovered pill never touches the selected one; the control's corners are
+    // md plus the inset, so the pills' are md, concentric.
+    let inset = 3.0;
     k.metrics.segmented = Some(SegmentedMetrics {
         radius: k.radius.md + inset,
         inset,
+        gap: inset,
         ..SegmentedMetrics::kit(&k)
     });
     k
