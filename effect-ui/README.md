@@ -94,7 +94,17 @@ restores (the draft, and anything else such as the language showing), record eac
 undo step per word when the Message names the field in `typing`.
 
 ```ts
-import { Bar, History, Screen, SaveState, revalidate, validate } from "@jfalava/ui-effect-ui/folio";
+import {
+  Bar,
+  DocumentColumn,
+  History,
+  PhoneBar,
+  SaveState,
+  Screen,
+  TitleField,
+  revalidate,
+  validate,
+} from "@jfalava/ui-effect-ui/folio";
 
 const Editor = Schema.Struct({
   draft: Draft,

@@ -11,7 +11,10 @@ jfa.dev's brand for [Rune](https://github.com/anomalyco/rune) apps, the native c
   Sans Code, variable, and `SERIF` (Zilla Slab) for text people type, as TTF from
   `../brand/ttf/`, Latin and Latin Extended only. The type scale stays rune-kit's 13-point one.
 - Type roles from `brand/classes.css`: `label` (mono 11, uppercase, tracked), `meta`,
-  `page_title`, and `input(k)` for `TextInput::text_style`.
+  `page_title`, and `input(k)` for `TextInput::text_style`. `LABEL` and `PAGE_TITLE` are the
+  `TextStyle`s `label` and `page_title` set, for text built another way.
+- `color(dark, name)` for any other brand colour (`color(true, "sidebar")`), and `TOKENS`, the
+  raw `tokens.json`.
 - `UpdateBadge`: a pill pinned to the window's bottom right that offers a newer release, shows the
   download and install at work, and says how it went (`UpdateState`).
 - `Callout` (a boxed note in a `Tone`), `Mark` (a small pill) and `code` (mono on the muted
