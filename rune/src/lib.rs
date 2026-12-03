@@ -16,9 +16,11 @@
 #![forbid(unsafe_code)]
 
 mod components;
+mod settings;
 mod update_badge;
 
 pub use components::{Callout, Mark, Tone, code};
+pub use settings::{SettingsGroup, SettingsRow};
 pub use update_badge::{UpdateBadge, UpdateState};
 
 use std::sync::OnceLock;
@@ -180,6 +182,13 @@ pub const LABEL: TextStyle = TextStyle::new(11.0, 500.0).mono().tracking(0.88).l
 /// jfa.dev's `type-page-title`: the sans at 600, uppercase, tracked −0.05em.
 pub const PAGE_TITLE: TextStyle = TextStyle::new(22.0, 600.0).tracking(-1.1).lh(24.0);
 
+/// A display title in [`SERIF`] at 600, 34 on 38, tracked −0.02em: a name at the head of a page,
+/// such as a companion's.
+pub const DISPLAY: TextStyle = TextStyle::new(34.0, 600.0)
+    .family(SERIF)
+    .tracking(-0.68)
+    .lh(38.0);
+
 /// Text set in [`LABEL`] and drawn uppercase, in the muted colour.
 pub fn label(k: &Kit, t: impl Into<String>) -> El {
     text(t.into())
@@ -203,6 +212,11 @@ pub fn page_title(k: &Kit, t: impl Into<String>) -> El {
         .font(PAGE_TITLE)
         .text_case(TextCase::Uppercase)
         .color(k.c.text_base)
+}
+
+/// A display title in [`DISPLAY`], in the case it is given.
+pub fn display(k: &Kit, t: impl Into<String>) -> El {
+    text(t.into()).font(DISPLAY).color(k.c.text_base)
 }
 
 /// The type for text people type, in [`SERIF`]: `TextInput::text_style(jfalava_ui_rune::input(k))`.

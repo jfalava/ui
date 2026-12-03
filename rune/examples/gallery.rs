@@ -1,11 +1,11 @@
 //! Every component of the theme and the crate in one window, light or dark as the system is.
 //! `cargo run --example gallery` opens it; debug builds also render it headless:
-//! `-- --snap gallery.png --scene components --size 760x900 [--theme dark]`, and a scene per
-//! state of the update badge (`--list-scenes`).
+//! `-- --snap gallery.png --scene components --size 760x900 [--theme dark]`, a scene per state
+//! of the update badge, and `settings`, a companion's page of grouped settings (`--list-scenes`).
 
 use jfalava_ui_rune::{
-    Callout, FAMILIES, FONTS, Mark, Tone, UpdateBadge, UpdateState, code, kit, label, meta,
-    page_title,
+    Callout, FAMILIES, FONTS, Mark, SettingsGroup, SettingsRow, Tone, UpdateBadge, UpdateState,
+    code, display, kit, label, meta, page_title,
 };
 use rune::{AppSpec, Cx, El, TextEdit, col, row, text};
 use rune_kit::{
@@ -14,6 +14,7 @@ use rune_kit::{
 };
 
 struct Gallery {
+    settings: bool,
     badge: Option<UpdateState>,
     help: bool,
     on: bool,
@@ -23,6 +24,7 @@ struct Gallery {
 
 fn init() -> Gallery {
     Gallery {
+        settings: false,
         badge: None,
         help: true,
         on: true,
@@ -39,8 +41,68 @@ fn section(k: &rune_kit::Kit, title: &str, content: El) -> El {
         .child(content)
 }
 
+/// A companion's page: its name in the display title over grouped settings.
+fn settings(s: &Gallery, k: &rune_kit::Kit) -> El {
+    let dot = |c| rune::el().size(8.0, 8.0).radius(4.0).fill(c);
+    let theme = SegmentedControl::new(&["System", "Light", "Dark"], Some(s.tab))
+        .label("Theme")
+        .fit()
+        .on_pick(|s: &mut Gallery, i, _| s.tab = i)
+        .build(k);
+    let switch = |on: bool, label: &str| Switch::new(on).label(label).hide_label().build(k);
+    col()
+        .key("page")
+        .w_full()
+        .h_full()
+        .padding(24.0)
+        .gap(24.0)
+        .fill(k.c.page)
+        .child(
+            col()
+                .gap(4.0)
+                .child(display(k, "Hermes"))
+                .child(meta(k, "A companion on jfa-mac-mini, awake since 09:12.")),
+        )
+        .child(
+            SettingsGroup::titled("Appearance").row(
+                SettingsRow::new("Theme")
+                    .description("Follow macOS, or keep Clanka light or dark.")
+                    .control(theme)
+                    .key("theme"),
+            )
+            .build(k),
+        )
+        .child(
+            SettingsGroup::titled("Gateway")
+                .row(
+                    SettingsRow::new("Hermes' gateway")
+                        .description("Running on port 8642. Updates restart it, which drops the companions' open conversations for a moment.")
+                        .leading(dot(k.c.success.fg))
+                        .control(Button::new("Restart").control_size(ControlSize::Small).build(k))
+                        .key("gateway"),
+                )
+                .row(
+                    SettingsRow::new("Doctor")
+                        .description("Frozen: nothing writes until you unfreeze.")
+                        .leading(dot(k.c.warning.fg))
+                        .control(switch(s.on, "Doctor"))
+                        .key("doctor"),
+                )
+                .row(SettingsRow::new("Launch at login").control(switch(false, "Launch at login")).key("login"))
+                .build(k),
+        )
+        .child(
+            SettingsGroup::new()
+                .row(SettingsRow::new("Version 0.7.0").description("Checked for updates a minute ago."))
+                .build(k),
+        )
+}
+
 fn view(s: &Gallery, cx: &mut Cx<Gallery>) -> El {
     let k = kit(cx.system_dark());
+    if s.settings {
+        return rune_kit::root(settings(s, k), []);
+    }
     let buttons = row()
         .gap(8.0)
         .flex_wrap()
@@ -208,6 +270,7 @@ fn main() {
     rune::run(AppSpec::<Gallery> {
         scenes: &[
             ("components", |_| {}),
+            ("settings", |s| s.settings = true),
             ("badge-available", |s| {
                 badge(
                     s,

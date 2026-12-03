@@ -13,10 +13,15 @@ jfa.dev's brand for [Rune](https://github.com/anomalyco/rune) apps, the native c
 - Type roles from `brand/classes.css`: `label` (mono 11, uppercase, tracked), `meta`,
   `page_title`, and `input(k)` for `TextInput::text_style`. `LABEL` and `PAGE_TITLE` are the
   `TextStyle`s `label` and `page_title` set, for text built another way.
+- `display`: a name at the head of a page in Zilla Slab, 34 on 38 at 600, in the case it is
+  given. `DISPLAY` is its `TextStyle`.
 - `color(dark, name)` for any other brand colour (`color(true, "sidebar")`), and `TOKENS`, the
   raw `tokens.json`.
 - `UpdateBadge`: a pill pinned to the window's bottom right that offers a newer release, shows the
   download and install at work, and says how it went (`UpdateState`).
+- `SettingsGroup` and `SettingsRow`: settings as macOS draws them, an optional heading above a
+  surface of rows split by hairlines. A row has a title and, optionally, a muted description
+  that wraps, a leading element on the title's line (a status dot) and a control on the right.
 - `Callout` (a boxed note in a `Tone`), `Mark` (a small pill) and `code` (mono on the muted
   surface, selectable).
 
@@ -64,7 +69,7 @@ every root member). From `rune/`:
 - `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test`.
 - `cargo run --example gallery` opens every component; debug builds render it headless with
   `--snap out.png --scene components --size 760x960 --theme dark`, and `--list-scenes` names a
-  scene for each state of the update badge.
+  scene for each state of the update badge and `settings`, a page of grouped settings.
 
 When bumping Rune, change the rev in `Cargo.toml` everywhere it appears, copy the
 `[patch.crates-io]` list from that rev's `Cargo.toml`, check that `cargo build` reports no unused
