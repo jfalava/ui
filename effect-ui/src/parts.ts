@@ -72,19 +72,36 @@ export const Kbd = <M>(
       ),
     );
 
-const keyNames = new Map([
-  ["Meta", "⌘"],
-  ["Control", "Ctrl"],
-  ["Alt", "⌥"],
-  ["Shift", "⇧"],
-]);
+/** Apple platforms, whose shortcuts use ⌘ where others use Ctrl. */
+export const isMac =
+  typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/u.test(navigator.platform);
 
 /**
- * A shortcut in `aria-keyshortcuts` syntax (`Control+Shift+Z`) as the caps to draw. Write the
- * shortcut for the platform the user is on: `Meta+Z` on macOS, `Control+Z` elsewhere.
+ * A shortcut in `aria-keyshortcuts` syntax, where `Mod` stands for ⌘ on Apple platforms and
+ * Ctrl elsewhere: `Mod+Shift+Z` becomes `Meta+Shift+Z` or `Control+Shift+Z`.
  */
+export const resolveMod = (shortcut: string) =>
+  shortcut.replace(/\bMod\b/u, isMac ? "Meta" : "Control");
+
+const keyNames = new Map(
+  isMac
+    ? [
+        ["Meta", "⌘"],
+        ["Control", "⌃"],
+        ["Alt", "⌥"],
+        ["Shift", "⇧"],
+      ]
+    : [["Control", "Ctrl"]],
+);
+
+/** A shortcut (`Mod+Shift+Z`) as the caps to draw, as the platform names its keys. */
 export const keysOf = (shortcut: string) =>
-  shortcut.split("+").map((key) => keyNames.get(key) ?? key.toUpperCase());
+  resolveMod(shortcut)
+    .split("+")
+    .map((key) => keyNames.get(key) ?? (key.length === 1 ? key.toUpperCase() : key));
+
+/** A shortcut as one string, for tooltips: `⌘⇧Z` on Apple platforms, `Ctrl+Shift+Z` elsewhere. */
+export const labelOf = (shortcut: string) => keysOf(shortcut).join(isMac ? "" : "+");
 
 /**
  * A shortcut hint beside a button's label. Hidden from assistive tech, which reads the button's

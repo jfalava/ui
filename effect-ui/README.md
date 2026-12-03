@@ -12,13 +12,18 @@ later), first drawn for the tBC admin in Foldkit:
   lines, into another kind. Handles reorder blocks (pointer or keyboard, through the kit's
   `SortableList`), a + under each inserts one, and a toggle swaps in one textarea for the whole
   body.
+- **Folio** (`/folio`): a full-window writer for one record, with its own undo history. A bar
+  (back, Undo and Redo, a tray slot, page tools, Details, Save), the document column with title,
+  lead and field cards, a settings panel, a phone bar, and the dialog that asks before unsaved
+  work is thrown away. Comes with the History it undoes through and schema validation with
+  per-field errors.
 
 ESM only, compiled JS with `.d.ts`. `effect` is a peer dependency. Every `effect/ui` API is
 unstable while Effect UI is in preview, so expect this package to follow its breaking changes.
 
 ## Styling
 
-Classes are Tailwind CSS v4 utilities on @jfalava/ui-brand's tokens. Import the theme after
+Classes are Tailwind CSS v4 utilities on @jfalava/ui-brand's tokens. Save is drawn in the brand's `success` colour. Import the theme after
 Tailwind, in place of `@jfalava/ui-brand/tailwind.css`:
 
 ```css
@@ -76,3 +81,54 @@ Vellum(h, {
 `kinds` limits the block kinds offered (`text`, `heading`, `list`, `quote`, `code`, `image`), for
 a page whose public rendering keeps fewer. Blocks are cut with `marked`'s lexer, which reports
 where each block starts, and rendered with `effect/ui/html`'s Markdown views.
+
+## Folio
+
+The page owns the draft, its History and the save; Folio draws them. Snapshot whatever an undo
+restores (the draft, and anything else such as the language showing), record each Message with
+`History.record`, and apply `History.travel` on Undo and Redo. Typing into one field is one
+undo step per word when the Message names the field in `typing`.
+
+```ts
+import { Bar, History, Screen, SaveState, revalidate, validate } from "@jfalava/ui-effect-ui/folio";
+
+const Editor = Schema.Struct({
+  draft: Draft,
+  history: History.History(Draft),
+  save: SaveState,
+});
+
+const check = validate(PostRequest); // field errors keyed by the first path segment
+
+const edit = (editor: Editor, draft: Draft, typing?: History.Typing): Editor => {
+  const isEdit = History.changed(editor.draft, draft);
+  return {
+    ...editor,
+    draft,
+    history: History.record(editor.history, editor.draft, isEdit, typing),
+    save: isEdit ? revalidate(editor.save, () => check(draft)) : editor.save,
+  };
+};
+
+Screen(h, {
+  formId: "post",
+  label: "Edit post",
+  onSubmit: Message.Saved(),
+  isBusy,
+  bar: Bar(h, {
+    back: { href: "/posts", label: "Posts" },
+    history: { state: editor.history, onUndo: Message.Undid(), onRedo: Message.Redid() },
+    isDirty,
+    isBusy,
+    save: { formId: "post", label: "Save post", isSaving, isNew: false, shortcut: "Mod+S" },
+  }),
+  document: DocumentColumn(h, [TitleField(h, { ... }), Vellum(h, { ... })]),
+  settings: undefined,
+  phoneBar: PhoneBar(h, { cancelHref: "/posts", save, isBusy }),
+});
+```
+
+Folio binds no keys: bind `historyKeys` (Undo and Redo, inputs included) and your save shortcut
+with the app's key handling. Shortcuts are written as in `aria-keyshortcuts`, with `Mod` for ⌘
+on Apple platforms and Ctrl elsewhere. `Screen` carries `data-writing`, so the app's CSS can hide
+its own chrome while a writer shows.
