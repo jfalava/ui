@@ -24,6 +24,9 @@ jfa.dev's brand for [Rune](https://github.com/anomalyco/rune) apps, the native c
   that wraps, a leading element on the title's line (a status dot) and a control on the right.
 - `Tabs`: jfa.dev's underline tabs, plain labels on a hairline across the page with the selected
   one over an accent underline, and rune-kit's tab roles and keys.
+- `Kbd` and `KbdGroup`: jfa.dev's keyboard keys, a mono chip per key on the muted surface, at
+  the default 24-point size or `KbdSize::Small`. A group reads as one name, "Control Command S"
+  for ⌃ ⌘ S.
 - `Callout` (a boxed note in a `Tone`), `Mark` (a small pill) and `code` (mono on the muted
   surface, selectable).
 

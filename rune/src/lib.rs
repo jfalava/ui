@@ -16,11 +16,13 @@
 #![forbid(unsafe_code)]
 
 mod components;
+mod kbd;
 mod settings;
 mod tabs;
 mod update_badge;
 
 pub use components::{Callout, Mark, Tone, code};
+pub use kbd::{Kbd, KbdGroup, KbdSize};
 pub use settings::{SettingsGroup, SettingsRow};
 pub use tabs::Tabs;
 pub use update_badge::{UpdateBadge, UpdateState};

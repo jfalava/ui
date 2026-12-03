@@ -4,8 +4,8 @@
 //! of the update badge, and `settings`, a companion's page of grouped settings (`--list-scenes`).
 
 use jfalava_ui_rune::{
-    Callout, FAMILIES, FONTS, Mark, SettingsGroup, SettingsRow, Tabs, Tone, UpdateBadge,
-    UpdateState, code, display, kit, label, meta, page_title,
+    Callout, FAMILIES, FONTS, KbdGroup, KbdSize, Mark, SettingsGroup, SettingsRow, Tabs, Tone,
+    UpdateBadge, UpdateState, code, display, kit, label, meta, page_title,
 };
 use rune::{AppSpec, Cx, El, TextEdit, col, row, text};
 use rune_kit::{
@@ -99,6 +99,33 @@ fn settings(s: &Gallery, k: &rune_kit::Kit) -> El {
                         .key("doctor"),
                 )
                 .row(SettingsRow::new("Launch at login").control(switch(false, "Launch at login")).key("login"))
+                .build(k),
+        )
+        .child(
+            SettingsGroup::titled("Keyboard")
+                .row(
+                    SettingsRow::new("Open Settings")
+                        .control(KbdGroup::new(["⌘", ","]).build(k)),
+                )
+                .row(
+                    SettingsRow::new("Sleep on it now")
+                        .description("Starts tonight's dream early.")
+                        .control(KbdGroup::new(["⌃", "⌘", "S"]).build(k)),
+                )
+                .row(
+                    SettingsRow::new("Zoom in, out and back")
+                        .control(
+                            row()
+                                .gap(8.0)
+                                .child(KbdGroup::new(["⌘", "+"]).build(k))
+                                .child(KbdGroup::new(["⌘", "−"]).build(k))
+                                .child(KbdGroup::new(["⌘", "0"]).build(k)),
+                        ),
+                )
+                .row(
+                    SettingsRow::new("In a sidebar, small")
+                        .control(KbdGroup::new(["⌘", ","]).size(KbdSize::Small).build(k)),
+                )
                 .build(k),
         )
         .child(
