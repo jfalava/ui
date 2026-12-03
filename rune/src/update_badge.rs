@@ -258,3 +258,147 @@ impl<S: 'static> UpdateBadge<S> {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rune::{Cx, Env, Runtime};
+
+    #[derive(Default)]
+    struct App {
+        badge: Option<UpdateState>,
+        pressed: Vec<&'static str>,
+    }
+
+    fn view(s: &App, _: &mut Cx<App>) -> El {
+        let k = crate::kit(true);
+        let layer = s.badge.clone().map(|state| {
+            UpdateBadge::new("update", state)
+                .app("clanka")
+                .reduced_motion(true)
+                .on_update(|s: &mut App, _| s.pressed.push("update"))
+                .on_relaunch(|s: &mut App, _| s.pressed.push("relaunch"))
+                .on_details(|s: &mut App, _| s.pressed.push("details"))
+                .on_close(|s: &mut App, _| s.badge = None)
+                .build(k)
+        });
+        rune_kit::root(rune::el(), layer)
+    }
+
+    fn runtime(state: UpdateState) -> Runtime<App> {
+        let app = App {
+            badge: Some(state),
+            ..App::default()
+        };
+        let mut rt = Runtime::new(app, view, (600.0, 400.0), Env::new(true, 1.0));
+        rt.frame(0.0);
+        rt
+    }
+
+    /// The pill's title, its accessible label.
+    fn title(rt: &Runtime<App>) -> Option<String> {
+        rt.elements()
+            .into_iter()
+            .find(|e| e.key.as_deref() == Some("update"))
+            .and_then(|e| e.label)
+    }
+
+    /// The button keys shown, in order.
+    fn buttons(rt: &Runtime<App>) -> Vec<&'static str> {
+        ["update-details", "update-now", "relaunch", "update-close"]
+            .into_iter()
+            .filter(|key| rt.find(key).is_some())
+            .collect()
+    }
+
+    fn click(rt: &mut Runtime<App>, key: &str) {
+        let (x, y) = rt.find(key).unwrap_or_else(|| panic!("no {key}"));
+        rt.pointer_move(x, y);
+        rt.pointer_down(x, y);
+        rt.pointer_up(x, y);
+        rt.frame(1.0 / 60.0);
+    }
+
+    #[test]
+    fn each_state_says_where_the_update_stands_and_offers_its_buttons() {
+        let v = || "0.7.0".to_owned();
+        for (state, want_title, want_buttons) in [
+            (
+                UpdateState::Available { version: v() },
+                "clanka 0.7.0 is available",
+                &["update-now", "update-close"][..],
+            ),
+            // While it works there's nothing to press, not even ×.
+            (UpdateState::Progress(None), "Downloading update…", &[]),
+            (
+                UpdateState::Progress(Some(0.126)),
+                "Downloading update 13%",
+                &[],
+            ),
+            (
+                UpdateState::Progress(Some(1.7)),
+                "Downloading update 100%",
+                &[],
+            ),
+            (UpdateState::Installing, "Installing update…", &[]),
+            (
+                UpdateState::Done { version: v() },
+                "Updated to 0.7.0",
+                &["relaunch", "update-close"],
+            ),
+            (
+                UpdateState::Failed,
+                "Update failed",
+                &["update-details", "update-now", "update-close"],
+            ),
+        ] {
+            let rt = runtime(state.clone());
+            assert_eq!(title(&rt).as_deref(), Some(want_title), "{state:?}");
+            assert_eq!(buttons(&rt), want_buttons, "{state:?}");
+        }
+    }
+
+    #[test]
+    fn the_buttons_call_their_handlers_and_close_puts_it_away() {
+        let mut rt = runtime(UpdateState::Failed);
+        click(&mut rt, "update-details");
+        click(&mut rt, "update-now");
+        assert_eq!(rt.state.pressed, ["details", "update"]);
+
+        click(&mut rt, "update-close");
+        rt.frame(2.0 / 60.0);
+        assert_eq!(rt.state.badge, None);
+        assert_eq!(rt.find("update"), None);
+    }
+
+    #[test]
+    fn a_missing_handler_leaves_its_button_out() {
+        let mut rt = Runtime::new(
+            (),
+            |_: &(), _: &mut Cx<()>| {
+                let badge = UpdateBadge::<()>::new(
+                    "update",
+                    UpdateState::Available {
+                        version: "0.7.0".into(),
+                    },
+                )
+                .reduced_motion(true)
+                .build(crate::kit(false));
+                rune_kit::root(rune::el(), [badge])
+            },
+            (600.0, 400.0),
+            Env::new(false, 1.0),
+        );
+        rt.frame(0.0);
+        assert!(rt.find("update").is_some());
+        assert!(rt.find("update-now").is_none());
+        assert!(rt.find("update-close").is_none());
+        // Without .app(), the title names the version alone.
+        let label = rt
+            .elements()
+            .into_iter()
+            .find(|e| e.key.as_deref() == Some("update"))
+            .and_then(|e| e.label);
+        assert_eq!(label.as_deref(), Some("Version 0.7.0 is available"));
+    }
+}

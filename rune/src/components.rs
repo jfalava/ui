@@ -34,7 +34,7 @@ impl Tone {
     }
 }
 
-/// A boxed note: `Callout::new(Tone::Warning).text("Frozen by the doctor.").build(k)`. What
+/// A boxed note: `Callout::new(Tone::Warning).text(k, "Frozen by the doctor.").build(k)`. What
 /// [`build`](Callout::build) returns is a column, so more children and a key can follow.
 #[derive(Default)]
 pub struct Callout {
