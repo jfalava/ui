@@ -364,12 +364,12 @@ export const PhoneBar = <M>(
         .children(
           h.a
             .attr("href", config.cancelHref)
-            .class(linkButton, secondary, "min-h-11 text-sm")
+            .class(linkButton, secondary, "h-9 text-sm")
             .children("Cancel"),
           h.button
             .attrs({ type: "submit", form: config.save.formId, "aria-label": config.save.label })
             .disabled(config.isBusy)
-            .class(buttonBase, success, "min-h-11 px-3.5")
+            .class(buttonBase, success, "h-9 px-3.5")
             .children(saveText(config.save)),
         ),
     );
@@ -523,7 +523,7 @@ export const TextField = <M>(h: Html.H<M>, config: FieldConfig<M> & Readonly<{ t
       .disabled(config.isDisabled ?? false)
       .value(config.value)
       .on("input", ({ value }) => config.onInput(value))
-      .class(fieldClass, "h-10 py-1", fieldText(config.isMono)),
+      .class(fieldClass, "h-9 py-1", fieldText(config.isMono)),
     ...described(h, config),
   );
 
@@ -658,7 +658,7 @@ export const DiscardDialog = <M>(
                         .initialFocus(dialog.close(h.button))
                         .attr("type", "button")
                         .class(
-                          "min-h-11 rounded-md bg-raised px-3.5 text-sm font-medium hover:bg-nested",
+                          "h-9 rounded-md bg-raised px-3.5 text-sm font-medium hover:bg-nested",
                         )
                         .children("Keep editing"),
                       h.button
@@ -666,7 +666,7 @@ export const DiscardDialog = <M>(
                         .on("click", config.onConfirm)
                         .class(
                           buttonBase,
-                          "min-h-11 bg-destructive/25 px-3.5 text-destructive hover:bg-destructive/35",
+                          "h-9 bg-destructive/25 px-3.5 text-destructive hover:bg-destructive/35",
                         )
                         .children("Discard"),
                     ),

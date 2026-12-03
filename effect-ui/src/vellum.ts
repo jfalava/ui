@@ -110,7 +110,7 @@ const gutterButton =
   "grid size-8 place-items-center rounded-md bg-surface font-sans text-sm text-muted-foreground hover:bg-raised hover:text-foreground";
 
 const smallButton =
-  "inline-flex h-8 items-center rounded-md bg-secondary px-3 font-sans text-[0.8125rem] font-medium text-secondary-foreground transition-colors hover:bg-nested";
+  "inline-flex h-9 items-center rounded-md bg-secondary px-3 font-sans text-[0.8125rem] font-medium text-secondary-foreground transition-colors hover:bg-nested";
 
 const kindSegment = (isCurrent: boolean) =>
   Html.classNames(

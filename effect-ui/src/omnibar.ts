@@ -632,8 +632,8 @@ export const Omnibar = OmnibarDef.make({
     return h.div.class("relative min-w-0 flex-1", !big && "max-w-3xl").children(
       h.div
         .class(
-          "relative z-40 flex min-w-0 flex-wrap items-center gap-1.5 rounded-lg bg-surface py-1.5 pr-1.5 pl-3 focus-within:ring-2 focus-within:ring-ring/50",
-          big ? "min-h-14" : "min-h-10",
+          "relative z-40 flex min-w-0 flex-wrap items-center gap-1.5 rounded-lg bg-surface pr-1 pl-3 focus-within:ring-2 focus-within:ring-ring/50",
+          big ? "min-h-14 py-1.5 pr-1.5" : "min-h-9 py-1",
         )
         .children(
           Icon(h, Search01Icon, { className: "size-[18px] text-muted-foreground" }),
@@ -684,7 +684,7 @@ export const Omnibar = OmnibarDef.make({
               { preventDefault: true },
             )
             .class(
-              "h-8 min-w-24 flex-1 bg-transparent outline-none placeholder:text-faint [&::-webkit-search-cancel-button]:hidden",
+              "h-7 min-w-24 flex-1 bg-transparent outline-none placeholder:text-faint [&::-webkit-search-cancel-button]:hidden",
               big ? "text-base" : "text-sm",
             ),
           h.span
