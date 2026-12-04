@@ -10,7 +10,9 @@ type Handler<S> = Box<dyn Fn(&mut S, usize, &mut Tx)>;
 /// `Tabs::new("companion").label("Companion").tabs(["Overview", "Memories"]).selected(i)
 /// .on_select(|s, i, tx| ..).build(k)`: a full-width tablist keyed `{key}-tablist`, holding a
 /// tab keyed `{key}-tab-{i}` per label, with rune-kit's tab roles, arrow keys, and Return or
-/// Space. Draw the selected tab's content under it yourself.
+/// Space. Draw the selected tab's content under it yourself, keyed `{key}-panel-{i}` with
+/// `.role("tabpanel")`: the tab names that key as what it controls, and a screen reader is told
+/// so only when an element has it.
 pub struct Tabs<S> {
     key: String,
     label: Option<String>,

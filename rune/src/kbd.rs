@@ -100,7 +100,8 @@ impl Kbd {
 /// A shortcut, a chip per key 4 points apart: `KbdGroup::new(["⌃", "⌘", "S"]).build(k)`. A screen
 /// reader reads it as one name, "Control Command S" from the keys unless
 /// [`label`](KbdGroup::label) gives another. It centres itself on a row's height, so it can be a
-/// `SettingsRow::control` or trail a sidebar row.
+/// `SettingsRow::control` or trail a sidebar row. In a column the same alignment centres it
+/// across the column's width, so put it in a row there.
 pub struct KbdGroup {
     keys: Vec<String>,
     size: KbdSize,

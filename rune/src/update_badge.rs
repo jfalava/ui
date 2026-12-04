@@ -79,7 +79,8 @@ impl<S: 'static> UpdateBadge<S> {
         self
     }
 
-    /// A tooltip on the pill, also its accessible description; `None` for none.
+    /// A tooltip on the pill, also its accessible description; `None` for none. A bare `None`
+    /// names no type to turn into a `String`, so write `None::<&str>` or `flag.then_some("…")`.
     pub fn help(mut self, t: Option<impl Into<String>>) -> Self {
         self.help = t.map(Into::into);
         self
@@ -135,7 +136,12 @@ impl<S: 'static> UpdateBadge<S> {
             UpdateState::Progress(Some(done)) if done.is_finite() => (
                 format!(
                     "Downloading update {}%",
-                    (done.clamp(0.0, 1.0) * 100.0).round() as u8
+                    // 100 is said only of the whole: 99.6% is still downloading.
+                    ((done.clamp(0.0, 1.0) * 100.0).round() as u8).min(if *done < 1.0 {
+                        99
+                    } else {
+                        100
+                    })
                 ),
                 c.text_accent,
                 ProgressCircle::new(*done).size(16.0).build(k),
@@ -341,6 +347,12 @@ mod tests {
             (
                 UpdateState::Progress(Some(1.7)),
                 "Downloading update 100%",
+                &[],
+            ),
+            // Not all of it yet, so not 100.
+            (
+                UpdateState::Progress(Some(0.996)),
+                "Downloading update 99%",
                 &[],
             ),
             (
