@@ -55,7 +55,9 @@ jobs:
       # Trusted publishing needs npm 11.5.1 or later.
       - run: npm install --global npm@11.15.0
       # Each package's build:npm writes a tarball in its folder. `bun pm pack` replaces the
-      # workspace's `catalog:` versions with exact ones; `npm publish` from a folder would not.
+      # workspace's `catalog:` versions with exact ones, and `workspace:^` on a sibling package
+      # with a caret range on its version, so a site that uses two of these packages installs
+      # one @jfalava/ui-brand; `npm publish` from a folder would ship both unresolved.
       # effect-cli compiles dist/ first with the patched tsrs from the dev toolchain.
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
       - run: bun install --frozen-lockfile

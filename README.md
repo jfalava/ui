@@ -29,3 +29,8 @@ Each package and crate has its own version. To release one, bump the `version` i
 trusted publishing, each package or crate whose version is not on its registry yet. A first
 version is published by hand, since both registries only attach a trusted publisher to a package
 that exists.
+
+A package that depends on another one here declares it as `workspace:^`, which is published as a
+caret range (`^0.4.1`), so a site that uses several of them installs one copy of the shared one.
+On 0.x that range covers patch releases only; a new minor of the shared package needs a release
+of each package that depends on it. Third-party dependencies are pinned exactly.
