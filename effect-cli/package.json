@@ -1,6 +1,6 @@
 {
   "name": "@jfalava/ui-effect-cli",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Terminal UI shared by jfalava's Effect CLIs: style vocabulary and glyph sets, terminal text sanitizing, OSC 7501 program status, live progress and a listr2 renderer.",
   "license": "MIT",
   "repository": {
