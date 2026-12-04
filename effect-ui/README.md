@@ -86,6 +86,10 @@ Vellum(h, {
 a page whose public rendering keeps fewer. Blocks are cut with `marked`'s lexer, which reports
 where each block starts, and rendered with `effect/ui/html`'s Markdown views.
 
+A link in a block is drawn but not followed: a click on it opens the block, as a click anywhere
+else in the block does, and its tooltip shows the URL. Reference-style links (`[text][ref]`) show
+as typed, because Effect's Markdown parser does not resolve them.
+
 ## Folio
 
 The page owns the draft, its History and the save; Folio draws them. Snapshot whatever an undo

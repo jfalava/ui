@@ -51,11 +51,11 @@ export const VellumModel = Schema.Struct({
 export type VellumModel = typeof VellumModel.Type;
 
 export const VellumMessage = UiSchema.TaggedEnum({
-  ClickedBlock: { start: Schema.Int, end: Schema.Int },
+  RequestedOpenBlock: { start: Schema.Int, end: Schema.Int },
   UpdatedBlock: { text: Schema.String, start: Schema.Int, end: Schema.Int },
   UpdatedSelection: { start: Schema.Int, end: Schema.Int },
   ClickedKind: { kind: Blocks.BlockKind },
-  ClickedDone: {},
+  RequestedCloseBlock: {},
   ClickedRemove: {},
   ClickedAdd: { kind: Blocks.BlockKind },
   ClickedInsertBelow: { offset: Schema.Int },
@@ -104,7 +104,7 @@ const proseClass = Html.classNames(
 );
 
 const blockShell =
-  "-mx-3 cursor-text rounded-lg px-3 py-1 transition-colors outline-none hover:bg-surface focus-visible:bg-surface focus-visible:ring-2 focus-visible:ring-ring/60 [&>*]:my-1.5!";
+  "-mx-3 cursor-text rounded-lg px-3 py-1 transition-colors outline-none hover:bg-surface focus-visible:bg-surface focus-visible:ring-2 focus-visible:ring-ring/60";
 
 const gutterButton =
   "grid size-8 place-items-center rounded-md bg-surface font-sans text-sm text-muted-foreground hover:bg-raised hover:text-foreground";
@@ -142,26 +142,37 @@ const blocksOf = (text: string, offset: number, firstIndex: number): ReadonlyArr
   });
 };
 
-/** A closed block, rendered as Markdown; a click or Enter opens it. */
+/**
+ * One block's Markdown, rendered. Declared outside the view and given only the block's text, so
+ * `h.lazy` parses a block again only when that text changes, not on every keystroke in another
+ * block: parsing is one synchronous step, which holds up the page for as long as it runs.
+ */
+const rendered = <M>(h: Html.H<M>, source: string) =>
+  h.div.class("[&>*]:my-1.5!").children(
+    Markdown.viewBlocks(h, MarkdownParser.parseMarkdownLenient(source, { islands: {} }).document, {
+      views: {
+        // A click anywhere on a block opens it, so its links must not also leave the page.
+        // An anchor without `href` is plain text to the browser and to assistive tech.
+        Link: (inline, { url }, content) => inline.a.attr("title", url).children(content),
+      },
+    }),
+  );
+
+/** A closed block, rendered as Markdown; a click, Enter or Space opens it. */
 const blockView = VellumDef.fragment((h, block: Rendered) =>
   h.div
     .attrs({ role: "button", tabindex: "0", "aria-label": "Edit this block" })
-    .on("click", VellumMessage.ClickedBlock({ start: block.start, end: block.end }))
+    .on("click", VellumMessage.RequestedOpenBlock({ start: block.start, end: block.end }))
     .on(
       "keydown",
       ({ key }) =>
-        key === "Enter"
-          ? VellumMessage.ClickedBlock({ start: block.start, end: block.end })
+        key === "Enter" || key === " "
+          ? VellumMessage.RequestedOpenBlock({ start: block.start, end: block.end })
           : undefined,
       { preventDefault: true },
     )
     .class(blockShell, proseClass)
-    .children(
-      Markdown.viewBlocks(
-        h,
-        MarkdownParser.parseMarkdownLenient(block.source, { islands: {} }).document,
-      ),
-    ),
+    .children(h.lazy(rendered, block.source)),
 );
 
 const insertBelow = VellumDef.fragment((h, block: Rendered) =>
@@ -210,7 +221,7 @@ const openView = VellumDef.fragment((h, open: Blocks.OpenBlock) => {
             .children("Remove"),
           h.button
             .attr("type", "button")
-            .on("click", VellumMessage.ClickedDone())
+            .on("click", VellumMessage.RequestedCloseBlock())
             .class("h-7 rounded-md bg-nested px-2 text-xs font-medium hover:bg-secondary")
             .children("Done"),
         ),
@@ -229,9 +240,13 @@ const openView = VellumDef.fragment((h, open: Blocks.OpenBlock) => {
         .on("selectionchange", ({ selectionStart, selectionEnd }) =>
           VellumMessage.UpdatedSelection({ start: selectionStart ?? 0, end: selectionEnd ?? 0 }),
         )
-        .on("keydown", ({ key }) => (key === "Escape" ? VellumMessage.ClickedDone() : undefined), {
-          preventDefault: true,
-        })
+        // Escape that cancels an input method's composition only cancels that.
+        .on(
+          "keydown",
+          ({ key, composing }) =>
+            key === "Escape" && !composing ? VellumMessage.RequestedCloseBlock() : undefined,
+          { preventDefault: true },
+        )
         .class(
           "field-sizing-content block min-h-20 w-full resize-none bg-transparent p-3.5 font-mono text-sm leading-6 outline-none placeholder:text-faint",
         ),
@@ -310,7 +325,7 @@ export const Vellum = VellumDef.make({
     // Offsets are into the whole body with the open block in place, which is the page's
     // Markdown; so the clicked block opens before the last one closes, and an emptied last
     // block stays as blank lines until the next edit around it.
-    ClickedBlock: ($, { start, end }) =>
+    RequestedOpenBlock: ($, { start, end }) =>
       $.evolve({ open: Blocks.open($.props.markdown, { start, end }), selection: noSelection }).run(
         focusBlock,
       ),
@@ -335,7 +350,7 @@ export const Vellum = VellumDef.make({
         .emit(...changes($.props, Blocks.joined(next)))
         .run(focusBlock);
     },
-    ClickedDone: ($) =>
+    RequestedCloseBlock: ($) =>
       $.evolve({ open: null }).emit(
         ...changes($.props, closedMarkdown(openIn($.model, $.props.markdown), $.props.markdown)),
       ),

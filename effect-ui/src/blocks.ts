@@ -22,20 +22,49 @@ export type BlockRange = Readonly<{ start: number; end: number }>;
 /** Blank lines and link reference definitions sit between blocks; they are not blocks. */
 const gaps = new Set(["space", "def"]);
 
+/** `text` with every line end a `\n`, as marked lexes it and a textarea reports it. */
+const normalised = (text: string) => text.replaceAll(/\r\n?/gu, "\n");
+
+/**
+ * Maps an offset into `normalised(source)` back into `source`: each `\r\n` is one character
+ * there and two here.
+ */
+const offsetsInto = (source: string): ((offset: number) => number) => {
+  if (!source.includes("\r")) {
+    return (offset) => offset;
+  }
+  const offsets: Array<number> = [];
+  let index = 0;
+  while (index < source.length) {
+    offsets.push(index);
+    index += source[index] === "\r" && source[index + 1] === "\n" ? 2 : 1;
+  }
+  return (offset) => offsets[offset] ?? source.length;
+};
+
 /** The top-level blocks of `source`, as offsets into it, each without its trailing blank lines. */
 export const blockRanges = (source: string): ReadonlyArray<BlockRange> => {
   const ranges: Array<BlockRange> = [];
+  const original = offsetsInto(source);
   let offset = 0;
-  // The lexer's `raw` strings add up to the whole source, so their running sum is each offset.
+  // The lexer's `raw` strings add up to the whole normalised source, so their running sum is each
+  // offset into it.
   for (const token of new Lexer().lex(source)) {
     const text = token.raw.trimEnd();
     if (!gaps.has(token.type) && text !== "") {
-      ranges.push({ start: offset, end: offset + text.length });
+      ranges.push({ start: original(offset), end: original(offset + text.length) });
     }
     offset += token.raw.length;
   }
   return ranges;
 };
+
+/**
+ * The text after a block without its leading blank lines, or nothing when only blank lines
+ * follow. The first line keeps its indent, which is Markdown: indented code, a nested list.
+ */
+const following = (text: string) =>
+  text.trim() === "" ? "" : text.replace(/^(?:[^\S\n]*\n)+/u, "");
 
 export const open = (source: string, range: BlockRange): OpenBlock => ({
   before: source.slice(0, range.start),
@@ -48,14 +77,14 @@ export const joined = (block: OpenBlock) => `${block.before}${block.text}${block
 /** The document without the open block, its neighbours separated by one blank line. */
 export const withoutBlock = (block: OpenBlock) => {
   const before = block.before.trimEnd();
-  const after = block.after.trimStart();
+  const after = following(block.after);
   return before && after ? `${before}\n\n${after}` : `${before}${after}`;
 };
 
 /** Opens an empty block at `offset`, a block boundary of `source`. */
 export const insertedAt = (source: string, offset: number): OpenBlock => {
   const before = source.slice(0, offset).trimEnd();
-  const after = source.slice(offset).trimStart();
+  const after = following(source.slice(offset));
   return { before: before ? `${before}\n\n` : "", text: "", after: after ? `\n\n${after}` : "" };
 };
 
@@ -65,10 +94,13 @@ export const appended = (source: string, text: string): OpenBlock => {
   return { before: before ? `${before}\n\n` : "", text, after: "" };
 };
 
+const blankLine = /\n[^\S\n]*\n/u;
+
 /**
  * Moves block `from` so it ends up at index `to`, as a `SortableList` reports a drop: splice it
  * out at `from` and back in at `to`. Only the blocks move: the text between them (blank lines,
- * link definitions) stays put.
+ * link definitions) stays put, except that two blocks which were not neighbours get a blank line
+ * where a single line end sat, or the first would run into the second as one block.
  */
 export const moved = (source: string, from: number, to: number): string => {
   const ranges = blockRanges(source);
@@ -81,13 +113,20 @@ export const moved = (source: string, from: number, to: number): string => {
   const between = ranges
     .slice(0, -1)
     .map((range, index) => source.slice(range.end, ranges[index + 1]?.start));
-  const moving = bodies[from] ?? "";
-  const rest = bodies.filter((_, index) => index !== from);
+  const rest = ranges.map((_, index) => index).filter((index) => index !== from);
   const index = Math.max(0, Math.min(rest.length, to));
-  const order = [...rest.slice(0, index), moving, ...rest.slice(index)];
+  // Each place's block, by its index before the move.
+  const order = [...rest.slice(0, index), from, ...rest.slice(index)];
   return (
     source.slice(0, first.start) +
-    order.map((body, position) => `${body}${between[position] ?? ""}`).join("") +
+    order
+      .map((block, place) => {
+        const gap = between[place] ?? "";
+        const isSamePair = block === place && order[place + 1] === place + 1;
+        const separates = isSamePair || place === order.length - 1 || blankLine.test(gap);
+        return `${bodies[block] ?? ""}${separates ? gap : "\n\n"}`;
+      })
+      .join("") +
     source.slice(last.end)
   );
 };
@@ -102,7 +141,7 @@ const listMarker = /^\s*(?:[-*+]|\d+[.)])\s+/u;
 const image = /^!\[([^\]]*)\]\(([^)]*)\)$/u;
 
 export const kindOf = (text: string): BlockKind => {
-  const trimmed = text.trim();
+  const trimmed = normalised(text).trim();
   if (fence.test(trimmed)) {
     return "code";
   }
@@ -124,7 +163,7 @@ export const kindOf = (text: string): BlockKind => {
 
 /** The block's words without its Markdown markers. */
 const wordsOf = (text: string) => {
-  const trimmed = text.trim();
+  const trimmed = normalised(text).trim();
   const code = fence.exec(trimmed);
   if (code) {
     return code[2] ?? "";
@@ -168,12 +207,19 @@ export const asKind = (text: string, kind: BlockKind): string => {
  * Applies `kind` to the lines a selection in the open block touches. A selection over only some
  * lines splits the block: the lines before and after keep their Markdown as blocks of their own,
  * and the converted lines stay open. With no selection, or one over every line, the whole block
- * changes, as does a code block, whose fence cannot be cut.
+ * changes, as does a code block, whose fence cannot be cut. A block that is already `kind` is
+ * left as written: rewriting it would only lose what the kind's template has no place for, such
+ * as an image's address, a heading's level or a list's numbers.
  */
 export const withKindAt = (block: OpenBlock, selection: BlockRange, kind: BlockKind): OpenBlock => {
-  const { text } = block;
+  // The selection is the textarea's, which counts every line end as one character.
+  const text = normalised(block.text);
+  const current = kindOf(text);
+  if (current === kind) {
+    return block;
+  }
   const whole = { ...block, text: asKind(text, kind) };
-  if (selection.start === selection.end || kindOf(text) === "code") {
+  if (selection.start === selection.end || current === "code") {
     return whole;
   }
   const start = selection.start === 0 ? 0 : text.lastIndexOf("\n", selection.start - 1) + 1;
@@ -182,12 +228,9 @@ export const withKindAt = (block: OpenBlock, selection: BlockRange, kind: BlockK
   const lineEnd = text.indexOf("\n", last);
   const end = lineEnd === -1 ? text.length : lineEnd;
   const head = text.slice(0, start).trimEnd();
-  const tail = text.slice(end).trimStart();
+  const tail = following(text.slice(end));
   if (head === "" && tail === "") {
     return whole;
-  }
-  if (kindOf(text) === kind) {
-    return block;
   }
   return {
     before: head ? `${block.before}${head}\n\n` : block.before,

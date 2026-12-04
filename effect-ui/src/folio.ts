@@ -29,7 +29,10 @@ export * as History from "./history.ts";
  * and its Messages, and an undo is one Message the page applies with `History.travel`.
  */
 
-type Children<M> = ReadonlyArray<View.Input<M>>;
+// Children and slots are type parameters, never `View.Children<M>` annotations: an annotation
+// erases what a child requires, so a page could not place a component that runs a Command.
+/** What one slot takes: a child, text, nothing, or several of them. */
+type Slot<M> = View.Children<M>[number] | View.Children<M>;
 
 // UNDO
 
@@ -246,16 +249,20 @@ export type Save = Readonly<{
   shortcut?: HotkeyChord;
 }>;
 
-export type BarConfig<M> = Readonly<{
+export type BarConfig<
+  M,
+  Tray extends Slot<M> = undefined,
+  Tools extends View.Children<M> = [],
+> = Readonly<{
   back: Readonly<{ href: string; label: string }>;
   /** Undo and Redo are enabled while the History has a step that way. */
   history: Readonly<{ state: History.History<unknown>; onUndo: M; onRedo: M }>;
   isDirty: boolean;
   isBusy: boolean;
   /** Centred in the bar from `lg`, such as a language tray; give it to `PhoneBar` too. */
-  tray?: View.Input<M>;
+  tray?: Tray;
   /** Page-specific controls before Details and Save, such as a `ToolLink` to the public page. */
-  tools?: Children<M>;
+  tools?: Tools;
   settings?: Readonly<{
     isOpen: boolean;
     onToggle: M;
@@ -312,7 +319,10 @@ export const ReaderBar = <M>(h: Html.H<M>, back: Readonly<{ href: string; label:
   h.header.class(barClass).children(backLink(h, back));
 
 /** The writer's bar: back, Undo and Redo, Edited, the tray, the page's tools, Details and Save. */
-export const Bar = <M>(h: Html.H<M>, config: BarConfig<M>) =>
+export const Bar = <M, Tray extends Slot<M> = undefined, Tools extends View.Children<M> = []>(
+  h: Html.H<M>,
+  config: BarConfig<M, Tray, Tools>,
+) =>
   h.header.class(barClass).children(
     backLink(h, config.back),
     ToolButton(h, {
@@ -333,7 +343,7 @@ export const Bar = <M>(h: Html.H<M>, config: BarConfig<M>) =>
     config.isDirty && h.span.class("hidden px-1 text-sm text-faint sm:inline").children("Edited"),
     h.div.class("hidden flex-1 justify-center lg:flex").children(config.tray),
     h.div.class("flex-1 lg:hidden"),
-    ...(config.tools ?? []),
+    config.tools,
     config.settings !== undefined &&
       ToolButton(h, {
         label: config.settings.label,
@@ -348,9 +358,9 @@ export const Bar = <M>(h: Html.H<M>, config: BarConfig<M>) =>
   );
 
 /** Phones: the tray and Cancel and Save sit at the bottom of the screen. */
-export const PhoneBar = <M>(
+export const PhoneBar = <M, Tray extends Slot<M> = undefined>(
   h: Html.H<M>,
-  config: Readonly<{ tray?: View.Input<M>; cancelHref: string; save: Save; isBusy: boolean }>,
+  config: Readonly<{ tray?: Tray; cancelHref: string; save: Save; isBusy: boolean }>,
 ) =>
   h.div
     .attr("data-action-bar", "")
@@ -377,10 +387,10 @@ export const PhoneBar = <M>(
 // THE DOCUMENT
 
 /** The readable column. */
-export const DocumentColumn = <M>(h: Html.H<M>, children: Children<M>) =>
+export const DocumentColumn = <M, C extends View.Children<M>>(h: Html.H<M>, children: C) =>
   h.article
     .class("mx-auto w-full max-w-[45rem] px-5 pt-6 pb-40 md:pt-10 md:pb-24")
-    .children(...children);
+    .children(children);
 
 /** A borderless field that reads as the document's own text. */
 export const bare =
@@ -410,7 +420,11 @@ export const TitleField = <M>(
         "aria-invalid": config.error === undefined ? undefined : "true",
       })
       .value(config.value)
-      .on("input", ({ value }) => config.onInput(value.replaceAll("\n", " ")))
+      // Enter adds nothing: with no Message for it, the host puts the title back as it was.
+      // A pasted line end becomes a space.
+      .on("input", ({ value, inputType }) =>
+        inputType === "insertLineBreak" ? undefined : config.onInput(value.replaceAll("\n", " ")),
+      )
       .class(
         bare,
         "field-sizing-content font-serif text-[2.25rem] leading-[1.15] font-bold tracking-tight md:text-[2.5rem]",
@@ -449,11 +463,15 @@ export const LeadField = <M>(
  * A record's own fields in the document, under its title: a titled card of labelled inputs.
  * Settings that only change how or where it shows go to the settings panel.
  */
-export const FieldSection = <M>(h: Html.H<M>, title: string, children: Children<M>) =>
+export const FieldSection = <M, C extends View.Children<M>>(
+  h: Html.H<M>,
+  title: string,
+  children: C,
+) =>
   h.section
     .attr("aria-label", title)
     .class("mt-8 space-y-4 rounded-xl bg-surface p-4 font-sans inset-shadow-lit")
-    .children(h.h2.class("text-xs font-medium text-faint").children(title), ...children);
+    .children(h.h2.class("text-xs font-medium text-faint").children(title), children);
 
 const labelClass = "flex items-center gap-2 text-sm leading-none font-medium select-none";
 
@@ -552,9 +570,9 @@ export const TextareaField = <M>(h: Html.H<M>, config: FieldConfig<M>) =>
 // SETTINGS AND SCREEN
 
 /** The settings side panel; full-screen with a Close button on phones. */
-export const SettingsPanel = <M>(
+export const SettingsPanel = <M, C extends View.Children<M>>(
   h: Html.H<M>,
-  config: Readonly<{ id: string; title: string; onClose: M; children: Children<M> }>,
+  config: Readonly<{ id: string; title: string; onClose: M; children: C }>,
 ) =>
   h.div
     .attr("id", config.id)
@@ -577,24 +595,30 @@ export const SettingsPanel = <M>(
         .class(
           "min-w-0 space-y-1.5 rounded-xl bg-surface p-1.5 inset-shadow-lit xl:sticky xl:top-20",
         )
-        .children(...config.children),
+        .children(config.children),
     );
 
 /**
  * The writer's screen: one form around the bar, the document and its settings, and the phone
  * bar. It carries `data-writing`, so the app's CSS can hide its own chrome while it shows.
  */
-export const Screen = <M>(
+export const Screen = <
+  M,
+  BarSlot extends Slot<M>,
+  DocumentSlot extends Slot<M>,
+  SettingsSlot extends Slot<M>,
+  PhoneBarSlot extends Slot<M>,
+>(
   h: Html.H<M>,
   config: Readonly<{
     formId: string;
     label: string;
     onSubmit: M;
     isBusy: boolean;
-    bar: View.Input<M>;
-    document: View.Input<M>;
-    settings: View.Input<M> | undefined;
-    phoneBar: View.Input<M>;
+    bar: BarSlot;
+    document: DocumentSlot;
+    settings: SettingsSlot;
+    phoneBar: PhoneBarSlot;
   }>,
 ) =>
   h.form

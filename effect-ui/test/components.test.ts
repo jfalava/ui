@@ -1,7 +1,8 @@
 import { Effect } from "effect";
 import type { Scope } from "effect";
 import { HtmlCommand } from "effect/ui/html";
-import { Story } from "effect/ui/testing";
+import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
+import { Locator, Story } from "effect/ui/testing";
 import { describe, expect, it } from "vitest";
 
 import { Omnibar, OmnibarEvents, OmnibarMessage } from "../src/omnibar.ts";
@@ -65,6 +66,58 @@ describe("Omnibar", () => {
         expect(s.model.searched).toBe("fox");
       }),
     ));
+
+  const action = (key: string, title: string) => ({
+    key,
+    kind: "action" as const,
+    title,
+    meta: "",
+    href: `/${key}`,
+    thumb: null,
+    pills: [],
+  });
+  const index = [action("posts/new", "New post"), action("tags/new", "New tag")];
+  const search = HtmlLocator.role("combobox", { name: "Search everything" });
+  const row = (name: RegExp) => HtmlLocator.role("option", { name });
+
+  it("moves from the row that reads as highlighted, and runs the one it lands on", () =>
+    run(
+      Effect.gen(function* () {
+        const s = yield* HtmlScene.make(Omnibar, omnibar({ index }));
+        expect(() =>
+          s
+            .focus(search)
+            .type(search, "new")
+            // With text typed, the first row reads as highlighted before any arrow is pressed.
+            .expect(row(/Search records/u))
+            .toHaveAttribute("aria-selected", "true")
+            .keydown(search, "ArrowDown")
+            .expect(row(/New post/u))
+            .toHaveAttribute("aria-selected", "true")
+            .keydown(search, "Enter")
+            .emitted(OmnibarEvents.Navigated({ href: "/posts/new" })),
+        ).not.toThrow();
+      }),
+    ));
+
+  it("goes nowhere on Enter in an empty bar, or while an input method composes", () =>
+    run(
+      Effect.gen(function* () {
+        const s = yield* HtmlScene.make(Omnibar, omnibar({ index }));
+        // The actions are listed, none highlighted. An event here would fail the Scene's end.
+        expect(() =>
+          s
+            .focus(search)
+            .expect(row(/New post/u))
+            .toHaveAttribute("aria-selected", "false")
+            .keydown(search, "Enter")
+            .type(search, "new")
+            // Enter that confirms composed text is the input method's, not the omnibar's.
+            .keydown(search, "Enter", { composing: true })
+            .expectIgnored(),
+        ).not.toThrow();
+      }),
+    ));
 });
 
 describe("Vellum", () => {
@@ -80,7 +133,7 @@ describe("Vellum", () => {
     run(
       Effect.gen(function* () {
         const s = yield* Story.make(Vellum, props);
-        s.send(VellumMessage.ClickedBlock({ start: 7, end: 19 }));
+        s.send(VellumMessage.RequestedOpenBlock({ start: 7, end: 19 }));
         s.resolve(HtmlCommand.Focus, { found: true });
         expect(s.model.open?.text).toBe("first\nsecond");
         s.send(VellumMessage.UpdatedSelection({ start: 7, end: 9 }));
@@ -97,6 +150,26 @@ describe("Vellum", () => {
         s.send(VellumMessage.Reordered({ from: 1, to: 0 }));
         expect(() =>
           s.emitted(VellumEvents.Changed({ markdown: "first\nsecond\n\nintro" })),
+        ).not.toThrow();
+      }),
+    ));
+
+  it("opens a block when its link is clicked, instead of following the link", () =>
+    run(
+      Effect.gen(function* () {
+        const markdown = "See [the docs](https://example.com/docs).";
+        const s = yield* HtmlScene.make(Vellum, { ...props, markdown });
+        // The link is drawn as an anchor that goes nowhere: the block around it is the control.
+        expect(() =>
+          s
+            .expect(Locator.tag("a"))
+            .toHaveText("the docs")
+            .expect(Locator.tag("a"))
+            .toHaveAttributes({ href: false, title: "https://example.com/docs" })
+            .click(Locator.tag("a"))
+            .resolve(HtmlCommand.Focus, { found: true })
+            .expect(HtmlLocator.role("textbox", { name: "Block Markdown" }))
+            .toHaveValue(markdown),
         ).not.toThrow();
       }),
     ));

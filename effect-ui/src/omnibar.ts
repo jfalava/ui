@@ -304,6 +304,16 @@ export const itemsOf = (props: OmnibarProps, model: OmnibarModel): ReadonlyArray
     : globalItems(model.query, props.index, props.results, model.searched);
 };
 
+/**
+ * The row Enter runs: the highlighted one, or the first when searching everything with text
+ * typed, where it reads as highlighted. -1 for none, as on an empty bar, so a stray Enter there
+ * goes nowhere.
+ */
+const activeIndex = (props: OmnibarProps, model: OmnibarModel) =>
+  model.highlight >= 0 || activePage(props, model) !== null || model.query.trim() === ""
+    ? model.highlight
+    : 0;
+
 /** Which keys the field hands to the omnibar; the rest type as usual. */
 const handlesKey = (props: OmnibarProps, model: OmnibarModel, key: string) => {
   const page = activePage(props, model);
@@ -320,7 +330,7 @@ const handlesKey = (props: OmnibarProps, model: OmnibarModel, key: string) => {
 export const OmnibarMessage = UiSchema.TaggedEnum({
   FocusedInput: {},
   PressedSlash: {},
-  ClickedBackdrop: {},
+  RequestedClose: {},
   PressedKey: { key: Schema.String },
   UpdatedText: { text: Schema.String },
   ClickedItem: { index: Schema.Int },
@@ -369,13 +379,14 @@ const run = OmnibarDef.update("ClickedItem", ($, { index }) => {
 const pressedKey = OmnibarDef.update("PressedKey", ($, { key }) => {
   const items = itemsOf($.props, $.model);
   const page = activePage($.props, $.model);
-  const { highlight } = $.model;
+  const active = activeIndex($.props, $.model);
   const pick = (index: number) => run($, OmnibarMessage.ClickedItem({ index }));
   switch (key) {
+    // The arrows move from the row that reads as highlighted, which may not be `highlight`.
     case "ArrowDown":
-      return $.evolve({ open: true, highlight: Math.min(items.length - 1, highlight + 1) });
+      return $.evolve({ open: true, highlight: Math.min(items.length - 1, active + 1) });
     case "ArrowUp":
-      return $.evolve({ highlight: Math.max(-1, highlight - 1) });
+      return $.evolve({ highlight: Math.max(-1, active - 1) });
     case "Escape":
       return $.evolve({ open: false, picker: false, highlight: -1 });
     case " ": {
@@ -394,12 +405,11 @@ const pressedKey = OmnibarDef.update("PressedKey", ($, { key }) => {
       return $.model.global ? $.evolve({ global: false, query: "", highlight: -1 }) : $.model;
     }
     case "Enter": {
-      if (highlight >= 0) {
-        return pick(highlight);
+      if (active >= 0) {
+        return pick(active);
       }
-      // Without a page, Enter runs the first row, which reads as highlighted.
       if (page === null) {
-        return pick(0);
+        return $.model;
       }
       const first = items[0];
       // A typed `key:value` picks its condition; so does Enter where text has no other use.
@@ -473,8 +483,7 @@ const LeadIcon = <M>(h: Html.H<M>, item: Item) => {
 const dropdown = OmnibarDef.fragment(
   (h, model: OmnibarModel, items: ReadonlyArray<Item>, page: PageSearch | null) => {
     const { id, big, searching } = h.props;
-    // Without a page, Enter runs the first row, so it reads as highlighted.
-    const active = model.highlight < 0 && page === null ? 0 : model.highlight;
+    const active = activeIndex(h.props, model);
     const rows = items.flatMap((item, index) => [
       (index === 0 || items[index - 1]?.section !== item.section) &&
         h.p.class("px-2.5 pt-2.5 pb-1 text-xs font-medium text-faint").children(item.section),
@@ -548,7 +557,7 @@ const picker = OmnibarDef.fragment((h, model: OmnibarModel, page: PageSearch) =>
         h.h2.class("text-sm font-semibold").children("Add a condition"),
         h.button
           .attrs({ type: "button", "aria-label": "Close filters" })
-          .on("click", OmnibarMessage.ClickedBackdrop())
+          .on("click", OmnibarMessage.RequestedClose())
           .class("grid size-8 place-items-center rounded-md bg-nested hover:text-foreground")
           .children(Icon(h, Cancel01Icon, { className: "size-4" })),
       ),
@@ -602,7 +611,7 @@ export const Omnibar = OmnibarDef.make({
   update: {
     FocusedInput: ($) => $.evolve({ open: true }),
     PressedSlash: ($) => $.evolve({ open: true }).run(focusInput),
-    ClickedBackdrop: ($) => $.evolve({ open: false, picker: false, highlight: -1 }),
+    RequestedClose: ($) => $.evolve({ open: false, picker: false, highlight: -1 }),
     PressedKey: pressedKey,
     UpdatedText: ($, { text }) =>
       activePage($.props, $.model)
@@ -626,6 +635,7 @@ export const Omnibar = OmnibarDef.make({
     const page = activePage(h.props, model);
     const text = page ? page.text : model.query;
     const items = itemsOf(h.props, model);
+    const active = activeIndex(h.props, model);
     // Home's big bar lists its results under it all the time; the header's drops down.
     const showsDropdown =
       big || (model.open && !model.picker && (text.trim() !== "" || page === null));
@@ -669,16 +679,19 @@ export const Omnibar = OmnibarDef.make({
               "aria-expanded": showsDropdown ? "true" : "false",
               "aria-controls": `${id}-listbox`,
               "aria-activedescendant":
-                showsDropdown && model.highlight >= 0 ? `${id}-item-${model.highlight}` : undefined,
+                showsDropdown && active >= 0 && active < items.length
+                  ? `${id}-item-${active}`
+                  : undefined,
             })
             .value(text)
             .on("focus", OmnibarMessage.FocusedInput())
             .on("input", ({ value }) => OmnibarMessage.UpdatedText({ text: value }))
-            // Control+Backspace deletes a word, not a filter.
+            // Control+Backspace deletes a word, not a filter, and a key pressed while an input
+            // method composes text belongs to it: Enter there only confirms the text.
             .on(
               "keydown",
-              ({ key, ctrl }) =>
-                !ctrl && handlesKey(h.props, model, key)
+              ({ key, ctrl, composing }) =>
+                !ctrl && !composing && handlesKey(h.props, model, key)
                   ? OmnibarMessage.PressedKey({ key })
                   : undefined,
               { preventDefault: true },
@@ -704,7 +717,7 @@ export const Omnibar = OmnibarDef.make({
         ),
       !big &&
         (model.open || model.picker) &&
-        h.div.on("click", OmnibarMessage.ClickedBackdrop()).class("fixed inset-0 z-30"),
+        h.div.on("click", OmnibarMessage.RequestedClose()).class("fixed inset-0 z-30"),
       showsDropdown && dropdown(h, model, items, page),
       page !== null && model.picker && picker(h, model, page),
     );
