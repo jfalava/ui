@@ -1,7 +1,7 @@
 //! Grouped settings rows, as macOS settings windows draw them: a heading above a surface holding
 //! rows split by hairlines.
 
-use rune::{El, TextStyle, col, el, hairline, row, text};
+use rune::{El, col, el, hairline, row, text};
 use rune_kit::Kit;
 
 /// The rows' padding, across and down. The heading and the hairlines are inset by `PAD_X` too,
@@ -28,7 +28,8 @@ impl SettingsGroup {
         SettingsGroup::new().title(t)
     }
 
-    /// The heading above the surface, 13 points semibold in the muted colour.
+    /// The heading above the surface, a section heading in [`LABEL`](crate::LABEL): mono,
+    /// uppercase and muted, as jfa.dev sets them.
     pub fn title(mut self, t: impl Into<String>) -> Self {
         self.title = Some(t.into());
         self
@@ -45,16 +46,9 @@ impl SettingsGroup {
     }
 
     pub fn build(self, k: &Kit) -> El {
-        let heading = self.title.map(|t| {
-            text(t)
-                .key("heading")
-                .font(TextStyle {
-                    weight: 600.0,
-                    ..k.ty.ui
-                })
-                .color(k.c.text_muted)
-                .ml(PAD_X)
-        });
+        let heading = self
+            .title
+            .map(|t| crate::label(k, t).key("heading").ml(PAD_X));
         let mut surface = col()
             .w_full()
             .fill(k.c.layer_01)
