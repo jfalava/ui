@@ -79,10 +79,9 @@ impl<S: 'static> UpdateBadge<S> {
         self
     }
 
-    /// A tooltip on the pill, also its accessible description; `None` for none. A bare `None`
-    /// names no type to turn into a `String`, so write `None::<&str>` or `flag.then_some("…")`.
-    pub fn help(mut self, t: Option<impl Into<String>>) -> Self {
-        self.help = t.map(Into::into);
+    /// A tooltip on the pill, also its accessible description; `None` for none.
+    pub fn help(mut self, t: Option<&str>) -> Self {
+        self.help = t.map(str::to_owned);
         self
     }
 
