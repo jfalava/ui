@@ -64,7 +64,9 @@ pub struct Amount {
 impl Amount {
     /// Floored, so 100 is said only of the whole.
     pub fn percent(self) -> Option<u8> {
-        (self.total > 0).then(|| (self.done.min(self.total) * 100 / self.total) as u8)
+        // In 128 bits: as a `usize`, `done * 100` overflows past 43 MB on a 32-bit target.
+        let (done, total) = (self.done.min(self.total) as u128, self.total as u128);
+        (total > 0).then(|| (done * 100 / total) as u8)
     }
 }
 
@@ -132,6 +134,10 @@ impl Session {
         sink: Option<Box<dyn Write + Send>>,
         row: Option<Row>,
     ) -> Self {
+        debug_assert!(
+            sink.is_none() || valid_name(app),
+            "OSC 7501's app is [A-Za-z0-9_.+-]{{1,32}}, not {app:?}"
+        );
         Self(Arc::new(Mutex::new(Inner {
             app,
             sink,
@@ -269,10 +275,12 @@ impl Session {
     }
 
     /// A record beside the root's, for work that goes on while the root is
-    /// busy with something else. `id` is letters, digits and `_.+-`.
+    /// busy with something else. `id` is up to 32 letters, digits and `_.+-`,
+    /// or up to 8 such names joined by `/` for a record under another. A
+    /// terminal ignores any other id, so a report with one is not sent.
     pub fn child(&self, id: &str, state: State, title: &str, msg: &str) {
         let mut s = self.lock();
-        if s.live() {
+        if s.live() && valid_id(id) {
             let record = record(
                 s.app,
                 state,
@@ -285,10 +293,10 @@ impl Session {
         }
     }
 
-    /// Removes a [`Session::child`] record.
+    /// Removes a [`Session::child`] record, and every record under it.
     pub fn clear(&self, id: &str) {
         let mut s = self.lock();
-        if s.live() {
+        if s.live() && valid_id(id) {
             s.write(format!("\x1b]7501;state=clear:id={id}\x1b\\"));
         }
     }
@@ -324,6 +332,8 @@ impl Inner {
         if state != self.state || label != self.label {
             self.amount = None;
             self.count = None;
+            // The request that waited belonged to the step before.
+            self.retry = None;
         }
         self.quiet = false;
         self.state = state;
@@ -417,13 +427,32 @@ fn record(
     format!("\x1b]7501;{pairs}\x1b\\")
 }
 
+/// Whether `name` is an OSC 7501 `app` or one segment of an `id`:
+/// `[A-Za-z0-9_.+-]{1,32}`.
+fn valid_name(name: &str) -> bool {
+    (1..=32).contains(&name.len())
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"_.+-".contains(&b))
+}
+
+/// Whether `id` names a record: up to 8 names joined by `/`, in 128 bytes.
+/// It goes into the sequence as it is, so anything else could end the
+/// sequence or add a pair to it.
+fn valid_id(id: &str) -> bool {
+    id.len() <= 128 && id.split('/').count() <= 8 && id.split('/').all(valid_name)
+}
+
 /// `raw` as one line a terminal accepts: control characters and the bidi
 /// overrides become spaces (a model's or a provider's text must not carry
 /// terminal commands), runs of space collapse, and it stops at the last whole
 /// character within `limit` bytes. `@jfalava/ui-effect-cli`'s `terminalText`.
 pub fn text(raw: &str, limit: usize) -> String {
-    let unsafe_char =
-        |c: char| c.is_control() || matches!(c, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}');
+    // U+FEFF is not white space to Rust; it is to the `\s` terminalText collapses.
+    let unsafe_char = |c: char| {
+        c.is_control()
+            || matches!(c, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}' | '\u{feff}')
+    };
     let clean: String = raw
         .chars()
         .map(|c| if unsafe_char(c) { ' ' } else { c })
@@ -617,6 +646,64 @@ mod tests {
         );
         s.clear("reflect");
         assert_eq!(written.take(), "\x1b]7501;state=clear:id=reflect\x1b\\");
+        // A record under another: up to 8 names of up to 32 characters.
+        s.clear("reflect/turn-3");
+        assert_eq!(
+            written.take(),
+            "\x1b]7501;state=clear:id=reflect/turn-3\x1b\\"
+        );
+        // The id goes out as it is, so one that could end the sequence or add a
+        // pair to it is not sent, nor one a terminal would ignore.
+        let long = "a".repeat(33);
+        for id in [
+            "",
+            "two words",
+            "a:state=error",
+            "a\x1b\\\x1b]2;owned",
+            "a//b",
+            "/a",
+            "é",
+            "1/2/3/4/5/6/7/8/9",
+            long.as_str(),
+        ] {
+            s.child(id, State::Working, "Reflecting", "Turns 3–4");
+            s.clear(id);
+            assert_eq!(written.take(), "", "{id:?}");
+        }
+    }
+
+    #[test]
+    fn a_new_step_drops_the_wait_of_the_one_before() {
+        let (s, written) = session();
+        s.phase("Asking the model");
+        s.retrying(Some("HTTP 529; trying again in 2.0s"));
+        // The same step said again keeps it.
+        s.phase("Asking the model");
+        written.take();
+        // Q29tcGFjdGluZyB0aGUgZGF0YWJhc2U= is "Compacting the database".
+        s.phase("Compacting the database");
+        assert!(
+            written
+                .take()
+                .ends_with(":msg=Q29tcGFjdGluZyB0aGUgZGF0YWJhc2U=\x1b\\")
+        );
+    }
+
+    #[test]
+    fn a_percentage_is_floored_whatever_the_size() {
+        let percent = |done, total| {
+            Amount {
+                done,
+                total,
+                bytes: true,
+            }
+            .percent()
+        };
+        assert_eq!(percent(0, 0), None);
+        assert_eq!(percent(119, 120), Some(99));
+        // Sizes whose hundredfold doesn't fit a usize, as 43 MB's doesn't on 32 bits.
+        assert_eq!(percent(usize::MAX, usize::MAX), Some(100));
+        assert_eq!(percent(usize::MAX / 3, usize::MAX), Some(33));
     }
 
     #[test]
@@ -632,6 +719,8 @@ mod tests {
         // of the third.
         assert_eq!(text("ééé", 5), "éé");
         assert_eq!(text("a b", 2), "a");
+        // A byte order mark is a space to terminalText's `\s`, so it is one here.
+        assert_eq!(text("\u{feff}a\u{feff}b", MSG_LIMIT), "a b");
 
         // A 300-byte label: the title is cut to the limit on a character, with
         // room left for the percentage.

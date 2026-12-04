@@ -194,10 +194,13 @@ pub fn font_dirs() -> Vec<PathBuf> {
     let mut dirs = vec![
         PathBuf::from("/Library/Fonts"),
         PathBuf::from("/usr/share/fonts"),
+        PathBuf::from("/usr/local/share/fonts"),
     ];
     if let Some(home) = std::env::home_dir() {
         dirs.push(home.join("Library/Fonts"));
         dirs.push(home.join(".local/share/fonts"));
+        // Where fontconfig looked before `.local/share`, and still does.
+        dirs.push(home.join(".fonts"));
     }
     dirs
 }

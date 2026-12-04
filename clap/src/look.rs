@@ -69,12 +69,26 @@ pub fn ui(paint: Paint) -> Ui {
 
 /// Writes a line to stderr, above the live row if one is up.
 pub fn log(line: &str) {
-    status::session().above(|| eprintln!("{line}"));
+    status::session().above(|| match LOOK.get() {
+        Some(_) => write_line(std::io::stderr().lock(), line),
+        None => eprintln!("{line}"),
+    });
 }
 
 /// Writes a line to stdout, above the live row if one is up.
 pub fn print(line: &str) {
-    status::session().above(|| println!("{line}"));
+    status::session().above(|| match LOOK.get() {
+        Some(_) => write_line(std::io::stdout().lock(), line),
+        None => println!("{line}"),
+    });
+}
+
+/// How a binary that called [`start`] writes a line: a reader that went away,
+/// as `head` does after its lines, is not this program's failure, so the line
+/// is dropped where `println!` would panic. Before [`start`] the macros write
+/// it, since they are what a test harness captures.
+fn write_line(mut stream: impl Write, line: &str) {
+    let _ = writeln!(stream, "{line}");
 }
 
 /// A stream written above the live row: each write takes the row away, writes,
