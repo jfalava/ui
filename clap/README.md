@@ -40,9 +40,11 @@ fn main() {
   Nerd Font is installed and the session is not over SSH, and plain Unicode elsewhere.
 - Program status is on only when stderr is a terminal, `TERM` is not `dumb` and the opt-out
   variable is not `0`. Nothing is written until the first step.
-- Close the session on every way out, an interrupt and `std::process::exit` included. Only a
-  panic closes it by itself: `status::start` reports the error, takes the live row away and hands
-  the window title back before the panic is printed.
+- Close the session on every way out, to say how the run ended. `status::start` closes one the
+  program forgot: as stopped when `main` returns or `std::process::exit` runs (not on Windows),
+  and with its error when it panics, before the panic is printed. Either way the live row goes
+  and the terminal gets its window title back. A signal that kills the process does neither, so
+  handle an interrupt and close there.
 - The `serde` feature derives `Deserialize` for `GlyphSetting`, in kebab case.
 
 MIT licensed.

@@ -309,6 +309,16 @@ impl Session {
         self.lock().close(outcome);
     }
 
+    /// Closes a session nothing closed, as stopped: what [`start`] has the
+    /// process do as it ends.
+    fn close_if_open(&self) {
+        // Not `lock`: the program may exit from under the session's own lock,
+        // or while another thread draws, and waiting would hang the exit.
+        if let Ok(mut inner) = self.0.try_lock() {
+            inner.close(Outcome::Idle);
+        }
+    }
+
     /// Closes the session with an error when the program panics, before the
     /// panic is printed: the live row would be left under the message, and
     /// the window title on the tab. [`start`] does this for its session.
@@ -515,20 +525,47 @@ static RUN: OnceLock<Session> = OnceLock::new();
 /// the binary calls this, [`session`] and the functions below report nothing,
 /// so tests stay quiet. Only the first call counts.
 ///
-/// [`Session::close`] it on every way out, an interrupt and
-/// `std::process::exit` included: only a panic closes it by itself
-/// ([`Session::close_on_panic`]), and a run that ends without it leaves the
-/// live row on the screen and its window title on the tab.
+/// [`Session::close`] it on every way out, to say how the run ended. A run
+/// that forgets is closed as stopped when the process ends, by a return from
+/// `main` or by `std::process::exit`, and with its error by a panic
+/// ([`Session::close_on_panic`]). A signal that kills the process runs
+/// neither: handle an interrupt and close there, or the live row stays on the
+/// screen and the window title on the tab. Windows runs no exit hook either.
 pub fn start(app: &'static str, opt_out: &str) -> Session {
     RUN.get_or_init(|| {
         let session = Session::terminal(app, opt_out);
         if session.on_terminal() {
             session.close_on_panic();
+            close_at_exit();
         }
         session
     })
     .clone()
 }
+
+/// Has the C runtime close [`RUN`]'s session on the way out of the process.
+#[cfg(unix)]
+fn close_at_exit() {
+    unsafe extern "C" {
+        fn atexit(hook: extern "C" fn()) -> std::ffi::c_int;
+    }
+    extern "C" fn hook() {
+        // A panic may not cross into C: one here would abort the exit.
+        let _ = std::panic::catch_unwind(|| {
+            if let Some(session) = RUN.get() {
+                session.close_if_open();
+            }
+        });
+    }
+    // SAFETY: `atexit` only stores the pointer, and `hook` is a function of
+    // this program, so it is there for as long as the process is.
+    unsafe {
+        atexit(hook);
+    }
+}
+
+#[cfg(not(unix))]
+fn close_at_exit() {}
 
 /// This process's session.
 pub fn session() -> Session {
@@ -733,6 +770,34 @@ mod tests {
                 .take()
                 .ends_with(":msg=Q29tcGFjdGluZyB0aGUgZGF0YWJhc2U=\x1b\\")
         );
+    }
+
+    #[test]
+    fn a_run_nothing_closed_is_stopped_on_the_way_out() {
+        let (s, written) = session();
+        s.phase("Re-reading memories");
+        written.take();
+        // Under the session's own lock, as an exit while it draws would be.
+        let held = s.lock();
+        s.close_if_open();
+        drop(held);
+        assert_eq!(written.take(), "", "a held lock is not waited for");
+        s.close_if_open();
+        // U3RvcHBlZA== is "Stopped"; the title goes back to the terminal.
+        let stopped = written.take();
+        assert!(stopped.contains("state=idle:"), "{stopped:?}");
+        assert!(
+            stopped.ends_with(":msg=U3RvcHBlZA==\x1b\\\x1b]2;\x1b\\"),
+            "{stopped:?}"
+        );
+
+        // A run that said how it ended keeps its word.
+        let (s, written) = session();
+        s.phase("Re-reading memories");
+        s.close(Outcome::Done);
+        written.take();
+        s.close_if_open();
+        assert_eq!(written.take(), "");
     }
 
     #[test]
