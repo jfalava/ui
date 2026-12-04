@@ -76,6 +76,15 @@ first. Effect code reads it from the `Output` reference, so `withProgress`, `wit
 directly should pass the same `output` (and `ui`, `status`) to every call; without one each call
 gets its own.
 
+- A region started inside another, such as a `withActivity` inside a `withProgress`, takes the
+  terminal from its first row until it finishes, then the outer one draws again. A region that
+  never draws, such as a count of zero operations, leaves the outer one on screen.
+- `withProgressPaused` (and `output.pause()` with `output.resume()`) hides the region for a
+  renderer that takes the terminal. Pauses count, and `writeOutput` during one redraws nothing.
+- Interrupting `runTasks` ends its display and status reports at once and starts no later task.
+  The task in flight finishes on its own, subtasks included; listr2's `cancel` is not used,
+  because it exits the process.
+
 ## Prompts
 
 `confirm`, `text`, `secret` and `select` draw on stderr, so stdout stays for reports. While one

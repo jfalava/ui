@@ -40,6 +40,7 @@ export class LiveProgress implements LiveRegion {
   private lines: string[] = [];
   private finished = false;
   private suspended = false;
+  private claimed = false;
   private renderedLines: string[] = [];
   private renderedColumns = 80;
   private readonly startedAt = Date.now();
@@ -54,7 +55,6 @@ export class LiveProgress implements LiveRegion {
     this.isTTY = this.stream.isTTY === true && process.env.TERM !== "dumb";
     this.output = options.output ?? new TerminalOutput();
     this.showElapsed = options.showElapsed !== false;
-    this.output.claim(this);
 
     if (this.isTTY) {
       this.stream.on("resize", this.resize);
@@ -77,6 +77,13 @@ export class LiveProgress implements LiveRegion {
 
     // Each logical status occupies one terminal row.
     this.lines = lines.map((line) => line.replaceAll(/\r?\n/g, " "));
+
+    // The first row takes the terminal, so a region that never draws, such as a count of zero
+    // operations, leaves the region around it on screen.
+    if (!this.claimed && this.lines.length > 0) {
+      this.claimed = true;
+      this.output.claim(this);
+    }
 
     if (!this.isTTY || this.suspended) {
       return;

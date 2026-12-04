@@ -1,12 +1,35 @@
+/** @effect-diagnostics asyncFunction:off */
+/** @effect-diagnostics newPromise:off */
+import { Terminal } from "@xterm/headless";
 import { Effect } from "effect";
 import { describe, expect, it, vi } from "vitest";
 
-import { Output, TerminalOutput, writeOutput } from "../src/output.ts";
+import { Output, TerminalOutput, withProgressPaused, writeOutput } from "../src/output.ts";
 import { LiveProgress, withActivity, withProgress } from "../src/progress.ts";
 import { createStatusSession, ProgramStatus } from "../src/status.ts";
 import { makeUi, Style } from "../src/style.ts";
 import { statusRecords } from "./support/osc.ts";
 import { TerminalStream } from "./support/terminal-stream.ts";
+
+/** A terminal the live region draws on, and the rows it shows. */
+const screen = () => {
+  vi.stubEnv("TERM", "xterm-256color");
+  const terminal = new Terminal({ cols: 80, rows: 24, allowProposedApi: true, convertEol: true });
+  const stream = new TerminalStream(80, (text) => terminal.write(text));
+
+  const rows = async () => {
+    await new Promise<void>((resolve) => {
+      terminal.write("", resolve);
+    });
+
+    return Array.from(
+      { length: terminal.buffer.active.length },
+      (_, index) => terminal.buffer.active.getLine(index)?.translateToString(true) ?? "",
+    ).filter(Boolean);
+  };
+
+  return { stream, rows };
+};
 
 describe("withProgress", () => {
   it("announces once off a TTY, keeps logs and reports each finished operation", async () => {
@@ -141,6 +164,88 @@ describe("withProgress", () => {
     stream.destroy();
 
     expect(written).toBe("");
+  });
+});
+
+describe("live regions on one terminal", () => {
+  it("hands the terminal back to the region a nested one took it from", async () => {
+    const { stream, rows } = screen();
+    const output = new TerminalOutput();
+    const outer = new LiveProgress({ stream, output, showElapsed: false });
+    outer.update(["Applying"]);
+    const inner = new LiveProgress({ stream, output, showElapsed: false });
+    // A region without rows takes nothing.
+    inner.update([]);
+    expect(await rows()).toEqual(["Applying"]);
+
+    inner.update(["Fetching"]);
+    outer.update(["Applying · 1/2"]);
+    expect(await rows()).toEqual(["Fetching"]);
+
+    inner.finish();
+    expect(await rows()).toEqual(["Applying · 1/2"]);
+
+    outer.finish();
+    expect(await rows()).toEqual([]);
+    stream.destroy();
+  });
+
+  it("keeps a count on screen through an activity and an empty count inside it", async () => {
+    const { stream, rows } = screen();
+    const seen: string[][] = [];
+    const look = Effect.promise(async () => {
+      seen.push(await rows());
+    });
+
+    await Effect.runPromise(
+      withProgress(
+        "Apply",
+        2,
+        (progress) =>
+          Effect.gen(function* () {
+            progress.update(0, 2, "");
+            yield* withActivity("Fetch", look, { stream, showElapsed: false });
+            yield* look;
+            yield* withProgress("Nothing to do", 0, () => look, { stream });
+          }),
+        { stream, showElapsed: false },
+      ).pipe(
+        Effect.provideService(Style, makeUi({ glyphs: "ascii", color: false })),
+        Effect.provideService(Output, new TerminalOutput()),
+      ),
+    );
+    stream.destroy();
+
+    expect(seen).toEqual([["* Fetch"], ["* Apply · 0/2 · 0%"], ["* Apply · 0/2 · 0%"]]);
+    expect(await rows()).toEqual([]);
+  });
+
+  it("leaves a paused region hidden until the last pause ends, whatever is written meanwhile", async () => {
+    const { stream, rows } = screen();
+    const output = new TerminalOutput();
+    const live = new LiveProgress({ stream, output, showElapsed: false });
+    live.update(["Building"]);
+    const seen: string[][] = [];
+    const look = Effect.promise(async () => {
+      seen.push(await rows());
+    });
+
+    await Effect.runPromise(
+      // A prompt holds the terminal; a second one inside it, and a report, come and go.
+      withProgressPaused(
+        Effect.gen(function* () {
+          yield* withProgressPaused(look);
+          yield* look;
+          yield* writeOutput("fetched 3 paths\n", stream);
+          yield* look;
+        }),
+      ).pipe(Effect.provideService(Output, output)),
+    );
+
+    expect(seen).toEqual([[], [], ["fetched 3 paths"]]);
+    expect(await rows()).toEqual(["fetched 3 paths", "Building"]);
+    live.finish();
+    stream.destroy();
   });
 });
 

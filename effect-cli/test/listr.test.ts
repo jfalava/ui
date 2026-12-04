@@ -2,7 +2,7 @@
 /** @effect-diagnostics globalTimers:off */
 /** @effect-diagnostics newPromise:off */
 import { Terminal } from "@xterm/headless";
-import { Effect } from "effect";
+import { Effect, Fiber } from "effect";
 import { describe, expect, it, vi } from "vitest";
 
 import { createRun, makePhaseReporter, runTasks } from "../src/listr.ts";
@@ -238,6 +238,53 @@ describe("hierarchical terminal output", () => {
       // The run hands back the phase from before it.
       ["manifold: Working", undefined],
     ]);
+  });
+
+  it("stops at the task in flight when interrupted: no later task starts or reports", async () => {
+    let progress = "";
+    let status = "";
+    const ran: string[] = [];
+    const stream = new TerminalStream(80, (text) => (progress += text), false);
+    const session = createStatusSession({
+      app: "manifold",
+      output: { isTTY: true, write: (chunk) => (status += chunk) },
+    });
+    const started = Promise.withResolvers<void>();
+    const finish = Promise.withResolvers<void>();
+
+    const fiber = Effect.runFork(
+      runTasks(
+        [
+          {
+            title: "Search MangaNato",
+            task: async () => {
+              ran.push("search");
+              started.resolve();
+              await finish.promise;
+            },
+          },
+          { title: "Push entries", task: () => void ran.push("push") },
+        ],
+        { stream },
+      ).pipe(
+        Effect.provideService(ProgramStatus, session),
+        Effect.provideService(Output, new TerminalOutput()),
+      ),
+    );
+
+    await started.promise;
+    await Effect.runPromise(Fiber.interrupt(fiber));
+    const interrupted = statusRecords(status).map((record) => record.title);
+    // The search cannot be stopped from outside; it ends on its own.
+    finish.resolve();
+    await tick();
+    stream.destroy();
+
+    expect(ran).toEqual(["search"]);
+    expect(progress).not.toContain("Push entries");
+    // The run handed the phase back when it was interrupted, and says nothing after.
+    expect(interrupted).toEqual(["manifold: Search MangaNato", "manifold: Working"]);
+    expect(statusRecords(status).map((record) => record.title)).toEqual(interrupted);
   });
 
   it("keeps notes from a subtask run that sets its own renderer options", async () => {

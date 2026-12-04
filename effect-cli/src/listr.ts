@@ -26,6 +26,11 @@ export interface TaskOutput {
 export interface ProgressRendererOptions extends ProgressOptions {
   /** Filled by the renderer for `makePhaseReporter`; `createRun` creates one per run. */
   readonly outputs?: WeakMap<object, TaskOutput> | undefined;
+  /**
+   * Aborted when whoever started the run gives up on it, as `runTasks` does when interrupted:
+   * the renderer ends at once and draws and reports nothing a task does afterwards.
+   */
+  readonly signal?: AbortSignal | undefined;
 }
 
 type RenderTask = ListrRendererTask<typeof ProgressRenderer>;
@@ -58,9 +63,24 @@ export class ProgressRenderer implements ListrRenderer {
     this.previousPhase = this.options.status?.phaseLabel;
     this.live = new LiveProgress({ ...this.options, output: this.output });
     this.subscribe(this.tasks);
+
+    const { signal } = this.options;
+
+    if (signal?.aborted === true) {
+      this.end();
+    } else if (signal !== undefined) {
+      const abandon = () => this.end();
+      signal.addEventListener("abort", abandon, { once: true });
+      this.disposers.push(() => signal.removeEventListener("abort", abandon));
+    }
   }
 
+  /** listr2 calls this when the run settles, which may be long after the run was abandoned. */
   end(): void {
+    if (this.ended) {
+      return;
+    }
+
     this.ended = true;
     this.live?.finish();
     this.disposers.forEach((dispose) => dispose());
@@ -192,7 +212,7 @@ export type ProgressListr<Ctx extends RunContext> = Listr<
 /** A sequential run that stops at the first error, drawn by `ProgressRenderer`. */
 export const createRun = <Ctx extends RunContext>(
   tasks: ListrTask<Ctx, typeof ProgressRenderer, typeof ProgressRenderer>[],
-  options: ProgressOptions = {},
+  options: ProgressOptions & { readonly signal?: AbortSignal | undefined } = {},
 ): ProgressListr<Ctx> => {
   const rendererOptions: ProgressRendererOptions = {
     ...options,
@@ -214,7 +234,28 @@ export class ListrRunError extends Data.TaggedError("ListrRunError")<{
   readonly cause: unknown;
 }> {}
 
-/** Runs `tasks` with the invocation's style, output and program status. */
+/** `task`, unless `signal` has aborted by the time its turn comes. */
+const unlessAborted = <Ctx extends RunContext>(
+  task: ListrTask<Ctx, typeof ProgressRenderer, typeof ProgressRenderer>,
+  signal: AbortSignal,
+): ListrTask<Ctx, typeof ProgressRenderer, typeof ProgressRenderer> => {
+  const { enabled = true } = task;
+
+  return {
+    ...task,
+    // listr2 asks again when the task's turn comes, and passes over a disabled task silently.
+    enabled: (ctx) => !signal.aborted && (typeof enabled === "function" ? enabled(ctx) : enabled),
+  };
+};
+
+/**
+ * Runs `tasks` with the invocation's style, output and program status.
+ *
+ * Interrupting the effect ends the run's display and status reports at once, and no later task
+ * starts. The task in flight cannot be stopped from outside: it finishes on its own, subtasks
+ * included, as any Promise does. (listr2's own `cancel` would stop waiting for it too, and then
+ * exit the process, which an Effect interruption must not do.)
+ */
 export const runTasks = <Ctx extends RunContext>(
   tasks: ListrTask<Ctx, typeof ProgressRenderer, typeof ProgressRenderer>[],
   options: ProgressOptions & { readonly ctx?: Ctx | undefined } = {},
@@ -222,12 +263,15 @@ export const runTasks = <Ctx extends RunContext>(
   Effect.flatMap(progressContext, (context) => {
     const { ctx, ...rest } = options;
     const output = rest.output ?? context.output;
-    const run = createRun(tasks, { ...context, ...rest, output });
 
     return Effect.tryPromise({
-      try: () => run.run(ctx),
+      try: (signal) =>
+        createRun(
+          tasks.map((task) => unlessAborted(task, signal)),
+          { ...context, ...rest, output, signal },
+        ).run(ctx),
       catch: (cause) => new ListrRunError({ cause }),
-    }).pipe(Effect.onInterrupt(() => Effect.sync(() => output.finish())));
+    });
   });
 
 export interface PhaseReporter {

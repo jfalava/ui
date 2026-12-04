@@ -402,16 +402,19 @@ export const createStatusSession = (options: StatusSessionOptions): StatusSessio
       }
     },
     alert: (alert) => {
-      if (closed || !begun) {
+      if (closed) {
         return;
       }
 
-      if (alert === "error") {
-        failed = true;
-        blocked = undefined;
-        current();
-      } else if (!failed) {
-        block("auth", "Password required");
+      // A session that has not begun reports nothing, but the bell is not a report.
+      if (begun) {
+        if (alert === "error") {
+          failed = true;
+          blocked = undefined;
+          current();
+        } else if (!failed) {
+          block("auth", "Password required");
+        }
       }
 
       if (!enabled) {

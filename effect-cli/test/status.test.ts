@@ -221,6 +221,19 @@ describe("status session", () => {
     expect(chunks).toEqual(["\u0007", "\u0007\u0007"]);
   });
 
+  it("rings for an alert before begin when reporting is off, and reports nothing when it is on", () => {
+    const off = capture({ disabled: true });
+    off.session.alert("password-required");
+    off.session.alert("error");
+    expect(off.chunks).toEqual(["\u0007", "\u0007\u0007"]);
+
+    // A session that never began stays silent: a usage error is not a failed run.
+    const on = capture();
+    on.session.alert("error");
+    on.session.close("error");
+    expect(on.chunks).toEqual([]);
+  });
+
   it("suppresses duplicates, omits unknown totals and bounds percentages", () => {
     const { session, chunks, records } = capture();
     session.begin("apply");
