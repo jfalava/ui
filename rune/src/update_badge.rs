@@ -12,7 +12,8 @@ use rune_kit::{
 pub enum UpdateState {
     /// A newer release, offered with Update.
     Available { version: String },
-    /// Downloading: done as a fraction from 0 to 1 when the size is known, else a spinner.
+    /// Downloading: done as a fraction from 0 to 1 when the size is known, else a spinner. A
+    /// fraction that is not a number, as 0 bytes of 0 is, is a size not known.
     Progress(Option<f32>),
     /// Unpacking and replacing, which has no percentage.
     Installing,
@@ -33,7 +34,8 @@ type Handler<S> = Box<dyn Fn(&mut S, &mut Tx)>;
 
 /// `UpdateBadge::new("update", state).app("clanka").on_update(..).on_close(..).build(k)`, then
 /// put what it returns in `rune_kit::root`'s overlays. It pins itself to the window's bottom
-/// right, [`inset`](UpdateBadge::inset) points in.
+/// right, [`inset`](UpdateBadge::inset) points in, and cuts its title short in a window too
+/// narrow for it. The key is the pill's; what `build` returns is the strip that holds it.
 pub struct UpdateBadge<S> {
     key: String,
     state: UpdateState,
@@ -130,15 +132,15 @@ impl<S: 'static> UpdateBadge<S> {
                 c.text_accent,
                 icon(&DOWNLOAD, 16.0).color(c.text_accent),
             ),
-            UpdateState::Progress(Some(done)) => (
+            UpdateState::Progress(Some(done)) if done.is_finite() => (
                 format!(
                     "Downloading update {}%",
-                    (done.clamp(0.0, 1.0) * 100.0).round()
+                    (done.clamp(0.0, 1.0) * 100.0).round() as u8
                 ),
                 c.text_accent,
                 ProgressCircle::new(*done).size(16.0).build(k),
             ),
-            UpdateState::Progress(None) => (
+            UpdateState::Progress(_) => (
                 "Downloading update…".into(),
                 c.text_accent,
                 Spinner::new().size(14.0).color(c.text_accent).build(k),
@@ -244,16 +246,17 @@ impl<S: 'static> UpdateBadge<S> {
         if let Some(help) = self.help {
             pill = pill.help(help);
         }
-        pill = k.elevate(pill, &k.elevation.floating).pin(
-            None,
-            None,
-            Some(self.inset),
-            Some(self.inset),
-        );
+        // A row across the window's bottom with the pill at its right end, so a title longer
+        // than the window is cut short instead of pushing the pill out past the left edge.
+        let strip = row()
+            .pin(Some(self.inset), None, Some(self.inset), Some(self.inset))
+            .justify_end()
+            .child(k.elevate(pill, &k.elevation.floating).shrink());
         if self.reduced_motion {
-            pill
+            strip
         } else {
-            pill.transition(Transition::move_edge(Edge::Bottom))
+            strip
+                .transition(Transition::move_edge(Edge::Bottom))
                 .motion(rune::Spring::new(0.28, 0.0))
         }
     }
@@ -340,6 +343,17 @@ mod tests {
                 "Downloading update 100%",
                 &[],
             ),
+            (
+                UpdateState::Progress(Some(-0.0)),
+                "Downloading update 0%",
+                &[],
+            ),
+            // 0 bytes of 0: no size to take a part of.
+            (
+                UpdateState::Progress(Some(f32::NAN)),
+                "Downloading update…",
+                &[],
+            ),
             (UpdateState::Installing, "Installing update…", &[]),
             (
                 UpdateState::Done { version: v() },
@@ -369,6 +383,24 @@ mod tests {
         rt.frame(2.0 / 60.0);
         assert_eq!(rt.state.badge, None);
         assert_eq!(rt.find("update"), None);
+    }
+
+    #[test]
+    fn a_window_narrower_than_the_title_keeps_the_pill_inside_it() {
+        // "clanka 0.7.0 is available" with its buttons is some 280 points wide.
+        let app = App {
+            badge: Some(UpdateState::Available {
+                version: "0.7.0".into(),
+            }),
+            ..App::default()
+        };
+        let mut rt = Runtime::new(app, view, (240.0, 400.0), Env::new(true, 1.0));
+        rt.frame(0.0);
+        let pill = rt.presented("update").expect("the pill").0;
+        // 16 points in from both sides, the title cut to what is left.
+        assert_eq!([pill[0], pill[0] + pill[2]], [16.0, 240.0 - 16.0]);
+        click(&mut rt, "update-now");
+        assert_eq!(rt.state.pressed, ["update"]);
     }
 
     #[test]
