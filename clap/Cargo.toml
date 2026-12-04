@@ -1,6 +1,6 @@
 [package]
 name = "jfalava-ui-clap"
-version = "0.1.1"
+version = "0.1.2"
 description = "The terminal UI shared by jfalava's clap CLIs: glyph sets, status lines, OSC 7501 program status and a live row."
 edition = "2024"
 rust-version = "1.95"
