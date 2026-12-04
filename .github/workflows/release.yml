@@ -98,14 +98,21 @@ jobs:
       - name: Find each crate not on crates.io yet
         id: new
         run: |
+          # 200 is a version on crates.io and 404 one that is not. Any other answer, or none (000),
+          # says nothing about the crate, so the job stops instead of publishing a version that
+          # may be there. A crate with `publish = false` is never looked up.
           crates=""
           while read -r name version; do
-            if curl -sf -A "jfalava/ui release" "https://crates.io/api/v1/crates/$name/$version" > /dev/null; then
-              echo "$name@$version is already on crates.io"
-            else
-              crates="$crates $name"
-            fi
-          done < <(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | "\(.name) \(.version)"')
+            code=$(curl -s -o /dev/null -w '%{http_code}' -A "jfalava/ui release" "https://crates.io/api/v1/crates/$name/$version" || true)
+            case "$code" in
+              200) echo "$name@$version is already on crates.io" ;;
+              404) crates="$crates $name" ;;
+              *)
+                echo "::error::crates.io answered $code for $name@$version"
+                exit 1
+                ;;
+            esac
+          done < <(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.publish == null or (.publish | index("crates-io"))) | "\(.name) \(.version)"')
           echo "crates=${crates# }" >> "$GITHUB_OUTPUT"
       - uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
         if: steps.new.outputs.crates != ''

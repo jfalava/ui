@@ -68,8 +68,8 @@ edit.
 
 ## Develop
 
-This folder is a Cargo workspace of its own, excluded from the root one (`release.yml` publishes
-every root member). From `rune/`:
+This folder is a Cargo workspace of its own, excluded from the root one, so Rune's wgpu and winit
+stay out of the root lockfile and its Linux CI. From `rune/`:
 
 - `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test`.
 - `cargo run --example gallery` opens every component; debug builds render it headless with

@@ -1,6 +1,6 @@
-# A workspace of its own, excluded from the root one: release.yml publishes every package the
-# root workspace lists, and this crate can't be published while Rune is git-only. It also keeps
-# wgpu and winit out of clap's lockfile and its Linux CI.
+# A workspace of its own, excluded from the root one, which keeps wgpu and winit out of clap's
+# lockfile and its Linux CI. The crate can't be published while Rune is git-only, hence
+# `publish = false`, which release.yml's crates job respects.
 [workspace]
 resolver = "3"
 

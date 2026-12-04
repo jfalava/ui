@@ -2,6 +2,6 @@
 [workspace]
 resolver = "3"
 members = ["clap"]
-# rune/ (jfalava-ui-rune) is a workspace of its own: release.yml publishes every member listed
-# here, and that crate depends on git-only Rune.
+# rune/ (jfalava-ui-rune) is a workspace of its own: it depends on git-only Rune, whose wgpu and
+# winit would join this lockfile and the rust job's Linux build.
 exclude = ["rune"]
