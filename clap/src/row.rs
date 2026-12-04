@@ -43,21 +43,28 @@ impl Row {
             self.clear();
         }
         let detailed = detail.is_some();
-        let fresh = self.bar.is_none();
-        let bar = self.bar.get_or_insert_with(|| {
+        let prefix = header(label, amount, self.paint);
+        let message = detail.unwrap_or_default().to_owned();
+        let Some(bar) = &self.bar else {
+            // Whole before its first draw: a bar draws at each word set on it,
+            // and until it has a style that is indicatif's own `░░░ 0/0`.
+            let bar = ProgressBar::with_draw_target(None, (self.target)())
+                .with_style(style(detailed, self.paint, (self.glyphs)()))
+                .with_prefix(prefix)
+                .with_message(message);
+            bar.enable_steady_tick(Duration::from_millis(100));
             self.label = label.to_owned();
-            ProgressBar::with_draw_target(None, (self.target)())
-        });
+            self.detailed = detailed;
+            self.bar = Some(bar);
+            return;
+        };
         // The words before the style that shows them: a detail line is never
         // drawn empty.
-        bar.set_prefix(header(label, amount, self.paint));
-        bar.set_message(detail.unwrap_or_default().to_owned());
-        if fresh || detailed != self.detailed {
+        bar.set_prefix(prefix);
+        bar.set_message(message);
+        if detailed != self.detailed {
             self.detailed = detailed;
             bar.set_style(style(detailed, self.paint, (self.glyphs)()));
-        }
-        if fresh {
-            bar.enable_steady_tick(Duration::from_millis(100));
         }
     }
 
@@ -210,6 +217,61 @@ mod tests {
             header("Rebuilding", amount(1, 2, false), COLOR),
             "\x1b[1mRebuilding\x1b[0m · 1/2 · 50%"
         );
+    }
+
+    /// What a terminal was sent, for the test below.
+    static DRAWN: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+
+    #[derive(Debug)]
+    struct Screen;
+
+    impl indicatif::TermLike for Screen {
+        fn width(&self) -> u16 {
+            80
+        }
+        fn move_cursor_up(&self, _: usize) -> std::io::Result<()> {
+            Ok(())
+        }
+        fn move_cursor_down(&self, _: usize) -> std::io::Result<()> {
+            Ok(())
+        }
+        fn move_cursor_right(&self, _: usize) -> std::io::Result<()> {
+            Ok(())
+        }
+        fn move_cursor_left(&self, _: usize) -> std::io::Result<()> {
+            Ok(())
+        }
+        fn write_line(&self, s: &str) -> std::io::Result<()> {
+            self.write_str(s)
+        }
+        fn write_str(&self, s: &str) -> std::io::Result<()> {
+            DRAWN.lock().unwrap().push_str(s);
+            Ok(())
+        }
+        fn clear_line(&self) -> std::io::Result<()> {
+            Ok(())
+        }
+        fn flush(&self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn a_new_row_is_first_drawn_as_itself() {
+        let mut row = Row::new(
+            || ProgressDrawTarget::term_like(Box::new(Screen)),
+            Paint::PLAIN,
+            || GlyphSet::Unicode,
+        );
+        row.show("Re-reading memories", None, Some("model call 1"));
+        // The second call draws at once; the first leaves it to the ticker.
+        row.show("Re-reading memories", None, Some("model call 2"));
+        row.clear();
+        let drawn = DRAWN.lock().unwrap();
+        assert!(drawn.contains("Re-reading memories · 0:00"), "{drawn:?}");
+        assert!(drawn.contains("model call 2"), "{drawn:?}");
+        // Not as the bar indicatif draws before it is given a style.
+        assert!(!drawn.contains('░'), "{drawn:?}");
     }
 
     #[test]

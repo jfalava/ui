@@ -40,6 +40,9 @@ fn main() {
   Nerd Font is installed and the session is not over SSH, and plain Unicode elsewhere.
 - Program status is on only when stderr is a terminal, `TERM` is not `dumb` and the opt-out
   variable is not `0`. Nothing is written until the first step.
+- Close the session on every way out, an interrupt and `std::process::exit` included. Only a
+  panic closes it by itself: `status::start` reports the error, takes the live row away and hands
+  the window title back before the panic is printed.
 - The `serde` feature derives `Deserialize` for `GlyphSetting`, in kebab case.
 
 MIT licensed.

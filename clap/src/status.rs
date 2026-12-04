@@ -14,7 +14,7 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use indicatif::ProgressDrawTarget;
 use std::io::{IsTerminal, Write};
-use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, TryLockError};
 
 /// Most bytes of a decoded `title` and `msg` a terminal accepts; a longer one
 /// loses the whole report.
@@ -306,25 +306,59 @@ impl Session {
     /// and a title left behind would name the tab after this program until
     /// some other program set one.
     pub fn close(&self, outcome: Outcome) {
-        let mut s = self.lock();
-        if !s.live() {
-            s.closed = true;
-            return;
-        }
-        s.closed = true;
-        s.retry = None;
-        let summary = s.summary.take();
-        match outcome {
-            Outcome::Done => s.set(State::Done, "Done", summary.as_deref()),
-            Outcome::Idle => s.set(State::Idle, "Stopped", None),
-            Outcome::Error(why) => s.set(State::Error, "Failed", Some(&why)),
-        }
+        self.lock().close(outcome);
+    }
+
+    /// Closes the session with an error when the program panics, before the
+    /// panic is printed: the live row would be left under the message, and
+    /// the window title on the tab. [`start`] does this for its session.
+    pub fn close_on_panic(&self) {
+        let session = self.clone();
+        let print = std::panic::take_hook();
+        std::panic::set_hook(Box::new(move |panic| {
+            // Not `lock`: the panic may come from under the session's own
+            // lock, on this thread, and waiting for it would hang the program.
+            let inner = match session.0.try_lock() {
+                Ok(inner) => Some(inner),
+                Err(TryLockError::Poisoned(poisoned)) => Some(poisoned.into_inner()),
+                Err(TryLockError::WouldBlock) => None,
+            };
+            if let Some(mut inner) = inner {
+                let why = panic.payload_as_str().unwrap_or("panicked").to_owned();
+                // On a thread of its own: indicatif draws nothing from one
+                // that is panicking, not even the row's removal.
+                let inner: &mut Inner = &mut inner;
+                std::thread::scope(|scope| {
+                    let closing = std::thread::Builder::new()
+                        .spawn_scoped(scope, move || inner.close(Outcome::Error(why)));
+                    if let Ok(closing) = closing {
+                        let _ = closing.join();
+                    }
+                });
+            }
+            print(panic);
+        }));
     }
 }
 
 impl Inner {
     fn live(&self) -> bool {
         self.begun && !self.closed
+    }
+
+    fn close(&mut self, outcome: Outcome) {
+        if !self.live() {
+            self.closed = true;
+            return;
+        }
+        self.closed = true;
+        self.retry = None;
+        let summary = self.summary.take();
+        match outcome {
+            Outcome::Done => self.set(State::Done, "Done", summary.as_deref()),
+            Outcome::Idle => self.set(State::Idle, "Stopped", None),
+            Outcome::Error(why) => self.set(State::Error, "Failed", Some(&why)),
+        }
     }
 
     fn set(&mut self, state: State, label: &str, msg: Option<&str>) {
@@ -480,8 +514,20 @@ static RUN: OnceLock<Session> = OnceLock::new();
 /// [`crate::look::start`] first, as the live row is drawn in its look. Until
 /// the binary calls this, [`session`] and the functions below report nothing,
 /// so tests stay quiet. Only the first call counts.
+///
+/// [`Session::close`] it on every way out, an interrupt and
+/// `std::process::exit` included: only a panic closes it by itself
+/// ([`Session::close_on_panic`]), and a run that ends without it leaves the
+/// live row on the screen and its window title on the tab.
 pub fn start(app: &'static str, opt_out: &str) -> Session {
-    RUN.get_or_init(|| Session::terminal(app, opt_out)).clone()
+    RUN.get_or_init(|| {
+        let session = Session::terminal(app, opt_out);
+        if session.on_terminal() {
+            session.close_on_panic();
+        }
+        session
+    })
+    .clone()
 }
 
 /// This process's session.
@@ -686,6 +732,29 @@ mod tests {
             written
                 .take()
                 .ends_with(":msg=Q29tcGFjdGluZyB0aGUgZGF0YWJhc2U=\x1b\\")
+        );
+    }
+
+    #[test]
+    fn a_panic_closes_the_run_with_what_went_wrong() {
+        let (s, written) = session();
+        s.close_on_panic();
+        s.phase("Re-reading memories");
+        written.take();
+        // Under the session's own lock, as a panic while it draws would be.
+        let held = s.clone();
+        let panicked = std::panic::catch_unwind(move || {
+            let _inner = held.lock();
+            panic!("no such column");
+        });
+        assert!(panicked.is_err());
+        assert_eq!(written.take(), "", "a held lock is not waited for");
+        assert!(std::panic::catch_unwind(|| panic!("no such column")).is_err());
+        // bm8gc3VjaCBjb2x1bW4= is "no such column".
+        assert!(
+            written
+                .take()
+                .ends_with(":msg=bm8gc3VjaCBjb2x1bW4=\x1b\\\x1b]2;\x1b\\")
         );
     }
 
