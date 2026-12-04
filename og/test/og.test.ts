@@ -44,4 +44,20 @@ describe("createShareCards", () => {
     expect(Buffer.compare(sub, subRetitled)).not.toBe(0);
     expect(Buffer.compare(plain, plainRetitled)).not.toBe(0);
   });
+
+  // A part of an emoji left in the text is an empty box on the card.
+  it("leaves out every part of an emoji, and keeps the signs its fonts draw", async () => {
+    const card = (text: string) => draw({ ...page, title: text, description: text });
+    const same = async (text: string, plain: string) => {
+      const [drawn, expected] = await Promise.all([card(text), card(plain)]);
+      return Buffer.compare(drawn, expected) === 0;
+    };
+    // A skin tone, a flag, a family joined with ZWJ, a flag made of tags and a heart with a selector.
+    const emoji =
+      "Ship\u{1F44D}\u{1F3FD} it\u{1F1EA}\u{1F1F8} to\u{1F468}\u200D\u{1F469}\u200D\u{1F467} all\u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}\u2764\uFE0F";
+    expect(await same(emoji, "Ship it to all")).toBe(true);
+    // A keycap and an emoji-styled sign fall back to the text they are built on.
+    expect(await same("Step 1\uFE0F\u20E3 \u00A9\uFE0F", "Step 1 \u00A9")).toBe(true);
+    expect(await same("Acme\u2122 \u2194 \u00A9 \u274C", "Acme")).toBe(false);
+  });
 });

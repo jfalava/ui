@@ -132,8 +132,12 @@ const DESCRIPTION = {
 const block = (style: Style, text: string, lines: number, width = COLUMN): CardNode =>
   el({ ...style, display: "block", width, whiteSpace: "normal", lineClamp: lines }, text);
 
-// The cards' fonts draw no emoji, so they come out rather than as empty boxes.
-const EMOJI = /\p{Extended_Pictographic}\uFE0F?/gu;
+// The cards' fonts draw no emoji, so every part of one comes out rather than as an empty box:
+// the pictograph, a flag's regional indicators, a skin tone, a variation selector, a keycap's
+// frame, a flag's tags, and the joiner after any of them. IBM Plex Sans does draw a few
+// pictographs as text, and those stay: © ® ‼ ⁉ ™ ↔ ↕ ↖ ↗ ↘ ↙ ↩ ↪ ❌.
+const EMOJI =
+  /(?:(?![\u00A9\u00AE\u203C\u2049\u2122\u2194-\u2199\u21A9\u21AA\u274C])\p{Extended_Pictographic}|\p{Regional_Indicator}|\p{Emoji_Modifier}|[\uFE0E\uFE0F\u20E3\u{E0020}-\u{E007F}])\u200D?/gu;
 
 export interface ShareCardSite {
   /** The site's address, such as `https://clanka.jfa.dev` or `https://jfa.dev/docs`. */
