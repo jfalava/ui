@@ -17,3 +17,5 @@ This repository keeps durable project knowledge in `machine-memory`, in a remote
 
 Project preference: replace obsolete systems when practical; preserve backwards compatibility only when it is explicitly required.
 <!-- machine-memory:end -->
+
+- `ARCHITECTURE.md` maps this repo. Update it in the same change when you add, move, rename or remove a package, entry point or boundary; otherwise leave it alone. Decisions, conventions and gotchas go in machine-memory, not there.
