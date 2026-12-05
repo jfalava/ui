@@ -21,7 +21,7 @@ mod settings;
 mod tabs;
 mod update_badge;
 
-pub use components::{Callout, Mark, Tone, code};
+pub use components::{Callout, Mark, Tone, code, command};
 pub use kbd::{Kbd, KbdGroup, KbdSize};
 pub use settings::{SettingsGroup, SettingsRow};
 pub use tabs::Tabs;

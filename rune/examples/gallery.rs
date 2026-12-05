@@ -5,7 +5,7 @@
 
 use jfalava_ui_rune::{
     Callout, FAMILIES, FONTS, KbdGroup, KbdSize, Mark, SettingsGroup, SettingsRow, Tabs, Tone,
-    UpdateBadge, UpdateState, code, display, kit, label, meta, page_title,
+    UpdateBadge, UpdateState, code, command, display, kit, label, meta, page_title,
 };
 use rune::{AppSpec, Cx, El, TextEdit, col, row, text};
 use rune_kit::{
@@ -279,7 +279,14 @@ fn view(s: &Gallery, cx: &mut Cx<Gallery>) -> El {
         .child(section(k, "Input, in the serif", input))
         .child(section(k, "Badges and marks", col().gap(8.0).child(badges).child(marks)))
         .child(section(k, "Callouts", callouts))
-        .child(section(k, "Code", code(k, "clanka upgrade\nError: replacing /Users/jfa/.local/bin/clanka")));
+        .child(section(
+            k,
+            "Code",
+            col()
+                .gap(8.0)
+                .child(code(k, "clanka upgrade\nError: replacing /Users/jfa/.local/bin/clanka"))
+                .child(command::<Gallery>(k, "curl -fsSL https://clanka.jfa.dev/install.sh | sh")),
+        ));
     let layer: Vec<El> = s
         .badge
         .clone()

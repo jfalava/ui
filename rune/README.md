@@ -27,8 +27,8 @@ jfa.dev's brand for [Rune](https://github.com/anomalyco/rune) apps, the native c
 - `Kbd` and `KbdGroup`: jfa.dev's keyboard keys, a mono chip per key on the muted surface, at
   the default 24-point size or `KbdSize::Small`. A group reads as one name, "Control Command S"
   for ⌃ ⌘ S.
-- `Callout` (a boxed note in a `Tone`), `Mark` (a small pill) and `code` (mono on the muted
-  surface, selectable).
+- `Callout` (a boxed note in a `Tone`), `Mark` (a small pill), `code` (mono on the muted
+  surface, selectable) and `command` (`code` with a button that copies the whole command).
 
 ## Use it
 
