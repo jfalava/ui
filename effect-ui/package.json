@@ -53,7 +53,7 @@
   "dependencies": {
     "@hugeicons/core-free-icons": "4.4.0",
     "@jfalava/ui-brand": "workspace:^",
-    "@tanstack/hotkeys": "0.40.2",
+    "@tanstack/hotkeys": "0.42.1",
     "marked": "18.4.0"
   },
   "devDependencies": {

@@ -75,7 +75,7 @@
     "cli-truncate": "6.2.0",
     "picocolors": "1.1.1",
     "string-width": "9.0.0",
-    "table": "6.10.1"
+    "table": "6.10.2"
   },
   "devDependencies": {
     "@effect/platform-bun": "catalog:effect",
