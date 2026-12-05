@@ -29,7 +29,7 @@ pub use update_badge::{UpdateBadge, UpdateState};
 
 use std::sync::OnceLock;
 
-use rune::{Color, El, Family, TextCase, TextStyle, text};
+use rune::{Color, El, Family, Span, TextCase, TextStyle, rich, text};
 use rune_kit::{Kit, PaletteFocus, PaletteSeed, Radius, SegmentedMetrics, StateColors};
 use serde_json::Value;
 
@@ -218,6 +218,34 @@ pub fn meta(k: &Kit, t: impl Into<String>) -> El {
         .color(k.c.text_muted)
         .wrap()
         .w_full()
+}
+
+/// `t` in `style` and `ink`, wrapping, with each `` `span` `` drawn as inline code: mono on the
+/// raised layer, without the backticks. An unmatched backtick stays as text.
+pub fn words(k: &Kit, t: impl Into<String>, style: TextStyle, ink: Color) -> El {
+    let quoted = t.into();
+    let mut plain = String::with_capacity(quoted.len());
+    let mut spans = Vec::new();
+    let mut code_from = None;
+    for c in quoted.chars() {
+        if c != '`' {
+            plain.push(c);
+            continue;
+        }
+        match code_from.take() {
+            None => code_from = Some(plain.len()),
+            Some(start) if start < plain.len() => spans.push(Span {
+                bg: Some(k.c.layer_02),
+                bg_pad: 2.0,
+                ..Span::new(start, plain.len()).mono()
+            }),
+            Some(_) => {}
+        }
+    }
+    if let Some(start) = code_from {
+        plain.insert(start, '`');
+    }
+    rich(plain, spans).font(style).color(ink).w_full()
 }
 
 /// A page's title in [`PAGE_TITLE`], drawn uppercase.

@@ -69,8 +69,8 @@ impl SettingsGroup {
     }
 }
 
-/// One setting: a title, a muted description that wraps, an element before the text (a status
-/// dot) and a control on the right, all but the title optional.
+/// One setting: a title, a muted description that wraps, with `` `code` `` as inline code, an
+/// element before the text (a status dot) and a control on the right, all but the title optional.
 pub struct SettingsRow {
     title: String,
     description: Option<String>,
@@ -116,14 +116,9 @@ impl SettingsRow {
         let leading = self
             .leading
             .map(|e| el().key("leading").h(k.ty.ui.line_height).center().child(e));
-        let description = self.description.map(|d| {
-            text(d)
-                .key("description")
-                .font(k.ty.caption())
-                .color(k.c.text_muted)
-                .wrap()
-                .w_full()
-        });
+        let description = self
+            .description
+            .map(|d| crate::words(k, d, k.ty.caption(), k.c.text_muted).key("description"));
         let words = col()
             .grow(1.0)
             .min_w(0.0)
