@@ -59,7 +59,15 @@ pub const SERIF: Family = Family::Named("Zilla Slab");
 pub fn kit(dark: bool) -> &'static Kit {
     static KITS: [[OnceLock<Kit>; 2]; 2] = [const { [const { OnceLock::new() }; 2] }; 2];
     let srgb = rune::theme::blends_srgb();
-    KITS[dark as usize][srgb as usize].get_or_init(|| rune::theme::with_blend(srgb, || build(dark)))
+    KITS[dark as usize][srgb as usize]
+        .get_or_init(|| rune::theme::with_blend(srgb, || build(dark, color(dark, "primary"))))
+}
+
+/// [`kit`] with `primary` in place of the tokens' violet: the accents, selection and contrast
+/// buttons in another colour, such as an app that tints its accent over time. Built on every
+/// call, for the blend mode of the window building the view, so cache what you keep.
+pub fn kit_with_primary(dark: bool, primary: Color) -> Kit {
+    build(dark, primary)
 }
 
 /// `tokens.json`, parsed once.
@@ -89,7 +97,7 @@ fn radius() -> f32 {
     rem.expect("tokens.json's radius is in rem") * 16.0
 }
 
-fn build(dark: bool) -> Kit {
+fn build(dark: bool, primary: Color) -> Kit {
     let t = |name: &str| color(dark, name);
     let background = t("background");
     // Translucent tokens (dark's borders) as the browser blends them over the page.
@@ -98,7 +106,7 @@ fn build(dark: bool) -> Kit {
         PaletteSeed {
             bg: background,
             fg: t("foreground"),
-            accent: t("primary"),
+            accent: primary,
         },
         PaletteFocus::Custom(t("ring")),
     );
@@ -140,7 +148,7 @@ fn build(dark: bool) -> Kit {
 
     // The violet: accents, selection, and the contrast buttons (Update, Relaunch, confirms),
     // as jfa.dev's ui-button is.
-    let (primary, on_primary) = (t("primary"), t("primary-foreground"));
+    let on_primary = t("primary-foreground");
     c.bg_accent = primary;
     c.text_accent = primary;
     c.icon_accent = primary;
@@ -289,6 +297,19 @@ mod tests {
         assert_eq!(kit(false).c.bg_accent.hex(), "#4f39f6ff");
         assert_eq!(kit(true).c.bg_accent.hex(), "#7c86ffff");
         assert_eq!(kit(false).radius.lg, 6.4, "--jfa-radius is 0.4rem");
+    }
+
+    #[test]
+    fn a_kit_with_another_primary_changes_only_the_accents() {
+        let blue = rune::color::hex("#0260cf").expect("hex");
+        let (k, base) = (kit_with_primary(false, blue), kit(false));
+        assert_eq!(k.c.bg_accent, blue);
+        assert_eq!(k.c.bg_contrast, blue);
+        assert_eq!(k.c.border_active, blue);
+        assert_ne!(base.c.bg_accent, blue);
+        assert_eq!(k.c.page, base.c.page);
+        assert_eq!(k.c.text_contrast, base.c.text_contrast);
+        assert_eq!(k.c.danger.fg, base.c.danger.fg);
     }
 
     #[test]

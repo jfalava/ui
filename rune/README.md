@@ -7,6 +7,8 @@ jfa.dev's brand for [Rune](https://github.com/anomalyco/rune) apps, the native c
 - `kit(dark)`: a `rune_kit::Kit` built from `../brand/tokens.json`, light or dark. Every
   rune-kit component reads it, so they all take the brand's colours, radius and focus ring.
   Contrast buttons (`ButtonVariant::Contrast`) are the brand's violet, as jfa.dev's buttons are.
+- `kit_with_primary(dark, primary)`: the same kit with another colour in place of the violet,
+  for an app that tints its accent. It builds on every call, so cache what you keep.
 - `FONTS` and `FAMILIES` for `AppSpec::fonts` and `AppSpec::families`: IBM Plex Sans and Google
   Sans Code, variable, and `SERIF` (Zilla Slab) for text people type, as TTF from
   `../brand/ttf/`, Latin and Latin Extended only. The type scale stays rune-kit's 13-point one.
