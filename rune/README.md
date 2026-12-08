@@ -41,8 +41,8 @@ from that rev:
 ```toml
 [dependencies]
 jfalava-ui-rune = { git = "https://github.com/jfalava/ui", rev = "<sha>" }
-rune = { git = "https://github.com/anomalyco/rune", rev = "e821b305da3f5955a15e6a74e39e15c20fbdd67e" }
-rune-kit = { git = "https://github.com/anomalyco/rune", rev = "e821b305da3f5955a15e6a74e39e15c20fbdd67e" }
+rune = { git = "https://github.com/anomalyco/rune", rev = "554c6fd612efe7aaf74118b2cc256e5b63cd0b98" }
+rune-kit = { git = "https://github.com/anomalyco/rune", rev = "554c6fd612efe7aaf74118b2cc256e5b63cd0b98" }
 ```
 
 Rune is a peer dependency in all but name: the crate does not re-export it, and the two revs

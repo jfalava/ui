@@ -20,25 +20,25 @@ publish = false
 # the same git URL at the same rev, so Cargo builds one copy of each. Two revs are two crates,
 # and a `Kit` from one is not a `Kit` to the other. Bump the rev here and in every app together.
 [dependencies]
-rune = { git = "https://github.com/anomalyco/rune", rev = "e821b305da3f5955a15e6a74e39e15c20fbdd67e", default-features = false }
-rune-kit = { git = "https://github.com/anomalyco/rune", rev = "e821b305da3f5955a15e6a74e39e15c20fbdd67e", default-features = false }
+rune = { git = "https://github.com/anomalyco/rune", rev = "554c6fd612efe7aaf74118b2cc256e5b63cd0b98", default-features = false }
+rune-kit = { git = "https://github.com/anomalyco/rune", rev = "554c6fd612efe7aaf74118b2cc256e5b63cd0b98", default-features = false }
 serde_json = "1"
 
 # The gallery opens a window and renders headless, which take Rune's default features.
 [dev-dependencies]
-rune = { git = "https://github.com/anomalyco/rune", rev = "e821b305da3f5955a15e6a74e39e15c20fbdd67e" }
-rune-kit = { git = "https://github.com/anomalyco/rune", rev = "e821b305da3f5955a15e6a74e39e15c20fbdd67e" }
+rune = { git = "https://github.com/anomalyco/rune", rev = "554c6fd612efe7aaf74118b2cc256e5b63cd0b98" }
+rune-kit = { git = "https://github.com/anomalyco/rune", rev = "554c6fd612efe7aaf74118b2cc256e5b63cd0b98" }
 
 # Cargo takes no `[patch]` from a dependency, so Rune's own list is repeated here at the same
 # rev, as every app that builds Rune repeats it. When bumping the rev, copy the list from that
 # rev's Cargo.toml, and check that `cargo build` says no patch went unused.
 [patch.crates-io]
-winit = { git = "https://github.com/anomalyco/rune", rev = "e821b305da3f5955a15e6a74e39e15c20fbdd67e" }
-sctk-adwaita = { git = "https://github.com/anomalyco/rune", rev = "e821b305da3f5955a15e6a74e39e15c20fbdd67e" }
-parley_engine = { git = "https://github.com/anomalyco/rune", rev = "e821b305da3f5955a15e6a74e39e15c20fbdd67e" }
-wgpu-hal = { git = "https://github.com/anomalyco/rune", rev = "e821b305da3f5955a15e6a74e39e15c20fbdd67e" }
-naga = { git = "https://github.com/anomalyco/rune", rev = "e821b305da3f5955a15e6a74e39e15c20fbdd67e" }
-accesskit_windows = { git = "https://github.com/anomalyco/rune", rev = "e821b305da3f5955a15e6a74e39e15c20fbdd67e" }
-accesskit_macos = { git = "https://github.com/anomalyco/rune", rev = "e821b305da3f5955a15e6a74e39e15c20fbdd67e" }
-accesskit_atspi_common = { git = "https://github.com/anomalyco/rune", rev = "e821b305da3f5955a15e6a74e39e15c20fbdd67e" }
-accesskit_unix = { git = "https://github.com/anomalyco/rune", rev = "e821b305da3f5955a15e6a74e39e15c20fbdd67e" }
+winit = { git = "https://github.com/anomalyco/rune", rev = "554c6fd612efe7aaf74118b2cc256e5b63cd0b98" }
+sctk-adwaita = { git = "https://github.com/anomalyco/rune", rev = "554c6fd612efe7aaf74118b2cc256e5b63cd0b98" }
+parley_engine = { git = "https://github.com/anomalyco/rune", rev = "554c6fd612efe7aaf74118b2cc256e5b63cd0b98" }
+wgpu-hal = { git = "https://github.com/anomalyco/rune", rev = "554c6fd612efe7aaf74118b2cc256e5b63cd0b98" }
+naga = { git = "https://github.com/anomalyco/rune", rev = "554c6fd612efe7aaf74118b2cc256e5b63cd0b98" }
+accesskit_windows = { git = "https://github.com/anomalyco/rune", rev = "554c6fd612efe7aaf74118b2cc256e5b63cd0b98" }
+accesskit_macos = { git = "https://github.com/anomalyco/rune", rev = "554c6fd612efe7aaf74118b2cc256e5b63cd0b98" }
+accesskit_atspi_common = { git = "https://github.com/anomalyco/rune", rev = "554c6fd612efe7aaf74118b2cc256e5b63cd0b98" }
+accesskit_unix = { git = "https://github.com/anomalyco/rune", rev = "554c6fd612efe7aaf74118b2cc256e5b63cd0b98" }
