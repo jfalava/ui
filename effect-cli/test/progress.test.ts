@@ -81,7 +81,7 @@ describe("withProgress", () => {
     const stream = new TerminalStream(80, () => undefined, false);
     const session = createStatusSession({
       app: "outfitting-manager",
-      titlePrefix: "Outfitting",
+      titlePrefix: "Outfitting Manager",
       output: { isTTY: true, write: (chunk) => (status += chunk) },
     });
     session.begin("apply");
@@ -104,12 +104,12 @@ describe("withProgress", () => {
     stream.destroy();
 
     expect(statusRecords(status).map((record) => [record.title, record.msg])).toEqual([
-      ["Outfitting: Working", "apply: Working"],
-      ["Outfitting: Installing curl 0%", "apply: Linux apply · Installing curl"],
+      ["Outfitting Manager: Working", "apply: Working"],
+      ["Outfitting Manager: Installing curl 0%", "apply: Linux apply · Installing curl"],
       // The item wins over the detail, sanitized like other status text.
-      ["Outfitting: curl ]0;x 8.11 0%", "apply: Linux apply · curl ]0;x 8.11"],
-      ["Outfitting: curl ]0;x 8.11 33%", "apply: Linux apply · curl ]0;x 8.11"],
-      ["Outfitting: Working", "apply: Working"],
+      ["Outfitting Manager: curl ]0;x 8.11 0%", "apply: Linux apply · curl ]0;x 8.11"],
+      ["Outfitting Manager: curl ]0;x 8.11 33%", "apply: Linux apply · curl ]0;x 8.11"],
+      ["Outfitting Manager: Working", "apply: Working"],
     ]);
   });
 

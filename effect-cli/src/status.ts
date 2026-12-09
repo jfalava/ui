@@ -181,8 +181,15 @@ export interface StatusSession {
    */
   readonly report: (update: StatusUpdate) => void;
   readonly blocked: (kind: BlockedKind, label: string) => void;
-  /** Leaves `blocked` and reports the phase and percentage from before it. */
+  /** Leaves `blocked` and reports the phase and percentage, or the rest, from before it. */
   readonly resume: () => void;
+  /**
+   * Reports `idle`: the program is at rest, waiting for the user's next instruction, as a
+   * full-screen view between commands is. `phase`, `step`, `progress` and `report` end the rest;
+   * `blocked` interrupts it and `resume` returns to it. A session that closes at rest reports
+   * `clear`, since the user has seen everything and `done` would call them back.
+   */
+  readonly idle: (label: string) => void;
   readonly cancel: () => void;
   /** Kept for the final report's `msg`; `hasErrors` makes the outcome `error`. */
   readonly summary: (message: string, hasErrors?: boolean) => void;
@@ -191,7 +198,10 @@ export interface StatusSession {
    * ignoring later phases and progress. Rings bells instead when reporting is off on a TTY.
    */
   readonly alert: (alert: TerminalAlert) => void;
-  /** Writes the final report and hands the window title back. Later calls do nothing. */
+  /**
+   * Writes the final report and hands the window title back. Later calls do nothing. `done` at
+   * rest (see `idle`) clears the records instead.
+   */
   readonly close: (outcome?: CloseOutcome) => void;
 }
 
@@ -207,7 +217,7 @@ export interface StatusUpdate {
 export interface StatusSessionOptions {
   /** OSC 7501 `app`, such as `manifold`: `[A-Za-z0-9_.+-]{1,32}`. */
   readonly app: string;
-  /** Window title and record title prefix, as in `Outfitting: Building`. Default: `app`. */
+  /** Window title and record title prefix, as in `Outfitting Manager: Building`. Default: `app`. */
   readonly titlePrefix?: string | undefined;
   /** Default: synchronous stderr. */
   readonly output?: StatusOutput | undefined;
@@ -225,6 +235,7 @@ export const createStatusSession = (options: StatusSessionOptions): StatusSessio
   let step: string | undefined;
   let percentage: number | undefined;
   let blocked: { readonly kind: BlockedKind; readonly label: string } | undefined;
+  let resting: string | undefined;
   let failed = false;
   let summary: string | undefined;
   let errors = false;
@@ -295,15 +306,18 @@ export const createStatusSession = (options: StatusSessionOptions): StatusSessio
   const current = () => {
     if (failed) {
       publish("error", "Failed");
-    } else if (blocked === undefined) {
-      publish("working", step ?? phase, false, step === undefined ? phase : `${phase} · ${step}`);
-    } else {
+    } else if (blocked !== undefined) {
       publish("blocked", blocked.label);
+    } else if (resting !== undefined) {
+      publish("idle", resting);
+    } else {
+      publish("working", step ?? phase, false, step === undefined ? phase : `${phase} · ${step}`);
     }
   };
 
   const setPhase = (label: string) => {
     begun = true;
+    resting = undefined;
     const next = terminalText(label);
 
     if (next !== phase) {
@@ -315,10 +329,12 @@ export const createStatusSession = (options: StatusSessionOptions): StatusSessio
   };
 
   const setStep = (label: string | undefined) => {
+    resting = undefined;
     step = label === undefined ? undefined : terminalText(label) || undefined;
   };
 
   const setProgress = (done: number, total: number) => {
+    resting = undefined;
     percentage =
       total > 0 && Number.isFinite(total) && Number.isFinite(done)
         ? Math.floor((Math.max(0, Math.min(done, total)) * 100) / total)
@@ -390,6 +406,13 @@ export const createStatusSession = (options: StatusSessionOptions): StatusSessio
         current();
       }
     },
+    idle: (label) => {
+      if (!closed && !failed) {
+        begun = true;
+        resting = terminalText(label);
+        current();
+      }
+    },
     cancel: () => {
       if (!closed) {
         cancelled = true;
@@ -440,6 +463,10 @@ export const createStatusSession = (options: StatusSessionOptions): StatusSessio
         publish("error", "Failed", true);
       } else if (errors) {
         publish("error", "Completed with errors", true);
+      } else if (resting !== undefined && blocked === undefined) {
+        if (enabled && begun) {
+          write(`${format({ state: "clear" }, "st")}\u001b]2;\u001b\\`);
+        }
       } else {
         publish("done", "Done", true);
       }
@@ -489,6 +516,7 @@ const inertSession = (): StatusSession => ({
   progress: () => undefined,
   blocked: () => undefined,
   resume: () => undefined,
+  idle: () => undefined,
   cancel: () => undefined,
   summary: () => undefined,
   alert: (alert) => {

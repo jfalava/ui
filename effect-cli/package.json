@@ -1,6 +1,6 @@
 {
   "name": "@jfalava/ui-effect-cli",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Terminal UI shared by jfalava's Effect CLIs.",
   "license": "MIT",
   "repository": {

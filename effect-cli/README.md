@@ -51,6 +51,10 @@ const main = command.pipe(
 - The final report is `idle` on interruption or a prompt quit, `error` on failure, a non-zero
   `process.exitCode` or a summary with errors, and `done` otherwise. It keeps its record and then
   resets the window title, since terminals such as Rex name the tab after it.
+- `idle(label)` reports a program at rest, waiting for the user's next instruction, such as a
+  full-screen view between commands. Work ends the rest, and `resume` after `blocked` returns to
+  it. Closing at rest reports `clear` instead of `done`: the user has seen everything, and `done`
+  would call them back.
 
 - A progress region is the phase while it runs. Its current operation (the item, else the
   detail or `track` label) is the session's `step`: the window title names it, `msg` reads

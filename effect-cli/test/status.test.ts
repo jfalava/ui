@@ -93,7 +93,7 @@ const capture = (options: Partial<StatusSessionOptions> & { isTTY?: boolean | un
   const chunks: string[] = [];
   const session = createStatusSession({
     app: "outfitting-manager",
-    titlePrefix: "Outfitting",
+    titlePrefix: "Outfitting Manager",
     output: {
       isTTY: "isTTY" in options ? options.isTTY : true,
       write: (chunk) => chunks.push(chunk),
@@ -117,13 +117,13 @@ describe("status session", () => {
 
     const all = records();
     expect(all.map((record) => [record.state, record.title, record.progress])).toEqual([
-      ["working", "Outfitting: Working", undefined],
-      ["working", "Outfitting: Building", undefined],
-      ["working", "Outfitting: Building 33%", "33"],
-      ["blocked", "Outfitting: Password required 33%", "33"],
-      ["working", "Outfitting: Building 33%", "33"],
-      ["working", "Outfitting: Publishing lock", undefined],
-      ["done", "Outfitting: Done", undefined],
+      ["working", "Outfitting Manager: Working", undefined],
+      ["working", "Outfitting Manager: Building", undefined],
+      ["working", "Outfitting Manager: Building 33%", "33"],
+      ["blocked", "Outfitting Manager: Password required 33%", "33"],
+      ["working", "Outfitting Manager: Building 33%", "33"],
+      ["working", "Outfitting Manager: Publishing lock", undefined],
+      ["done", "Outfitting Manager: Done", undefined],
     ]);
     expect(all[3]?.kind).toBe("auth");
     expect(all[4]?.kind).toBeUndefined();
@@ -163,6 +163,46 @@ describe("status session", () => {
     },
   );
 
+  it("reports a view at rest as idle between commands and clears its records on quit", () => {
+    const { session, chunks, records } = capture();
+    session.begin("tui fonts");
+    session.phase("Loading fonts");
+    session.idle("Browsing fonts");
+    session.idle("Browsing fonts");
+    session.blocked("auth", "Password required");
+    session.resume();
+    session.phase("Running fonts install");
+    session.idle("Browsing fonts");
+    session.close();
+
+    expect(records().map((record) => [record.state, record.title, record.msg])).toEqual([
+      ["working", "Outfitting Manager: Working", "tui fonts: Working"],
+      ["working", "Outfitting Manager: Loading fonts", "tui fonts: Loading fonts"],
+      ["idle", "Outfitting Manager: Browsing fonts", "tui fonts: Browsing fonts"],
+      ["blocked", "Outfitting Manager: Password required", "tui fonts: Password required"],
+      ["idle", "Outfitting Manager: Browsing fonts", "tui fonts: Browsing fonts"],
+      ["working", "Outfitting Manager: Running fonts install", "tui fonts: Running fonts install"],
+      ["idle", "Outfitting Manager: Browsing fonts", "tui fonts: Browsing fonts"],
+      ["clear", undefined, undefined],
+    ]);
+    expect(chunks.at(-1)).toBe("\u001b]7501;state=clear\u001b\\\u001b]2;\u001b\\");
+  });
+
+  it("closes at rest as an error or a cancel when either happened", () => {
+    const failed = capture();
+    failed.session.begin("tui fonts");
+    failed.session.idle("Browsing fonts");
+    failed.session.close("error");
+    expect(failed.records().at(-1)).toMatchObject({ state: "error" });
+
+    const quit = capture();
+    quit.session.begin("tui fonts");
+    quit.session.idle("Browsing fonts");
+    quit.session.cancel();
+    quit.session.close();
+    expect(quit.records().at(-1)).toMatchObject({ state: "idle", msg: "tui fonts: Cancelled" });
+  });
+
   it("keeps an error alert sticky until close and hands the title back", () => {
     const { session, chunks, records } = capture();
     session.begin("apply");
@@ -172,7 +212,7 @@ describe("status session", () => {
     session.blocked("question", "Retry?");
     session.close();
     expect(records().map((record) => record.state)).toEqual(["working", "error", "error"]);
-    expect(records().at(-1)).toMatchObject({ state: "error", title: "Outfitting: Failed" });
+    expect(records().at(-1)).toMatchObject({ state: "error", title: "Outfitting Manager: Failed" });
     expect(chunks.at(-1)?.endsWith("\u001b]2;\u001b\\")).toBe(true);
   });
 
@@ -183,7 +223,10 @@ describe("status session", () => {
     session.alert("error");
     session.cancel();
     session.close("error");
-    expect(records().at(-1)).toMatchObject({ state: "idle", title: "Outfitting: Cancelled" });
+    expect(records().at(-1)).toMatchObject({
+      state: "idle",
+      title: "Outfitting Manager: Cancelled",
+    });
     expect(records().at(-1)?.msg).toBe("apply: Cancelled");
   });
 
@@ -196,7 +239,7 @@ describe("status session", () => {
     session.close();
     expect(records().at(-1)).toMatchObject({
       state: "error",
-      title: "Outfitting: Completed with errors",
+      title: "Outfitting Manager: Completed with errors",
       msg: "One package failed",
     });
   });
@@ -261,13 +304,13 @@ describe("status session", () => {
     const { session, records } = capture();
     session.begin("update");
     session.phase("A\u0007B\u001bC\u0085D\u202eE\nF");
-    expect(records().at(-1)?.title).toBe("Outfitting: A B C D E F");
+    expect(records().at(-1)?.title).toBe("Outfitting Manager: A B C D E F");
     session.phase("界".repeat(100));
     session.progress(1, 3);
     session.summary("界".repeat(800));
     session.close();
     const all = records();
-    expect(all.at(-2)?.title).toBe("Outfitting: " + "界".repeat(58) + " 33%");
+    expect(all.at(-2)?.title).toBe("Outfitting Manager: " + "界".repeat(56) + " 33%");
     expect(all.at(-1)?.msg).toBe("界".repeat(682));
   });
 
@@ -307,7 +350,7 @@ describe("status session", () => {
       expect(result).toBe("secret-answer");
       expect(records().at(-1)).toMatchObject({
         state: "working",
-        title: "Outfitting: Installing 66%",
+        title: "Outfitting Manager: Installing 66%",
       });
       expect(chunks.join("")).not.toContain("secret-answer");
     },
@@ -336,12 +379,12 @@ describe("status session", () => {
     report({ phase: "Building", step: "curl", done: 1, total: 2 });
     close();
     expect(records().map((record) => record.title)).toEqual([
-      "Outfitting: Working",
-      "Outfitting: Building",
-      "Outfitting: Retry?",
-      "Outfitting: Building",
-      "Outfitting: curl 50%",
-      "Outfitting: Done",
+      "Outfitting Manager: Working",
+      "Outfitting Manager: Building",
+      "Outfitting Manager: Retry?",
+      "Outfitting Manager: Building",
+      "Outfitting Manager: curl 50%",
+      "Outfitting Manager: Done",
     ]);
   });
 
