@@ -53,6 +53,10 @@ export const SourceResults = Schema.Struct({
 });
 export type SourceResults = typeof SourceResults.Type;
 
+/** Results an empty bar lists under one heading, such as a picker's open tabs. */
+export const Suggestions = Schema.Struct({ label: Schema.String, items: Schema.Array(Result) });
+export type Suggestions = typeof Suggestions.Type;
+
 export const ConditionOption = Schema.Struct({
   value: Schema.String,
   label: Schema.String,
@@ -92,14 +96,28 @@ export const OmnibarProps = Schema.Struct({
   placeholder: Schema.String,
   /** The active page's search, or null for a page without one. */
   page: Schema.NullOr(PageSearch),
-  /** Pages and actions, searched as you type. With no text, its actions are listed. */
+  /**
+   * Pages and actions, searched as you type. With no text and no `suggestions`, its actions are
+   * listed.
+   */
   index: Schema.Array(Result),
+  /**
+   * What an empty bar lists, in order, each group under its label; typing searches `index`, so
+   * put these there too to find them by name. Without it, an empty bar lists eight of the
+   * actions in `index`.
+   */
+  suggestions: Schema.optionalKey(Schema.Array(Suggestions)),
   /** What the record sources found; only results for the searched query show. */
   results: Schema.Array(SourceResults),
   /** Whether record sources are still searching. */
   searching: Schema.Boolean,
   /** Home's big centred bar, with results always listed under it. */
   big: Schema.Boolean,
+  /**
+   * Whether / focuses this omnibar, true unless set. With several on a page, leave it on for one
+   * at most: each listens for /, and the last to start wins.
+   */
+  shortcut: Schema.optionalKey(Schema.Boolean),
 });
 export type OmnibarProps = typeof OmnibarProps.Type;
 
@@ -232,6 +250,7 @@ export const globalItems = (
   index: ReadonlyArray<Result>,
   results: ReadonlyArray<SourceResults>,
   searched: string,
+  suggestions?: ReadonlyArray<Suggestions>,
 ): ReadonlyArray<Item> => {
   const asItem =
     (section: string) =>
@@ -246,6 +265,9 @@ export const globalItems = (
       run: Run.Go({ href: result.href }),
     });
   const trimmed = query.trim();
+  if (!trimmed && suggestions !== undefined) {
+    return suggestions.flatMap((group) => group.items.map(asItem(group.label)));
+  }
   const shortcuts = index
     .filter((result) =>
       trimmed ? matchesQuery(trimmed, result.title, result.meta) : result.kind === "action",
@@ -301,7 +323,7 @@ export const itemsOf = (props: OmnibarProps, model: OmnibarModel): ReadonlyArray
   const page = activePage(props, model);
   return page
     ? pageItems(page)
-    : globalItems(model.query, props.index, props.results, model.searched);
+    : globalItems(model.query, props.index, props.results, model.searched, props.suggestions);
 };
 
 /**
@@ -427,6 +449,12 @@ const pressedKey = OmnibarDef.update("PressedKey", ($, { key }) => {
   }
 });
 
+/**
+ * What Tailwind's preflight gives a button with its own horizontal padding, set on the element so
+ * the block draws the same in an app that loads Tailwind's utilities without preflight.
+ */
+const bare = "m-0 box-border border-0 py-0 [font-family:inherit] text-inherit";
+
 const Chip = <M>(
   h: Html.H<M>,
   options: Readonly<{ label: string; onRemove: M; removeLabel: string; scope?: boolean }>,
@@ -441,7 +469,9 @@ const Chip = <M>(
       h.button
         .attrs({ type: "button", "aria-label": options.removeLabel })
         .on("click", options.onRemove)
-        .class("grid size-5 place-items-center rounded-sm bg-foreground/10 hover:bg-foreground/20")
+        .class(
+          "m-0 grid size-5 place-items-center rounded-sm border-0 bg-foreground/10 p-0 text-inherit hover:bg-foreground/20",
+        )
         .children(Icon(h, Cancel01Icon, { className: "size-3" })),
     );
 
@@ -486,7 +516,7 @@ const dropdown = OmnibarDef.fragment(
     const active = activeIndex(h.props, model);
     const rows = items.flatMap((item, index) => [
       (index === 0 || items[index - 1]?.section !== item.section) &&
-        h.p.class("px-2.5 pt-2.5 pb-1 text-xs font-medium text-faint").children(item.section),
+        h.p.class("m-0 px-2.5 pt-2.5 pb-1 text-xs font-medium text-faint").children(item.section),
       h.button
         .key(item.key)
         .attrs({
@@ -498,8 +528,8 @@ const dropdown = OmnibarDef.fragment(
         .on("click", OmnibarMessage.ClickedItem({ index }))
         .on("pointerenter", OmnibarMessage.HoveredItem({ index }))
         .class(
-          "flex min-h-11 w-full items-center gap-2.5 rounded-md px-2 text-left text-sm",
-          index === active && "bg-nested",
+          `${bare} flex min-h-11 w-full items-center gap-2.5 rounded-md px-2 text-left text-sm`,
+          index === active ? "bg-nested" : "bg-transparent",
         )
         .children(
           LeadIcon(h, item),
@@ -518,8 +548,8 @@ const dropdown = OmnibarDef.fragment(
       .attrs({ role: "listbox", id: `${id}-listbox`, "aria-label": "Search results" })
       .class(
         big
-          ? "mt-3 rounded-xl bg-surface p-1.5 inset-shadow-lit"
-          : "absolute top-full right-0 left-0 z-40 mt-1.5 max-h-[min(32rem,70dvh)] overflow-y-auto rounded-xl bg-raised p-1.5 inset-shadow-lit shadow-overlay",
+          ? "mt-3 box-border rounded-xl bg-surface p-1.5 inset-shadow-lit"
+          : "absolute top-full right-0 left-0 z-40 mt-1.5 box-border max-h-[min(32rem,70dvh)] overflow-y-auto rounded-xl bg-raised p-1.5 inset-shadow-lit shadow-overlay",
       )
       .children(
         ...(items.length > 0
@@ -527,12 +557,12 @@ const dropdown = OmnibarDef.fragment(
           : [
               h.p
                 .attr("role", "status")
-                .class("px-2.5 py-3 text-sm text-muted-foreground")
+                .class("m-0 px-2.5 py-3 text-sm text-muted-foreground")
                 .children(searching ? "Searching…" : "Nothing found."),
             ]),
         h.p
           .class(
-            "mt-1 hidden border-t border-background/60 px-2.5 pt-2 pb-1 text-xs text-muted-foreground md:block",
+            "mx-0 mt-1 mb-0 hidden border-t border-background/60 px-2.5 pt-2 pb-1 text-xs text-muted-foreground md:block",
           )
           .children(
             page
@@ -554,11 +584,13 @@ const picker = OmnibarDef.fragment((h, model: OmnibarModel, page: PageSearch) =>
     )
     .children(
       h.div.class("flex items-center justify-between gap-2 px-3 pt-3").children(
-        h.h2.class("text-sm font-semibold").children("Add a condition"),
+        h.h2.class("m-0 text-sm font-semibold").children("Add a condition"),
         h.button
           .attrs({ type: "button", "aria-label": "Close filters" })
           .on("click", OmnibarMessage.RequestedClose())
-          .class("grid size-8 place-items-center rounded-md bg-nested hover:text-foreground")
+          .class(
+            "m-0 grid size-8 place-items-center rounded-md border-0 bg-nested p-0 text-inherit hover:text-foreground",
+          )
           .children(Icon(h, Cancel01Icon, { className: "size-4" })),
       ),
       h.div
@@ -586,7 +618,7 @@ const picker = OmnibarDef.fragment((h, model: OmnibarModel, page: PageSearch) =>
                 OmnibarMessage.ClickedConditionOption({ key: condition.key, value: option.value }),
               )
               .class(
-                "flex min-h-10 w-full items-center gap-2.5 rounded-md px-2.5 text-left text-sm hover:bg-nested",
+                `${bare} flex min-h-10 w-full items-center gap-2.5 rounded-md bg-transparent px-2.5 text-left text-sm hover:bg-nested`,
               )
               .children(
                 Icon(h, Tick02Icon, {
@@ -601,7 +633,7 @@ const picker = OmnibarDef.fragment((h, model: OmnibarModel, page: PageSearch) =>
         ),
       ),
       h.p
-        .class("border-t border-background/60 px-3 py-2.5 text-xs text-muted-foreground")
+        .class("m-0 border-t border-background/60 px-3 py-2.5 text-xs text-muted-foreground")
         .children("Conditions combine with AND. Select again to remove, or type them: rating:e."),
     );
 });
@@ -627,8 +659,9 @@ export const Omnibar = OmnibarDef.make({
     ClickedDropScope: ($) =>
       $.evolve({ global: true, query: "", highlight: -1, open: true }).run(focusInput),
   },
-  subscriptions: () => [
-    HtmlSubscription.keySequences([{ key: "/", message: OmnibarMessage.PressedSlash() }]),
+  subscriptions: ({ props }) => [
+    props.shortcut !== false &&
+      HtmlSubscription.keySequences([{ key: "/", message: OmnibarMessage.PressedSlash() }]),
   ],
   view: (h, model) => {
     const { id, big } = h.props;
@@ -642,7 +675,7 @@ export const Omnibar = OmnibarDef.make({
     return h.div.class("relative min-w-0 flex-1", !big && "max-w-3xl").children(
       h.div
         .class(
-          "relative z-40 flex min-w-0 flex-wrap items-center gap-1.5 rounded-lg bg-surface pr-1 pl-3 focus-within:ring-2 focus-within:ring-ring/50",
+          "relative z-40 box-border flex min-w-0 flex-wrap items-center gap-1.5 rounded-lg bg-surface pr-1 pl-3 focus-within:ring-2 focus-within:ring-ring/50",
           big ? "min-h-14 py-1.5 pr-1.5" : "min-h-9 py-1",
         )
         .children(
@@ -697,20 +730,21 @@ export const Omnibar = OmnibarDef.make({
               { preventDefault: true },
             )
             .class(
-              "h-7 min-w-24 flex-1 bg-transparent outline-none placeholder:text-faint [&::-webkit-search-cancel-button]:hidden",
+              "m-0 h-7 min-w-24 flex-1 border-0 bg-transparent p-0 [font-family:inherit] text-inherit outline-none placeholder:text-faint placeholder:opacity-100 [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:appearance-none",
               big ? "text-base" : "text-sm",
             ),
-          h.span
-            .attr("title", "Press / to search")
-            .class("hidden lg:contents")
-            .children(Kbd(h, ["/"])),
+          h.props.shortcut !== false &&
+            h.span
+              .attr("title", "Press / to search")
+              .class("hidden lg:contents")
+              .children(Kbd(h, ["/"])),
           page !== null &&
             page.conditions.length > 0 &&
             h.button
               .attrs({ type: "button", "aria-expanded": model.picker ? "true" : "false" })
               .on("click", OmnibarMessage.ClickedFilterButton())
               .class(
-                "flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-[0.8125rem] font-medium hover:bg-nested",
+                `${bare} flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-[0.8125rem] leading-[inherit] font-medium hover:bg-nested`,
                 model.picker ? "bg-nested" : "bg-raised",
               )
               .children(Icon(h, Add01Icon, { className: "size-4" }), "Filter"),

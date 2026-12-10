@@ -6,7 +6,8 @@ later), first drawn for the tBC admin in Foldkit:
 - **Omnibar** (`/omnibar`): the search bar for an app's header. On a page with its own search it
   is that page's search, with a scope chip, filter chips, typed conditions (`rating:e`, then
   Space) and a + Filter picker. Dropping the scope, or a page without a search, searches the
-  whole app: pages and actions as you type, records on Enter. `/` focuses it anywhere.
+  whole app: pages and actions as you type, records on Enter. `/` focuses it anywhere, unless
+  the app turns that off. An app can choose what an empty bar lists, as a picker does.
 - **Vellum** (`/vellum`): a Markdown body edited one block at a time. Each block renders until it
   is clicked, then its Markdown is edited in place; a bar turns the block, or only its selected
   lines, into another kind. Handles reorder blocks (pointer or keyboard, through the kit's
@@ -39,6 +40,10 @@ It adds the surface steps the components use (`surface`, `raised`, `nested`, `fa
 panel edge on dark (`inset-shadow-lit`) and `shadow-overlay`, and points Tailwind at the
 package's `dist` so their classes are generated.
 
+The Omnibar does not need Tailwind's preflight: its controls carry the reset preflight would give
+them, so a site that loads only Tailwind's theme and utilities draws it the same. It takes its
+font family and line height from the page.
+
 ## Omnibar
 
 The page owns its search: it passes it in as `page` and applies what the omnibar emits.
@@ -55,6 +60,10 @@ Omnibar(h, {
     results, // what the record sources found for the last SearchedRecords
     searching,
     big: false, // true for a home page's centred bar
+    // Optional: what an empty bar lists, in place of eight of the index's actions.
+    suggestions: [{ label: "Recent", items: recent }],
+    // Optional, true unless set: whether / focuses this omnibar.
+    shortcut: true,
   },
   onEmit: {
     ChangedText: ({ text }) => Message.ChangedSearch({ text }),
@@ -66,6 +75,12 @@ Omnibar(h, {
   },
 });
 ```
+
+A picker, such as an empty page in a split view, lists its choices on an empty bar with
+`suggestions`, each group under its label, and a pick emits `Navigated`. Typing searches `index`,
+so put the same results there to find them by name, and give each result a key no other result
+shares. With several omnibars on a page, each listens for `/` and the last to start wins: set
+`shortcut: false` on all but the one `/` should focus, which also hides its `/` hint.
 
 ## Vellum
 

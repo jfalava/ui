@@ -114,7 +114,7 @@ export const Kbd = <M>(
       keys.map((key) =>
         h.kbd
           .class(
-            "inline-flex h-5 min-w-5 items-center justify-center rounded-sm px-1 text-xs font-medium",
+            "box-border inline-flex h-5 min-w-5 items-center justify-center rounded-sm px-1 text-xs font-medium",
             tone === "muted" ? "bg-nested text-muted-foreground" : "bg-current/15",
           )
           .children(key),

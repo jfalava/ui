@@ -52,8 +52,8 @@ export const Icon = <M>(
 /** One segment of a segmented control, such as the omnibar's condition groups. */
 export const segment = (isCurrent: boolean) =>
   Html.classNames(
-    "h-7 rounded-md px-3 text-[0.8125rem] font-medium transition-colors",
+    "m-0 h-7 rounded-md border-0 px-3 py-0 [font-family:inherit] text-[0.8125rem] leading-[inherit] font-medium transition-colors",
     isCurrent
       ? "bg-nested text-foreground"
-      : "text-muted-foreground hover:bg-raised hover:text-foreground",
+      : "bg-transparent text-muted-foreground hover:bg-raised hover:text-foreground",
   );

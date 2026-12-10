@@ -6,7 +6,7 @@ import { Locator, Story } from "effect/ui/testing";
 import { describe, expect, it } from "vitest";
 
 import { Omnibar, OmnibarEvents, OmnibarMessage } from "../src/omnibar.ts";
-import type { OmnibarProps, PageSearch } from "../src/omnibar.ts";
+import type { OmnibarProps, PageSearch, Result } from "../src/omnibar.ts";
 import { Vellum, VellumEvents, VellumMessage, allKinds } from "../src/vellum.ts";
 
 const page: PageSearch = {
@@ -67,16 +67,16 @@ describe("Omnibar", () => {
       }),
     ));
 
-  const action = (key: string, title: string) => ({
+  const result = (key: string, title: string, kind: Result["kind"] = "action"): Result => ({
     key,
-    kind: "action" as const,
+    kind,
     title,
     meta: "",
     href: `/${key}`,
     thumb: null,
     pills: [],
   });
-  const index = [action("posts/new", "New post"), action("tags/new", "New tag")];
+  const index = [result("posts/new", "New post"), result("tags/new", "New tag")];
   const search = HtmlLocator.role("combobox", { name: "Search everything" });
   const row = (name: RegExp) => HtmlLocator.role("option", { name });
 
@@ -115,6 +115,60 @@ describe("Omnibar", () => {
             // Enter that confirms composed text is the input method's, not the omnibar's.
             .keydown(search, "Enter", { composing: true })
             .expectIgnored(),
+        ).not.toThrow();
+      }),
+    ));
+
+  it("lists the app's suggestions on an empty bar, each under its label, in place of actions", () =>
+    run(
+      Effect.gen(function* () {
+        const suggestions = [
+          { label: "Open tabs", items: [result("posts?tab=2", "Posts", "page")] },
+          { label: "Sections", items: [result("references", "References", "page")] },
+        ];
+        const s = yield* HtmlScene.make(Omnibar, omnibar({ index, suggestions, big: true }));
+        expect(() =>
+          s
+            .expect(HtmlLocator.role("option"))
+            .toHaveCount(2)
+            .expect(Locator.attr("id", "omni-item-0"))
+            .toHaveText(/Posts/u)
+            .expect(Locator.text("Open tabs"))
+            .toExist()
+            .expect(Locator.text("Sections"))
+            .toExist()
+            .expect(row(/New post/u))
+            .toBeAbsent()
+            // Typed text searches the index, as before.
+            .type(search, "new")
+            .expect(row(/New post/u))
+            .toExist()
+            .expect(row(/References/u))
+            .toBeAbsent()
+            .type(search, "")
+            .click(row(/References/u))
+            .emitted(OmnibarEvents.Navigated({ href: "/references" })),
+        ).not.toThrow();
+      }),
+    ));
+
+  it("focuses on / only while its shortcut is on", () =>
+    run(
+      Effect.gen(function* () {
+        const s = yield* HtmlScene.make(Omnibar, omnibar({ shortcut: false }));
+        // Nothing listens for the key, so another omnibar on the page gets it.
+        expect(() => s.fireDocument("keydown", { key: "/" })).toThrow(/listen/u);
+        expect(() =>
+          s
+            .expect(Locator.attr("title", "Press / to search"))
+            .toBeAbsent()
+            .props((props) => ({ ...props, shortcut: true }))
+            .expect(Locator.attr("title", "Press / to search"))
+            .toExist()
+            .fireDocument("keydown", { key: "/" })
+            .resolve(HtmlCommand.Focus, { found: true })
+            .expect(search)
+            .toHaveAttribute("aria-expanded", "true"),
         ).not.toThrow();
       }),
     ));
