@@ -7,7 +7,7 @@ resolver = "3"
 [package]
 name = "jfalava-ui-rune"
 version = "0.1.0"
-description = "jfa.dev's brand for Rune apps: a rune-kit theme from @jfalava/ui-brand's tokens and fonts, plus an update badge, callouts, marks, code blocks and commands to copy."
+description = "jfa.dev's brand for Rune apps: a rune-kit theme from @jfalava/ui-brand's tokens and fonts."
 edition = "2024"
 rust-version = "1.99"
 # The code is MIT; the fonts it embeds from ../brand/ttf are OFL-1.1 (../brand/LICENSES).
