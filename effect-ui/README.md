@@ -64,6 +64,8 @@ Omnibar(h, {
     suggestions: [{ label: "Recent", items: recent }],
     // Optional, true unless set: whether / focuses this omnibar.
     shortcut: true,
+    // Optional, true unless set: whether the app has record sources to search on Enter.
+    records: true,
   },
   onEmit: {
     ChangedText: ({ text }) => Message.ChangedSearch({ text }),
@@ -79,7 +81,8 @@ Omnibar(h, {
 A picker, such as an empty page in a split view, lists its choices on an empty bar with
 `suggestions`, each group under its label, and a pick emits `Navigated`. Typing searches `index`,
 so put the same results there to find them by name, and give each result a key no other result
-shares. With several omnibars on a page, each listens for `/` and the last to start wins: set
+shares. Without record sources, set `records: false`: typed text then lists only the matching
+`index` results, Enter picks the first, and `SearchedRecords` is never emitted. With several omnibars on a page, each listens for `/` and the last to start wins: set
 `shortcut: false` on all but the one `/` should focus, which also hides its `/` hint.
 
 ## Vellum

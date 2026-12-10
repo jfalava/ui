@@ -119,6 +119,24 @@ describe("Omnibar", () => {
       }),
     ));
 
+  it("picks the first match on Enter in an app without record sources", () =>
+    run(
+      Effect.gen(function* () {
+        const s = yield* HtmlScene.make(Omnibar, omnibar({ index, records: false }));
+        expect(() =>
+          s
+            .focus(search)
+            .type(search, "tag")
+            .expect(HtmlLocator.role("option"))
+            .toHaveCount(1)
+            .expect(row(/New tag/u))
+            .toHaveAttribute("aria-selected", "true")
+            .keydown(search, "Enter")
+            .emitted(OmnibarEvents.Navigated({ href: "/tags/new" })),
+        ).not.toThrow();
+      }),
+    ));
+
   it("lists the app's suggestions on an empty bar, each under its label, in place of actions", () =>
     run(
       Effect.gen(function* () {

@@ -111,6 +111,11 @@ export const OmnibarProps = Schema.Struct({
   results: Schema.Array(SourceResults),
   /** Whether record sources are still searching. */
   searching: Schema.Boolean,
+  /**
+   * Whether the app has record sources, true unless set. Without them, typed text lists only the
+   * matching `index` results, and Enter picks the first.
+   */
+  records: Schema.optionalKey(Schema.Boolean),
   /** Home's big centred bar, with results always listed under it. */
   big: Schema.Boolean,
   /**
@@ -251,6 +256,7 @@ export const globalItems = (
   results: ReadonlyArray<SourceResults>,
   searched: string,
   suggestions?: ReadonlyArray<Suggestions>,
+  hasRecords = true,
 ): ReadonlyArray<Item> => {
   const asItem =
     (section: string) =>
@@ -276,7 +282,7 @@ export const globalItems = (
     .map(asItem("Pages and actions"));
   // Records are only asked for on Enter, so the first row offers that until it has run.
   const ask: ReadonlyArray<Item> =
-    trimmed && searched !== trimmed
+    hasRecords && trimmed && searched !== trimmed
       ? [
           {
             key: "records",
@@ -323,7 +329,14 @@ export const itemsOf = (props: OmnibarProps, model: OmnibarModel): ReadonlyArray
   const page = activePage(props, model);
   return page
     ? pageItems(page)
-    : globalItems(model.query, props.index, props.results, model.searched, props.suggestions);
+    : globalItems(
+        model.query,
+        props.index,
+        props.results,
+        model.searched,
+        props.suggestions,
+        props.records !== false,
+      );
 };
 
 /**
@@ -390,9 +403,11 @@ const run = OmnibarDef.update("ClickedItem", ($, { index }) => {
       ),
     Go: ({ href }) => $.set(closed).emit(OmnibarEvents.Navigated({ href })),
     Everywhere: ({ query }) =>
-      $.evolve({ global: true, query, searched: query, highlight: -1, open: true })
-        .emit(OmnibarEvents.SearchedRecords({ query }))
-        .run(focusInput),
+      $.props.records === false
+        ? $.evolve({ global: true, query, highlight: -1, open: true }).run(focusInput)
+        : $.evolve({ global: true, query, searched: query, highlight: -1, open: true })
+            .emit(OmnibarEvents.SearchedRecords({ query }))
+            .run(focusInput),
     Records: ({ query }) =>
       $.evolve({ searched: query, highlight: -1 }).emit(OmnibarEvents.SearchedRecords({ query })),
   });
