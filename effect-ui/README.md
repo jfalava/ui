@@ -66,6 +66,8 @@ Omnibar(h, {
     shortcut: true,
     // Optional, true unless set: whether the app has record sources to search on Enter.
     records: true,
+    // Optional: a counter the app bumps to focus this omnibar's field; 0 never focuses.
+    focusRequest: 0,
   },
   onEmit: {
     ChangedText: ({ text }) => Message.ChangedSearch({ text }),
@@ -84,6 +86,11 @@ so put the same results there to find them by name, and give each result a key n
 shares. Without record sources, set `records: false`: typed text then lists only the matching
 `index` results, Enter picks the first, and `SearchedRecords` is never emitted. With several omnibars on a page, each listens for `/` and the last to start wins: set
 `shortcut: false` on all but the one `/` should focus, which also hides its `/` hint.
+
+To focus an omnibar from the app's own shortcut, bump a counter and pass it as `focusRequest` to
+that omnibar, and 0 to the others. The field takes focus when the omnibar mounts with a non-zero
+value and each time the value changes to another non-zero one; passing the same value again does
+nothing.
 
 ## Vellum
 

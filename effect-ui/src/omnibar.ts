@@ -5,8 +5,8 @@ import PlusSignSquareIcon from "@hugeicons/core-free-icons/PlusSignSquareIcon";
 import Search01Icon from "@hugeicons/core-free-icons/Search01Icon";
 import Tag01Icon from "@hugeicons/core-free-icons/Tag01Icon";
 import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
-import { Data, Schema } from "effect";
-import { Component, UiSchema } from "effect/ui";
+import { Data, Schema, Stream } from "effect";
+import { Component, Subscription, UiSchema } from "effect/ui";
 import { Html, HtmlCommand, HtmlSubscription } from "effect/ui/html";
 
 import { Kbd } from "./hotkeys.ts";
@@ -123,6 +123,12 @@ export const OmnibarProps = Schema.Struct({
    * at most: each listens for /, and the last to start wins.
    */
   shortcut: Schema.optionalKey(Schema.Boolean),
+  /**
+   * Focuses the field when the omnibar mounts with it non-zero, and each time it changes to
+   * another non-zero value; 0 or unset never focuses. An app bumps one counter for its own
+   * shortcut and passes it to the omnibar that should take focus, and 0 to the rest.
+   */
+  focusRequest: Schema.optionalKey(Schema.Finite),
 });
 export type OmnibarProps = typeof OmnibarProps.Type;
 
@@ -364,7 +370,7 @@ const handlesKey = (props: OmnibarProps, model: OmnibarModel, key: string) => {
 
 export const OmnibarMessage = UiSchema.TaggedEnum({
   FocusedInput: {},
-  PressedSlash: {},
+  RequestedFocus: {},
   RequestedClose: {},
   PressedKey: { key: Schema.String },
   UpdatedText: { text: Schema.String },
@@ -657,7 +663,7 @@ export const Omnibar = OmnibarDef.make({
   init: () => closed,
   update: {
     FocusedInput: ($) => $.evolve({ open: true }),
-    PressedSlash: ($) => $.evolve({ open: true }).run(focusInput),
+    RequestedFocus: ($) => $.evolve({ open: true }).run(focusInput),
     RequestedClose: ($) => $.evolve({ open: false, picker: false, highlight: -1 }),
     PressedKey: pressedKey,
     UpdatedText: ($, { text }) =>
@@ -676,7 +682,13 @@ export const Omnibar = OmnibarDef.make({
   },
   subscriptions: ({ props }) => [
     props.shortcut !== false &&
-      HtmlSubscription.keySequences([{ key: "/", message: OmnibarMessage.PressedSlash() }]),
+      HtmlSubscription.keySequences([{ key: "/", message: OmnibarMessage.RequestedFocus() }]),
+    // Keyed on the value, so the one-message Stream runs again only when the value changes.
+    props.focusRequest !== undefined &&
+      props.focusRequest !== 0 &&
+      Subscription.make("focus", props.focusRequest, () =>
+        Stream.make(OmnibarMessage.RequestedFocus()),
+      ),
   ],
   view: (h, model) => {
     const { id, big } = h.props;
