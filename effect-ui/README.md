@@ -22,6 +22,10 @@ later), first drawn for the tBC admin in Foldkit:
   [TanStack Hotkeys](https://tanstack.com/hotkeys), which matches chords as each platform types
   them, as a Stream of Messages for a Subscription; app commands on Ctrl+Alt (Ctrl+⌘ on macOS);
   and key caps and shortcut hints labelled as the user's platform names its keys.
+- **CommandPalette** (`/palette`): the Omnibar in a dialog over the whole app, opened with ⌘K
+  (Ctrl+K elsewhere) even while typing, the app command chord + K, or `/` outside a text field.
+  Lists the app's suggestions and actions, can search record sources as you type, and reports
+  ⌘Enter as a pick for a new tab.
 - **Ledger** (`/ledger`): a table of records. Sortable headings sort by their column, as links
   for a sort kept in the address or as Messages for one kept in the Model, and rows can carry
   handles that reorder them (pointer or keyboard, through the kit's `SortableList`), switched off
@@ -70,6 +74,8 @@ Omnibar(h, {
     shortcut: true,
     // Optional, true unless set: whether the app has record sources to search on Enter.
     records: true,
+    // Optional: search the record sources on each change of the text instead of on Enter.
+    live: false,
     // Optional: a counter the app bumps to focus this omnibar's field; 0 never focuses.
     focusRequest: 0,
   },
@@ -78,7 +84,8 @@ Omnibar(h, {
     SubmittedText: ({ text }) => Message.SubmittedSearch({ text }),
     PickedCondition: ({ key, value, text }) => Message.ToggledCondition({ key, value, text }),
     RemovedFilter: ({ key }) => Message.RemovedCondition({ key }),
-    Navigated: ({ href }) => Message.Navigated({ href }),
+    // isNewTab: ⌘ (Ctrl elsewhere) was held on Enter or the click.
+    Navigated: ({ href, isNewTab }) => Message.Navigated({ href, isNewTab }),
     SearchedRecords: ({ query }) => Message.SearchedRecords({ query }),
   },
 });
@@ -210,6 +217,40 @@ Ctrl+Alt and Ctrl+⌘, so a habit from either platform works; `commandChord` is 
 show. `ShortcutHint(h, chord)` draws the chord's caps beside a label from `lg` (or `xl`), hidden
 from assistive tech, which reads the control's `aria-keyshortcuts` (`resolveMod(chord)`);
 `labelOf` is the same chord as text, for a tooltip.
+
+## CommandPalette
+
+The app owns `open` and the results; the palette owns its shortcuts and the bar, which starts
+empty each time it opens. Escape, a press outside or the shortcut again closes it.
+
+```ts
+import { CommandPalette } from "@jfalava/ui-effect-ui/palette";
+
+CommandPalette(h, {
+  key: "palette",
+  props: {
+    id: "palette",
+    open: model.isPaletteOpen,
+    placeholder: "Search or run a command",
+    index, // pages and actions, as the Omnibar's
+    suggestions, // optional: what the empty bar lists
+    results, // what the record sources found
+    searching,
+    live: true, // optional: ask the record sources as the text changes
+  },
+  onEmit: {
+    RequestedOpen: () => Message.OpenedPalette(),
+    RequestedClose: () => Message.ClosedPalette(),
+    // Close the palette here too: it stays open until the app says otherwise.
+    Navigated: ({ href, isNewTab }) => Message.PickedFromPalette({ href, isNewTab }),
+    SearchedRecords: ({ query }) => Message.SearchedRecords({ query }),
+  },
+});
+```
+
+`/` matches the character typed, not a physical key, so it works on layouts that type it with
+Shift, such as Shift+7 on a Spanish keyboard. Give an app's other omnibars `shortcut: false` so
+`/` reaches the palette.
 
 ## Ledger
 

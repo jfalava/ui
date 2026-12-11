@@ -37,6 +37,10 @@
       "types": "./dist/ledger.d.ts",
       "default": "./dist/ledger.js"
     },
+    "./palette": {
+      "types": "./dist/palette.d.ts",
+      "default": "./dist/palette.js"
+    },
     "./theme.css": "./theme.css",
     "./package.json": "./package.json"
   },

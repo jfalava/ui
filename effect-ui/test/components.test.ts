@@ -7,6 +7,8 @@ import { describe, expect, it } from "vitest";
 
 import { Omnibar, OmnibarEvents, OmnibarMessage } from "../src/omnibar.ts";
 import type { OmnibarProps, PageSearch, Result } from "../src/omnibar.ts";
+import { CommandPalette, CommandPaletteEvents, CommandPaletteMessage } from "../src/palette.ts";
+import type { CommandPaletteProps } from "../src/palette.ts";
 import { Vellum, VellumEvents, VellumMessage, allKinds } from "../src/vellum.ts";
 
 const page: PageSearch = {
@@ -94,8 +96,10 @@ describe("Omnibar", () => {
             .keydown(search, "ArrowDown")
             .expect(row(/New post/u))
             .toHaveAttribute("aria-selected", "true")
+            // The arrow keeps the row it lands on in view.
+            .resolve(HtmlCommand.ScrollIntoView, { found: true })
             .keydown(search, "Enter")
-            .emitted(OmnibarEvents.Navigated({ href: "/posts/new" })),
+            .emitted(OmnibarEvents.Navigated({ href: "/posts/new", isNewTab: false })),
         ).not.toThrow();
       }),
     ));
@@ -132,7 +136,7 @@ describe("Omnibar", () => {
             .expect(row(/New tag/u))
             .toHaveAttribute("aria-selected", "true")
             .keydown(search, "Enter")
-            .emitted(OmnibarEvents.Navigated({ href: "/tags/new" })),
+            .emitted(OmnibarEvents.Navigated({ href: "/tags/new", isNewTab: false })),
         ).not.toThrow();
       }),
     ));
@@ -165,7 +169,7 @@ describe("Omnibar", () => {
             .toBeAbsent()
             .type(search, "")
             .click(row(/References/u))
-            .emitted(OmnibarEvents.Navigated({ href: "/references" })),
+            .emitted(OmnibarEvents.Navigated({ href: "/references", isNewTab: false })),
         ).not.toThrow();
       }),
     ));
@@ -188,6 +192,101 @@ describe("Omnibar", () => {
             .expect(search)
             .toHaveAttribute("aria-expanded", "true"),
         ).not.toThrow();
+      }),
+    ));
+});
+
+describe("Omnibar for a palette", () => {
+  const result = (key: string, title: string): Result => ({
+    key,
+    kind: "page",
+    title,
+    meta: "",
+    href: `/${key}`,
+    thumb: null,
+    pills: [],
+  });
+  const index = [result("posts", "Posts"), result("pools", "Pools")];
+  const search = HtmlLocator.role("combobox", { name: "Search everything" });
+  const row = (name: RegExp) => HtmlLocator.role("option", { name });
+
+  it("asks live sources on each change and shows their results without an Enter", () =>
+    run(
+      Effect.gen(function* () {
+        const results = [
+          { source: "tags", label: "Tags", query: "fox", items: [result("tags/fox", "fox")] },
+        ];
+        const s = yield* HtmlScene.make(
+          Omnibar,
+          omnibar({ index, results, live: true, big: true }),
+        );
+        expect(() =>
+          s
+            .focus(search)
+            .type(search, "fox")
+            .emitted(OmnibarEvents.SearchedRecords({ query: "fox" }))
+            .expect(row(/Search records/u))
+            .toBeAbsent()
+            .expect(row(/^fox/u))
+            .toExist(),
+        ).not.toThrow();
+      }),
+    ));
+
+  it("reports ⌘Enter as a new tab, and plain Enter as not", () =>
+    run(
+      Effect.gen(function* () {
+        const s = yield* Story.make(Omnibar, omnibar({ index, records: false }));
+        s.send(OmnibarMessage.UpdatedText({ text: "pools" }));
+        s.send(OmnibarMessage.PressedKey({ key: "Enter", isNewTab: true }));
+        expect(() =>
+          s.emitted(OmnibarEvents.Navigated({ href: "/pools", isNewTab: true })),
+        ).not.toThrow();
+        s.send(OmnibarMessage.UpdatedText({ text: "posts" }));
+        s.send(OmnibarMessage.PressedKey({ key: "Enter" }));
+        expect(() =>
+          s.emitted(OmnibarEvents.Navigated({ href: "/posts", isNewTab: false })),
+        ).not.toThrow();
+      }),
+    ));
+
+  it("leaves Escape to the dialog around a big bar", () =>
+    run(
+      Effect.gen(function* () {
+        const s = yield* HtmlScene.make(Omnibar, omnibar({ index, big: true }));
+        // A handled Escape would be prevented, and the dialog would never see it.
+        expect(() => s.focus(search).keydown(search, "Escape").expectIgnored()).not.toThrow();
+      }),
+    ));
+});
+
+describe("CommandPalette", () => {
+  const props = (open: boolean): CommandPaletteProps => ({
+    id: "palette",
+    open,
+    placeholder: "Search",
+    index: [],
+    results: [],
+    searching: false,
+  });
+
+  it("opens on / and ⌘K, and ⌘K closes it again", () =>
+    run(
+      Effect.gen(function* () {
+        const closed = yield* HtmlScene.make(CommandPalette, props(false));
+        expect(() =>
+          closed
+            .fireDocument("keydown", { key: "/" })
+            .emitted(CommandPaletteEvents.RequestedOpen())
+            .fireDocument("keydown", { key: "k", meta: true })
+            .emitted(CommandPaletteEvents.RequestedOpen()),
+        ).not.toThrow();
+        const open = yield* Story.make(CommandPalette, props(true));
+        open.send(CommandPaletteMessage.PressedShortcut());
+        open.emitted(CommandPaletteEvents.RequestedClose());
+        // / types into the open palette's field rather than toggling it.
+        open.send(CommandPaletteMessage.PressedSlash());
+        expect(open.model).toEqual({});
       }),
     ));
 });

@@ -116,6 +116,11 @@ export const OmnibarProps = Schema.Struct({
    * matching `index` results, and Enter picks the first.
    */
   records: Schema.optionalKey(Schema.Boolean),
+  /**
+   * Whether record sources search as you type, false unless set: each change of the text asks
+   * them through `SearchedRecords`, and their `results` show for it without an Enter first.
+   */
+  live: Schema.optionalKey(Schema.Boolean),
   /** Home's big centred bar, with results always listed under it. */
   big: Schema.Boolean,
   /**
@@ -139,8 +144,11 @@ export const OmnibarEvents = UiSchema.TaggedEnum({
   RemovedFilter: { key: Schema.String },
   /** Toggle condition `key:value`, and set the text to `text` (what was typed before it). */
   PickedCondition: { key: Schema.String, value: Schema.String, text: Schema.String },
-  /** Go to a page, action or record. */
-  Navigated: { href: Schema.String },
+  /**
+   * Go to a page, action or record. `isNewTab` when ⌘ (Ctrl elsewhere) was held on Enter or the
+   * click, for an app to open it beside the current view.
+   */
+  Navigated: { href: Schema.String, isNewTab: Schema.Boolean },
   /** Search the record sources for `query`, and pass what they find back in `results`. */
   SearchedRecords: { query: Schema.String },
 });
@@ -263,6 +271,7 @@ export const globalItems = (
   searched: string,
   suggestions?: ReadonlyArray<Suggestions>,
   hasRecords = true,
+  isLive = false,
 ): ReadonlyArray<Item> => {
   const asItem =
     (section: string) =>
@@ -286,9 +295,10 @@ export const globalItems = (
     )
     .slice(0, trimmed ? 6 : 8)
     .map(asItem("Pages and actions"));
-  // Records are only asked for on Enter, so the first row offers that until it has run.
+  // Records are asked for on Enter, so the first row offers that until it has run; live ones
+  // are asked for as the text changes.
   const ask: ReadonlyArray<Item> =
-    hasRecords && trimmed && searched !== trimmed
+    hasRecords && !isLive && trimmed && searched !== trimmed
       ? [
           {
             key: "records",
@@ -301,7 +311,7 @@ export const globalItems = (
         ]
       : [];
   const records =
-    trimmed && searched === trimmed
+    trimmed && (isLive || searched === trimmed)
       ? results
           .filter((source) => source.query === trimmed)
           .flatMap((source) => source.items.map(asItem(source.label)))
@@ -342,6 +352,7 @@ export const itemsOf = (props: OmnibarProps, model: OmnibarModel): ReadonlyArray
         model.searched,
         props.suggestions,
         props.records !== false,
+        props.live === true,
       );
 };
 
@@ -355,12 +366,16 @@ const activeIndex = (props: OmnibarProps, model: OmnibarModel) =>
     ? model.highlight
     : 0;
 
-/** Which keys the field hands to the omnibar; the rest type as usual. */
+/**
+ * Which keys the field hands to the omnibar; the rest type as usual. Escape only while it has a
+ * dropdown or the picker to close, so a dialog around it closes on the next one.
+ */
 const handlesKey = (props: OmnibarProps, model: OmnibarModel, key: string) => {
   const page = activePage(props, model);
   const text = page ? page.text : model.query;
   return (
-    ["ArrowDown", "ArrowUp", "Escape", "Enter"].includes(key) ||
+    ["ArrowDown", "ArrowUp", "Enter"].includes(key) ||
+    (key === "Escape" && ((model.open && !props.big) || model.picker)) ||
     (key === "Backspace" && text === "" && (page !== null || model.global)) ||
     (key === " " && page !== null && exactCondition(page) !== undefined)
   );
@@ -372,9 +387,10 @@ export const OmnibarMessage = UiSchema.TaggedEnum({
   FocusedInput: {},
   RequestedFocus: {},
   RequestedClose: {},
-  PressedKey: { key: Schema.String },
+  /** `isNewTab`: ⌘ (Ctrl elsewhere) was held, which only Enter reads. */
+  PressedKey: { key: Schema.String, isNewTab: Schema.optionalKey(Schema.Boolean) },
   UpdatedText: { text: Schema.String },
-  ClickedItem: { index: Schema.Int },
+  ClickedItem: { index: Schema.Int, isNewTab: Schema.optionalKey(Schema.Boolean) },
   HoveredItem: { index: Schema.Int },
   ClickedFilterButton: {},
   ClickedGroup: { group: Schema.String },
@@ -388,6 +404,13 @@ const Input = Html.ref("OmnibarInput", "input");
 
 const focusInput = HtmlCommand.focus(Input, () => Component.noop);
 
+/** The highlighted row, kept in view as the arrows move it through a list that scrolls. */
+const ActiveRow = Html.ref("OmnibarActiveRow", "button");
+
+const revealActive = HtmlCommand.scrollIntoView(ActiveRow, () => Component.noop, {
+  block: "nearest",
+});
+
 const OmnibarDef = Html.component({
   name: "Omnibar",
   props: OmnibarProps,
@@ -397,7 +420,7 @@ const OmnibarDef = Html.component({
 });
 
 /** Carries out a picked row. */
-const run = OmnibarDef.update("ClickedItem", ($, { index }) => {
+const run = OmnibarDef.update("ClickedItem", ($, { index, isNewTab = false }) => {
   const item = itemsOf($.props, $.model)[index];
   if (item === undefined) {
     return $.model;
@@ -407,7 +430,7 @@ const run = OmnibarDef.update("ClickedItem", ($, { index }) => {
       $.evolve({ highlight: -1, picker: false }).emit(
         OmnibarEvents.PickedCondition({ key, value, text }),
       ),
-    Go: ({ href }) => $.set(closed).emit(OmnibarEvents.Navigated({ href })),
+    Go: ({ href }) => $.set(closed).emit(OmnibarEvents.Navigated({ href, isNewTab })),
     Everywhere: ({ query }) =>
       $.props.records === false
         ? $.evolve({ global: true, query, highlight: -1, open: true }).run(focusInput)
@@ -419,17 +442,19 @@ const run = OmnibarDef.update("ClickedItem", ($, { index }) => {
   });
 });
 
-const pressedKey = OmnibarDef.update("PressedKey", ($, { key }) => {
+const pressedKey = OmnibarDef.update("PressedKey", ($, { key, isNewTab = false }) => {
   const items = itemsOf($.props, $.model);
   const page = activePage($.props, $.model);
   const active = activeIndex($.props, $.model);
-  const pick = (index: number) => run($, OmnibarMessage.ClickedItem({ index }));
+  const pick = (index: number) => run($, OmnibarMessage.ClickedItem({ index, isNewTab }));
   switch (key) {
     // The arrows move from the row that reads as highlighted, which may not be `highlight`.
     case "ArrowDown":
-      return $.evolve({ open: true, highlight: Math.min(items.length - 1, active + 1) });
+      return $.evolve({ open: true, highlight: Math.min(items.length - 1, active + 1) }).run(
+        revealActive,
+      );
     case "ArrowUp":
-      return $.evolve({ highlight: Math.max(-1, active - 1) });
+      return $.evolve({ highlight: Math.max(-1, active - 1) }).run(revealActive);
     case "Escape":
       return $.evolve({ open: false, picker: false, highlight: -1 });
     case " ": {
@@ -538,7 +563,7 @@ const dropdown = OmnibarDef.fragment(
     const rows = items.flatMap((item, index) => [
       (index === 0 || items[index - 1]?.section !== item.section) &&
         h.p.class("m-0 px-2.5 pt-2.5 pb-1 text-xs font-medium text-faint").children(item.section),
-      h.button
+      (index === active ? h.button.ref(ActiveRow) : h.button)
         .key(item.key)
         .attrs({
           type: "button",
@@ -546,7 +571,9 @@ const dropdown = OmnibarDef.fragment(
           id: `${id}-item-${index}`,
           "aria-selected": index === active ? "true" : "false",
         })
-        .on("click", OmnibarMessage.ClickedItem({ index }))
+        .on("click", ({ meta, ctrl }) =>
+          OmnibarMessage.ClickedItem({ index, isNewTab: meta || ctrl }),
+        )
         .on("pointerenter", OmnibarMessage.HoveredItem({ index }))
         .class(
           `${bare} flex min-h-11 w-full items-center gap-2.5 rounded-md px-2 text-left text-sm`,
@@ -569,7 +596,7 @@ const dropdown = OmnibarDef.fragment(
       .attrs({ role: "listbox", id: `${id}-listbox`, "aria-label": "Search results" })
       .class(
         big
-          ? "mt-3 box-border rounded-xl bg-surface p-1.5 inset-shadow-lit"
+          ? "mt-3 box-border min-h-0 overflow-y-auto rounded-xl bg-surface p-1.5 inset-shadow-lit"
           : "absolute top-full right-0 left-0 z-40 mt-1.5 box-border max-h-[min(32rem,70dvh)] overflow-y-auto rounded-xl bg-raised p-1.5 inset-shadow-lit shadow-overlay",
       )
       .children(
@@ -669,7 +696,11 @@ export const Omnibar = OmnibarDef.make({
     UpdatedText: ($, { text }) =>
       activePage($.props, $.model)
         ? $.evolve({ open: true, highlight: -1 }).emit(OmnibarEvents.ChangedText({ text }))
-        : $.evolve({ query: text, open: true, highlight: -1 }),
+        : $.props.live === true && $.props.records !== false
+          ? $.evolve({ query: text, searched: text.trim(), open: true, highlight: -1 }).emit(
+              OmnibarEvents.SearchedRecords({ query: text.trim() }),
+            )
+          : $.evolve({ query: text, open: true, highlight: -1 }),
     ClickedItem: run,
     HoveredItem: ($, { index }) => $.evolve({ highlight: index }),
     ClickedFilterButton: ($) => $.evolve({ picker: !$.model.picker, open: false }),
@@ -699,88 +730,91 @@ export const Omnibar = OmnibarDef.make({
     // Home's big bar lists its results under it all the time; the header's drops down.
     const showsDropdown =
       big || (model.open && !model.picker && (text.trim() !== "" || page === null));
-    return h.div.class("relative min-w-0 flex-1", !big && "max-w-3xl").children(
-      h.div
-        .class(
-          "relative z-40 box-border flex min-w-0 flex-wrap items-center gap-1.5 rounded-lg bg-surface pr-1 pl-3 focus-within:ring-2 focus-within:ring-ring/50",
-          big ? "min-h-14 py-1.5 pr-1.5" : "min-h-9 py-1",
-        )
-        .children(
-          Icon(h, Search01Icon, { className: "size-[18px] text-muted-foreground" }),
-          ...(page
-            ? [
-                Chip(h, {
-                  label: page.scope,
-                  onRemove: OmnibarMessage.ClickedDropScope(),
-                  removeLabel: `Search everything instead of ${page.scope}`,
-                  scope: true,
-                }),
-                ...page.filters.map((filter) =>
+    // A big bar in a box of capped height, such as the palette's, scrolls only its results.
+    return h.div
+      .class("relative min-w-0 flex-1", big ? "flex min-h-0 flex-col" : "max-w-3xl")
+      .children(
+        h.div
+          .class(
+            "relative z-40 box-border flex min-w-0 flex-wrap items-center gap-1.5 rounded-lg bg-surface pr-1 pl-3 focus-within:ring-2 focus-within:ring-ring/50",
+            big ? "min-h-14 py-1.5 pr-1.5" : "min-h-9 py-1",
+          )
+          .children(
+            Icon(h, Search01Icon, { className: "size-[18px] text-muted-foreground" }),
+            ...(page
+              ? [
                   Chip(h, {
-                    label: filter.label,
-                    onRemove: OmnibarMessage.ClickedRemoveFilter({ key: filter.key }),
-                    removeLabel: `Remove ${filter.label}`,
+                    label: page.scope,
+                    onRemove: OmnibarMessage.ClickedDropScope(),
+                    removeLabel: `Search everything instead of ${page.scope}`,
+                    scope: true,
                   }),
-                ),
-              ]
-            : []),
-          h.label
-            .attr("for", `${id}-input`)
-            .class("sr-only")
-            .children(page ? `Search ${page.scope}` : "Search everything"),
-          h.input
-            .ref(Input)
-            .attrs({
-              id: `${id}-input`,
-              type: "search",
-              placeholder: page ? page.placeholder : h.props.placeholder,
-              autocomplete: "off",
-              role: "combobox",
-              "aria-expanded": showsDropdown ? "true" : "false",
-              "aria-controls": `${id}-listbox`,
-              "aria-activedescendant":
-                showsDropdown && active >= 0 && active < items.length
-                  ? `${id}-item-${active}`
-                  : undefined,
-            })
-            .value(text)
-            .on("focus", OmnibarMessage.FocusedInput())
-            .on("input", ({ value }) => OmnibarMessage.UpdatedText({ text: value }))
-            // Control+Backspace deletes a word, not a filter, and a key pressed while an input
-            // method composes text belongs to it: Enter there only confirms the text.
-            .on(
-              "keydown",
-              ({ key, ctrl, composing }) =>
-                !ctrl && !composing && handlesKey(h.props, model, key)
-                  ? OmnibarMessage.PressedKey({ key })
-                  : undefined,
-              { preventDefault: true },
-            )
-            .class(
-              "m-0 h-7 min-w-24 flex-1 border-0 bg-transparent p-0 [font-family:inherit] text-inherit outline-none placeholder:text-faint placeholder:opacity-100 [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:appearance-none",
-              big ? "text-base" : "text-sm",
-            ),
-          h.props.shortcut !== false &&
-            h.span
-              .attr("title", "Press / to search")
-              .class("hidden lg:contents")
-              .children(Kbd(h, ["/"])),
-          page !== null &&
-            page.conditions.length > 0 &&
-            h.button
-              .attrs({ type: "button", "aria-expanded": model.picker ? "true" : "false" })
-              .on("click", OmnibarMessage.ClickedFilterButton())
-              .class(
-                `${bare} flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-[0.8125rem] leading-[inherit] font-medium hover:bg-nested`,
-                model.picker ? "bg-nested" : "bg-raised",
+                  ...page.filters.map((filter) =>
+                    Chip(h, {
+                      label: filter.label,
+                      onRemove: OmnibarMessage.ClickedRemoveFilter({ key: filter.key }),
+                      removeLabel: `Remove ${filter.label}`,
+                    }),
+                  ),
+                ]
+              : []),
+            h.label
+              .attr("for", `${id}-input`)
+              .class("sr-only")
+              .children(page ? `Search ${page.scope}` : "Search everything"),
+            h.input
+              .ref(Input)
+              .attrs({
+                id: `${id}-input`,
+                type: "search",
+                placeholder: page ? page.placeholder : h.props.placeholder,
+                autocomplete: "off",
+                role: "combobox",
+                "aria-expanded": showsDropdown ? "true" : "false",
+                "aria-controls": `${id}-listbox`,
+                "aria-activedescendant":
+                  showsDropdown && active >= 0 && active < items.length
+                    ? `${id}-item-${active}`
+                    : undefined,
+              })
+              .value(text)
+              .on("focus", OmnibarMessage.FocusedInput())
+              .on("input", ({ value }) => OmnibarMessage.UpdatedText({ text: value }))
+              // Control+Backspace deletes a word, not a filter, and a key pressed while an input
+              // method composes text belongs to it: Enter there only confirms the text.
+              .on(
+                "keydown",
+                ({ key, ctrl, meta, composing }) =>
+                  !(ctrl && key === "Backspace") && !composing && handlesKey(h.props, model, key)
+                    ? OmnibarMessage.PressedKey({ key, isNewTab: meta || ctrl })
+                    : undefined,
+                { preventDefault: true },
               )
-              .children(Icon(h, Add01Icon, { className: "size-4" }), "Filter"),
-        ),
-      !big &&
-        (model.open || model.picker) &&
-        h.div.on("click", OmnibarMessage.RequestedClose()).class("fixed inset-0 z-30"),
-      showsDropdown && dropdown(h, model, items, page),
-      page !== null && model.picker && picker(h, model, page),
-    );
+              .class(
+                "m-0 h-7 min-w-24 flex-1 border-0 bg-transparent p-0 [font-family:inherit] text-inherit outline-none placeholder:text-faint placeholder:opacity-100 [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:appearance-none",
+                big ? "text-base" : "text-sm",
+              ),
+            h.props.shortcut !== false &&
+              h.span
+                .attr("title", "Press / to search")
+                .class("hidden lg:contents")
+                .children(Kbd(h, ["/"])),
+            page !== null &&
+              page.conditions.length > 0 &&
+              h.button
+                .attrs({ type: "button", "aria-expanded": model.picker ? "true" : "false" })
+                .on("click", OmnibarMessage.ClickedFilterButton())
+                .class(
+                  `${bare} flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-[0.8125rem] leading-[inherit] font-medium hover:bg-nested`,
+                  model.picker ? "bg-nested" : "bg-raised",
+                )
+                .children(Icon(h, Add01Icon, { className: "size-4" }), "Filter"),
+          ),
+        !big &&
+          (model.open || model.picker) &&
+          h.div.on("click", OmnibarMessage.RequestedClose()).class("fixed inset-0 z-30"),
+        showsDropdown && dropdown(h, model, items, page),
+        page !== null && model.picker && picker(h, model, page),
+      );
   },
 });
