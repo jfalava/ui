@@ -280,6 +280,48 @@ describe("Omnibar for a palette", () => {
       }),
     ));
 
+  it("shows the app's words in place of the English, and the English for any left out", () =>
+    run(
+      Effect.gen(function* () {
+        const props = omnibar({ index, records: false, big: true });
+        const english = yield* HtmlScene.make(Omnibar, props);
+        expect(() =>
+          english
+            .type(search, "fox")
+            .expect(Locator.text("Nothing found."))
+            .toExist()
+            .props((current) => ({ ...current, seeAll: "Search everything" }))
+            .expect(row(/^Search everything for “fox”/u))
+            .toExist(),
+        ).not.toThrow();
+        const spanish = yield* HtmlScene.make(Omnibar, {
+          ...props,
+          labels: {
+            searchEverything: "Buscar en todo",
+            seeAllFor: "{seeAll}: «{text}»",
+            nothingFound: "No hay resultados.",
+          },
+        });
+        const buscar = HtmlLocator.role("combobox", { name: "Buscar en todo" });
+        expect(() =>
+          spanish
+            .expect(search)
+            .toBeAbsent()
+            .type(buscar, "fox")
+            .expect(Locator.text("No hay resultados."))
+            .toExist()
+            .expect(Locator.text("Nothing found."))
+            .toBeAbsent()
+            .props((current) => ({ ...current, seeAll: "Buscar en todo" }))
+            .expect(row(/^Buscar en todo: «fox»/u))
+            .toExist()
+            // A label left out keeps its English.
+            .expect(Locator.attr("title", "Press / to search"))
+            .toExist(),
+        ).not.toThrow();
+      }),
+    ));
+
   it("leaves Escape to the dialog around a big bar", () =>
     run(
       Effect.gen(function* () {

@@ -56,6 +56,23 @@ The Omnibar does not need Tailwind's preflight: its controls carry the reset pre
 them, so a site that loads only Tailwind's theme and utilities draws it the same. It takes its
 font family and line height from the page.
 
+## Languages
+
+Every word a component shows or reads out comes from its `labels`, English unless the app passes
+others: `omnibarLabels`, `commandPaletteLabels` (the Omnibar's and the palette's own),
+`settingsLabels` and `ledgerLabels`, each with its type (`OmnibarLabels` and so on). Pass only the
+ones to change; the rest stay English. A label that takes a value is a whole sentence, so each
+language puts the value where it goes. The Omnibar's and the palette's props are a Schema, so
+their labels are templates with `{name}` where the value goes, and their types refuse a template
+without it. The SettingsWindow's and the Ledger's are functions.
+
+```ts
+Omnibar(h, { props: { ...props, labels: { searchEverythingFor: "Buscar «{text}» en todo" } }, onEmit });
+CommandPalette(h, { props: { ...props, labels: { newTabHint: "{keys} abre en una pestaña nueva" } }, onEmit });
+SettingsWindow(h, { ...config, labels: { title: "Ajustes", close: () => "Cerrar ajustes" } });
+Ledger(h, { ...config, labels: { empty: "No hay nada.", reorder: (label) => `Mover ${label}` } });
+```
+
 ## Omnibar
 
 The page owns its search: it passes it in as `page` and applies what the omnibar emits.

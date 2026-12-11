@@ -1,11 +1,18 @@
-import { Schema } from "effect";
+import { Schema, Struct } from "effect";
 import type { Types } from "effect";
 import { UiSchema } from "effect/ui";
 import { Html, HtmlSubscription } from "effect/ui/html";
 import { Dialog } from "effect/ui/kit";
 
 import { Kbd, isMac } from "./hotkeys.ts";
-import { Omnibar, Result, SourceResults, Suggestions } from "./omnibar.ts";
+import {
+  Omnibar,
+  OmnibarLabels,
+  Result,
+  SourceResults,
+  Suggestions,
+  omnibarLabels,
+} from "./omnibar.ts";
 import type { OmnibarProps } from "./omnibar.ts";
 
 /**
@@ -17,6 +24,28 @@ import type { OmnibarProps } from "./omnibar.ts";
  * and after a `Navigated` or `SearchedAll`, and feeds `results` for what `SearchedRecords` asks.
  * The bar starts empty each time it opens. ⌘Enter or ⌘-click on a row reports `isNewTab`.
  */
+
+/**
+ * The palette's words: the Omnibar's, plus its own. `newTabHint` is a template, not a function,
+ * because props are a Schema: `{keys}` marks where the ⌘ Enter key caps go, so a language can
+ * put them first, last or mid-sentence.
+ */
+export const CommandPaletteLabels = OmnibarLabels.mapFields(
+  Struct.assign({
+    /** The dialog's title, for screen readers. */
+    title: Schema.String,
+    /** The line under the list. */
+    newTabHint: Schema.TemplateLiteral([Schema.String, "{keys}", Schema.String]),
+  }),
+);
+export type CommandPaletteLabels = typeof CommandPaletteLabels.Type;
+
+/** The palette's English, its labels unless the app passes others. */
+export const commandPaletteLabels: CommandPaletteLabels = {
+  ...omnibarLabels,
+  title: "Command palette",
+  newTabHint: "{keys} opens in a new tab",
+};
 
 export const CommandPaletteProps = Schema.Struct({
   /** Prefix for the element ids. */
@@ -37,6 +66,8 @@ export const CommandPaletteProps = Schema.Struct({
   seeAll: Schema.optionalKey(Schema.String),
   /** Whether the palette listens for its shortcuts, true unless set. */
   shortcut: Schema.optionalKey(Schema.Boolean),
+  /** The words it shows, in the app's language; any left out are `commandPaletteLabels`'. */
+  labels: Schema.optionalKey(CommandPaletteLabels.mapFields(Struct.map(Schema.optionalKey))),
 });
 export type CommandPaletteProps = typeof CommandPaletteProps.Type;
 
@@ -63,6 +94,10 @@ const omnibarProps = (props: CommandPaletteProps): OmnibarProps => {
   }
   if (props.seeAll !== undefined) {
     bar.seeAll = props.seeAll;
+  }
+  if (props.labels !== undefined) {
+    const { title: _title, newTabHint: _newTabHint, ...labels } = props.labels;
+    bar.labels = labels;
   }
   return bar;
 };
@@ -132,8 +167,12 @@ export const CommandPalette = Html.component({
         { key: "/", message: CommandPaletteMessage.PressedSlash() },
       ]),
   ],
-  view: (h) =>
-    h.div.class("contents").children(
+  view: (h) => {
+    const labels = { ...commandPaletteLabels, ...h.props.labels };
+    const [before = "", after = ""] = labels.newTabHint.split("{keys}", 2);
+    const beforeKeys = before.trimEnd();
+    const afterKeys = after.trimStart();
+    return h.div.class("contents").children(
       Dialog(h, {
         key: "palette",
         props: { open: h.props.open },
@@ -157,7 +196,7 @@ export const CommandPalette = Html.component({
                       "box-border flex max-h-[76vh] w-full max-w-2xl flex-col rounded-xl bg-raised p-2 outline-none inset-shadow-lit shadow-overlay",
                     )
                     .children(
-                      dialog.title(h.h2).class("sr-only").children("Command palette"),
+                      dialog.title(h.h2).class("sr-only").children(labels.title),
                       Omnibar(h, {
                         key: `${h.props.id}-omnibar`,
                         props: omnibarProps(h.props),
@@ -178,11 +217,17 @@ export const CommandPalette = Html.component({
                         .class(
                           "m-0 hidden items-center gap-1.5 px-2.5 pt-2 pb-0.5 text-xs text-muted-foreground md:flex",
                         )
-                        .children(Kbd(h, [isMac ? "⌘" : "Ctrl", "Enter"]), "opens in a new tab"),
+                        .children(
+                          // The flex gap spaces the caps, so the words beside them are trimmed.
+                          ...(beforeKeys === "" ? [] : [beforeKeys]),
+                          Kbd(h, [isMac ? "⌘" : "Ctrl", "Enter"]),
+                          ...(afterKeys === "" ? [] : [afterKeys]),
+                        ),
                     ),
                 ),
             ),
           ),
       }),
-    ),
+    );
+  },
 });

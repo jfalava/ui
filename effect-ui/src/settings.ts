@@ -25,12 +25,28 @@ export type SettingsSection<Id extends string> = Readonly<{
   icon: IconData;
 }>;
 
+/**
+ * The window's words, in English unless the app passes others. Those that name the window are
+ * whole sentences from its title, so a language words and cases them its own way; the English
+ * lowercases it, as "Close settings" does.
+ */
+export const settingsLabels = {
+  title: "Settings",
+  /** The close button's name for screen readers. */
+  close: (title: string) => `Close ${title.toLowerCase()}`,
+  /** The section list's name for screen readers. */
+  sections: (title: string) => `${title} sections`,
+};
+export type SettingsLabels = typeof settingsLabels;
+
 export type SettingsWindowConfig<M, Id extends string, C extends View.Children<M>> = Readonly<{
   /** The Dialog's key, `settings` unless set. */
   key?: string;
   open: boolean;
-  /** The window's title, `Settings` unless set. */
+  /** The window's title, `labels.title` (`Settings`) unless set. */
   title?: string;
+  /** The window's words; any left out are `settingsLabels`' English. */
+  labels?: Partial<SettingsLabels>;
   /** The sections, in groups; a rule separates the groups. */
   groups: ReadonlyArray<ReadonlyArray<SettingsSection<Id>>>;
   /** The section on show. */
@@ -64,7 +80,8 @@ export const SettingsWindow = <M, Id extends string, C extends View.Children<M>>
   h: Html.H<M>,
   config: SettingsWindowConfig<M, Id, C>,
 ) => {
-  const title = config.title ?? "Settings";
+  const labels = { ...settingsLabels, ...config.labels };
+  const title = config.title ?? labels.title;
   const active = config.groups.flat().find((section) => section.id === config.active);
   return Dialog(h, {
     key: config.key ?? "settings",
@@ -97,7 +114,7 @@ export const SettingsWindow = <M, Id extends string, C extends View.Children<M>>
                       dialog.title(h.h2).class("m-0 text-base font-semibold").children(title),
                       dialog
                         .close(h.button)
-                        .attrs({ type: "button", "aria-label": `Close ${title.toLowerCase()}` })
+                        .attrs({ type: "button", "aria-label": labels.close(title) })
                         .class(
                           "m-0 inline-flex size-9 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent p-0 text-muted-foreground transition-colors outline-none hover:bg-nested hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60",
                         )
@@ -105,7 +122,7 @@ export const SettingsWindow = <M, Id extends string, C extends View.Children<M>>
                     ),
                   h.div.class("flex min-h-0 flex-1 flex-col md:flex-row").children(
                     h.nav
-                      .attr("aria-label", `${title} sections`)
+                      .attr("aria-label", labels.sections(title))
                       .class(
                         "flex shrink-0 gap-1 overflow-x-auto border-b border-background/60 p-2 md:w-56 md:flex-col md:overflow-x-visible md:overflow-y-auto md:border-r md:border-b-0 md:p-3",
                       )

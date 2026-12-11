@@ -5,7 +5,7 @@ import PlusSignSquareIcon from "@hugeicons/core-free-icons/PlusSignSquareIcon";
 import Search01Icon from "@hugeicons/core-free-icons/Search01Icon";
 import Tag01Icon from "@hugeicons/core-free-icons/Tag01Icon";
 import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
-import { Data, Schema, Stream } from "effect";
+import { Data, Schema, Stream, Struct } from "effect";
 import { Component, Subscription, UiSchema } from "effect/ui";
 import { Html, HtmlCommand, HtmlSubscription } from "effect/ui/html";
 
@@ -89,6 +89,122 @@ export const PageSearch = Schema.Struct({
 });
 export type PageSearch = typeof PageSearch.Type;
 
+// LABELS
+
+/**
+ * A label that takes a value: a whole sentence with `{name}` where the value goes, wherever the
+ * language puts it. Templates rather than functions, because props are a Schema: they encode as
+ * JSON for the server's state and compare by value.
+ */
+const naming = <const Name extends string>(name: Name) =>
+  Schema.TemplateLiteral([Schema.String, `{${name}}`, Schema.String]);
+
+/** A label that takes two values, in either order. */
+const namingBoth = <const A extends string, const B extends string>(a: A, b: B) =>
+  Schema.Union([
+    Schema.TemplateLiteral([Schema.String, `{${a}}`, Schema.String, `{${b}}`, Schema.String]),
+    Schema.TemplateLiteral([Schema.String, `{${b}}`, Schema.String, `{${a}}`, Schema.String]),
+  ]);
+
+/** Every word the omnibar shows or reads out; `omnibarLabels` has the English. */
+export const OmnibarLabels = Schema.Struct({
+  /** The field's name for screen readers while it searches everything. */
+  searchEverything: Schema.String,
+  /** The field's name for screen readers on a page's search. */
+  searchScope: naming("scope"),
+  /** The scope chip's ×. */
+  dropScope: naming("scope"),
+  /** A filter chip's ×; `{filter}` is the chip's label. */
+  removeFilter: naming("filter"),
+  /** The tooltip on the / key cap. */
+  slashHint: Schema.String,
+  /** The button that opens the condition picker. */
+  filter: Schema.String,
+  /** The list's name for screen readers. */
+  results: Schema.String,
+  searching: Schema.String,
+  nothingFound: Schema.String,
+  /** The keys line under the list, on a page's search. */
+  pageKeys: Schema.String,
+  /** The keys line under the list, searching everything. */
+  globalKeys: Schema.String,
+  /** The heading over the index's pages and actions. */
+  pagesAndActions: Schema.String,
+  /** The heading over the row that searches the record sources. */
+  records: Schema.String,
+  searchRecordsFor: naming("text"),
+  /** That row's hint: the key that runs it. */
+  searchRecordsKey: Schema.String,
+  /** The heading over the `seeAll` row. */
+  everything: Schema.String,
+  /** The `seeAll` row; `{seeAll}` is the `seeAll` prop, and may be left out. */
+  seeAllFor: naming("text"),
+  seeAllHint: Schema.String,
+  /** The heading over a page search's row that searches everything instead. */
+  everywhere: Schema.String,
+  searchEverythingFor: naming("text"),
+  searchEverythingHint: Schema.String,
+  /** The heading over typed conditions. */
+  conditions: Schema.String,
+  /** A condition's option, as rows and the picker name it. */
+  conditionOption: namingBoth("condition", "option"),
+  /** The hint on a typed condition that is already applied. */
+  removeCondition: Schema.String,
+  /** The picker's name for screen readers. */
+  filterConditions: Schema.String,
+  /** The picker's heading. */
+  addCondition: Schema.String,
+  closeFilters: Schema.String,
+  /** The name of the picker's row of condition groups. */
+  conditionFields: Schema.String,
+  /** The group that shows every condition. */
+  allConditions: Schema.String,
+  /** The line under the picker. */
+  conditionsHint: Schema.String,
+});
+export type OmnibarLabels = typeof OmnibarLabels.Type;
+
+/** The omnibar's English, its labels unless the app passes others. */
+export const omnibarLabels: OmnibarLabels = {
+  searchEverything: "Search everything",
+  searchScope: "Search {scope}",
+  dropScope: "Search everything instead of {scope}",
+  removeFilter: "Remove {filter}",
+  slashHint: "Press / to search",
+  filter: "Filter",
+  results: "Search results",
+  searching: "Searching…",
+  nothingFound: "Nothing found.",
+  pageKeys: "↑↓ move · Enter picks · Backspace removes the last filter · Esc closes",
+  globalKeys: "↑↓ move · Enter runs the highlighted row · Esc closes",
+  pagesAndActions: "Pages and actions",
+  records: "Records",
+  searchRecordsFor: "Search records for “{text}”",
+  searchRecordsKey: "Enter",
+  everything: "Everything",
+  seeAllFor: "{seeAll} for “{text}”",
+  seeAllHint: "Every match",
+  everywhere: "Everywhere",
+  searchEverythingFor: "Search everything for “{text}”",
+  searchEverythingHint: "Pages and records",
+  conditions: "Conditions",
+  conditionOption: "{condition}: {option}",
+  removeCondition: "Remove",
+  filterConditions: "Filter conditions",
+  addCondition: "Add a condition",
+  closeFilters: "Close filters",
+  conditionFields: "Condition fields",
+  allConditions: "All",
+  conditionsHint: "Conditions combine with AND. Select again to remove, or type them: rating:e.",
+};
+
+/** Some of the labels, for an app that passes only the ones it changes. */
+const PartialOmnibarLabels = OmnibarLabels.mapFields(Struct.map(Schema.optionalKey));
+
+/** A label template with its `{name}`s replaced, in one pass so a value is never read again. */
+const fill = (template: string, values: Readonly<Record<string, string>>) =>
+  template.replaceAll(/\{(\w+)\}/gu, (match, name: string) => values[name] ?? match);
+
 export const OmnibarProps = Schema.Struct({
   /** Prefix for the element ids; give each omnibar on a page its own. */
   id: Schema.String,
@@ -140,8 +256,12 @@ export const OmnibarProps = Schema.Struct({
    * shortcut and passes it to the omnibar that should take focus, and 0 to the rest.
    */
   focusRequest: Schema.optionalKey(Schema.Finite),
+  /** The words it shows, in the page's language; any left out are `omnibarLabels`' English. */
+  labels: Schema.optionalKey(PartialOmnibarLabels),
 });
 export type OmnibarProps = typeof OmnibarProps.Type;
+
+const labelsOf = (props: OmnibarProps): OmnibarLabels => ({ ...omnibarLabels, ...props.labels });
 
 /** What the omnibar reports. The page applies the first four to its own search. */
 export const OmnibarEvents = UiSchema.TaggedEnum({
@@ -226,7 +346,10 @@ const beforeLast = (text: string) => {
 };
 
 /** Conditions matching the typed token: `rating:e`, `ra`, or an option name like `expl`. */
-export const conditionItems = (page: PageSearch): ReadonlyArray<Item> => {
+export const conditionItems = (
+  page: PageSearch,
+  labels: OmnibarLabels = omnibarLabels,
+): ReadonlyArray<Item> => {
   const token = normal(lastToken(page.text));
   if (token.length < 2) {
     return [];
@@ -246,9 +369,12 @@ export const conditionItems = (page: PageSearch): ReadonlyArray<Item> => {
         })
         .map((option): Item => ({
           key: `condition:${condition.key}:${option.value}`,
-          section: "Conditions",
-          label: `${condition.label}: ${option.label}`,
-          meta: option.selected ? "Remove" : `${condition.key}:${option.value}`,
+          section: labels.conditions,
+          label: fill(labels.conditionOption, {
+            condition: condition.label,
+            option: option.label,
+          }),
+          meta: option.selected ? labels.removeCondition : `${condition.key}:${option.value}`,
           lead: "condition",
           selected: option.selected,
           run: Run.Condition({
@@ -283,6 +409,7 @@ export const globalItems = (
   isLive = false,
   seeAll?: string,
   searching = false,
+  labels: OmnibarLabels = omnibarLabels,
 ): ReadonlyArray<Item> => {
   const asItem =
     (section: string) =>
@@ -305,7 +432,7 @@ export const globalItems = (
       trimmed ? matchesQuery(trimmed, result.title, result.meta) : result.kind === "action",
     )
     .slice(0, trimmed ? 6 : 8)
-    .map(asItem("Pages and actions"));
+    .map(asItem(labels.pagesAndActions));
   // Records are asked for on Enter, so the first row offers that until it has run; live ones
   // are asked for as the text changes.
   const ask: ReadonlyArray<Item> =
@@ -313,9 +440,9 @@ export const globalItems = (
       ? [
           {
             key: "records",
-            section: "Records",
-            label: `Search records for “${trimmed}”`,
-            meta: "Enter",
+            section: labels.records,
+            label: fill(labels.searchRecordsFor, { text: trimmed }),
+            meta: labels.searchRecordsKey,
             lead: "search",
             run: Run.Records({ query: trimmed }),
           },
@@ -333,9 +460,9 @@ export const globalItems = (
   }
   const all: Item = {
     key: "all",
-    section: "Everything",
-    label: `${seeAll} for “${trimmed}”`,
-    meta: "Every match",
+    section: labels.everything,
+    label: fill(labels.seeAllFor, { seeAll, text: trimmed }),
+    meta: labels.seeAllHint,
     lead: "search",
     run: Run.All({ query: trimmed }),
   };
@@ -343,17 +470,20 @@ export const globalItems = (
   return found.length === 1 && !searching ? [...found, all] : [all, ...found];
 };
 
-export const pageItems = (page: PageSearch): ReadonlyArray<Item> => {
+export const pageItems = (
+  page: PageSearch,
+  labels: OmnibarLabels = omnibarLabels,
+): ReadonlyArray<Item> => {
   const text = page.text.trim();
   return [
-    ...conditionItems(page),
+    ...conditionItems(page, labels),
     ...(text
       ? [
           {
             key: "everywhere",
-            section: "Everywhere",
-            label: `Search everything for “${text}”`,
-            meta: "Pages and records",
+            section: labels.everywhere,
+            label: fill(labels.searchEverythingFor, { text }),
+            meta: labels.searchEverythingHint,
             lead: "search" as const,
             run: Run.Everywhere({ query: text }),
           },
@@ -367,8 +497,9 @@ const activePage = (props: OmnibarProps, model: OmnibarModel) => (model.global ?
 
 export const itemsOf = (props: OmnibarProps, model: OmnibarModel): ReadonlyArray<Item> => {
   const page = activePage(props, model);
+  const labels = labelsOf(props);
   return page
-    ? pageItems(page)
+    ? pageItems(page, labels)
     : globalItems(
         model.query,
         props.index,
@@ -379,6 +510,7 @@ export const itemsOf = (props: OmnibarProps, model: OmnibarModel): ReadonlyArray
         props.live === true,
         props.seeAll,
         props.searching,
+        labels,
       );
 };
 
@@ -586,6 +718,7 @@ const LeadIcon = <M>(h: Html.H<M>, item: Item) => {
 const dropdown = OmnibarDef.fragment(
   (h, model: OmnibarModel, items: ReadonlyArray<Item>, page: PageSearch | null) => {
     const { id, big, searching } = h.props;
+    const labels = labelsOf(h.props);
     const active = activeIndex(h.props, model);
     const rows = items.flatMap((item, index) => [
       (index === 0 || items[index - 1]?.section !== item.section) &&
@@ -620,7 +753,7 @@ const dropdown = OmnibarDef.fragment(
         ),
     ]);
     return h.div
-      .attrs({ role: "listbox", id: `${id}-listbox`, "aria-label": "Search results" })
+      .attrs({ role: "listbox", id: `${id}-listbox`, "aria-label": labels.results })
       .class(
         big
           ? "mt-3 box-border min-h-0 overflow-y-auto rounded-xl bg-surface p-1.5 inset-shadow-lit"
@@ -633,35 +766,32 @@ const dropdown = OmnibarDef.fragment(
               h.p
                 .attr("role", "status")
                 .class("m-0 px-2.5 py-3 text-sm text-muted-foreground")
-                .children(searching ? "Searching…" : "Nothing found."),
+                .children(searching ? labels.searching : labels.nothingFound),
             ]),
         h.p
           .class(
             "mx-0 mt-1 mb-0 hidden border-t border-background/60 px-2.5 pt-2 pb-1 text-xs text-muted-foreground md:block",
           )
-          .children(
-            page
-              ? "↑↓ move · Enter picks · Backspace removes the last filter · Esc closes"
-              : "↑↓ move · Enter runs the highlighted row · Esc closes",
-          ),
+          .children(page ? labels.pageKeys : labels.globalKeys),
       );
   },
 );
 
 const picker = OmnibarDef.fragment((h, model: OmnibarModel, page: PageSearch) => {
+  const labels = labelsOf(h.props);
   const shown = page.conditions.filter(
     (condition) => model.group === "all" || model.group === condition.key,
   );
   return h.div
-    .attrs({ role: "dialog", "aria-label": "Filter conditions" })
+    .attrs({ role: "dialog", "aria-label": labels.filterConditions })
     .class(
       "absolute top-full right-0 z-40 mt-1.5 w-[min(25rem,calc(100vw-1.5rem))] rounded-xl bg-raised inset-shadow-lit shadow-overlay",
     )
     .children(
       h.div.class("flex items-center justify-between gap-2 px-3 pt-3").children(
-        h.h2.class("m-0 text-sm font-semibold").children("Add a condition"),
+        h.h2.class("m-0 text-sm font-semibold").children(labels.addCondition),
         h.button
-          .attrs({ type: "button", "aria-label": "Close filters" })
+          .attrs({ type: "button", "aria-label": labels.closeFilters })
           .on("click", OmnibarMessage.RequestedClose())
           .class(
             "m-0 grid size-8 place-items-center rounded-md border-0 bg-nested p-0 text-inherit hover:text-foreground",
@@ -669,10 +799,10 @@ const picker = OmnibarDef.fragment((h, model: OmnibarModel, page: PageSearch) =>
           .children(Icon(h, Cancel01Icon, { className: "size-4" })),
       ),
       h.div
-        .attrs({ role: "group", "aria-label": "Condition fields" })
+        .attrs({ role: "group", "aria-label": labels.conditionFields })
         .class("flex flex-wrap gap-1 px-3 pt-2.5 pb-2")
         .children(
-          [{ key: "all", label: "All" }, ...page.conditions].map((condition) =>
+          [{ key: "all", label: labels.allConditions }, ...page.conditions].map((condition) =>
             h.button
               .attrs({
                 type: "button",
@@ -699,7 +829,10 @@ const picker = OmnibarDef.fragment((h, model: OmnibarModel, page: PageSearch) =>
                 Icon(h, Tick02Icon, {
                   className: Html.classNames("size-4", !option.selected && "invisible"),
                 }),
-                `${condition.label}: ${option.label}`,
+                fill(labels.conditionOption, {
+                  condition: condition.label,
+                  option: option.label,
+                }),
                 h.span
                   .class("ml-auto font-mono text-xs text-faint")
                   .children(`${condition.key}:${option.value}`),
@@ -709,7 +842,7 @@ const picker = OmnibarDef.fragment((h, model: OmnibarModel, page: PageSearch) =>
       ),
       h.p
         .class("m-0 border-t border-background/60 px-3 py-2.5 text-xs text-muted-foreground")
-        .children("Conditions combine with AND. Select again to remove, or type them: rating:e."),
+        .children(labels.conditionsHint),
     );
 });
 
@@ -750,6 +883,7 @@ export const Omnibar = OmnibarDef.make({
   ],
   view: (h, model) => {
     const { id, big } = h.props;
+    const labels = labelsOf(h.props);
     const page = activePage(h.props, model);
     const text = page ? page.text : model.query;
     const items = itemsOf(h.props, model);
@@ -773,14 +907,14 @@ export const Omnibar = OmnibarDef.make({
                   Chip(h, {
                     label: page.scope,
                     onRemove: OmnibarMessage.ClickedDropScope(),
-                    removeLabel: `Search everything instead of ${page.scope}`,
+                    removeLabel: fill(labels.dropScope, { scope: page.scope }),
                     scope: true,
                   }),
                   ...page.filters.map((filter) =>
                     Chip(h, {
                       label: filter.label,
                       onRemove: OmnibarMessage.ClickedRemoveFilter({ key: filter.key }),
-                      removeLabel: `Remove ${filter.label}`,
+                      removeLabel: fill(labels.removeFilter, { filter: filter.label }),
                     }),
                   ),
                 ]
@@ -788,7 +922,9 @@ export const Omnibar = OmnibarDef.make({
             h.label
               .attr("for", `${id}-input`)
               .class("sr-only")
-              .children(page ? `Search ${page.scope}` : "Search everything"),
+              .children(
+                page ? fill(labels.searchScope, { scope: page.scope }) : labels.searchEverything,
+              ),
             h.input
               .ref(Input)
               .attrs({
@@ -823,7 +959,7 @@ export const Omnibar = OmnibarDef.make({
               ),
             h.props.shortcut !== false &&
               h.span
-                .attr("title", "Press / to search")
+                .attr("title", labels.slashHint)
                 .class("hidden lg:contents")
                 .children(Kbd(h, ["/"])),
             page !== null &&
@@ -835,7 +971,7 @@ export const Omnibar = OmnibarDef.make({
                   `${bare} flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-[0.8125rem] leading-[inherit] font-medium hover:bg-nested`,
                   model.picker ? "bg-nested" : "bg-raised",
                 )
-                .children(Icon(h, Add01Icon, { className: "size-4" }), "Filter"),
+                .children(Icon(h, Add01Icon, { className: "size-4" }), labels.filter),
           ),
         !big &&
           (model.open || model.picker) &&

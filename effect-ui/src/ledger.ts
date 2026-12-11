@@ -113,9 +113,9 @@ export type LedgerReorder<Row, M> = Readonly<{
   onReorder: (from: number, to: number) => M;
   /** What the handle and the announcements call a row. */
   labelOf: (row: Row) => string;
-  /** The handles' column heading for screen readers. Default "Order". */
+  /** The handles' column heading for screen readers, `labels.order` unless set. */
   heading?: string;
-  /** What the live region says after a move, in the page's language. English unless set. */
+  /** What the live region says after a move, `labels.announce` unless set. */
   announce?: (announcement: SortableListAnnouncement, label: string) => string;
 }>;
 
@@ -132,8 +132,10 @@ export type LedgerConfig<Row, M, Id extends string> = Readonly<{
   sortTo?: LedgerSortTo<M, Id>;
   /** Handles that reorder the rows. They are switched off while a column sort is applied. */
   reorder?: LedgerReorder<Row, M>;
-  /** What the table says with no rows; the headings stay. */
+  /** What the table says with no rows, `labels.empty` unless set; the headings stay. */
   empty?: View.Input<M>;
+  /** The table's words; any left out are `ledgerLabels`' English. */
+  labels?: Partial<LedgerLabels>;
   /** Classes for one row, such as a dimmed one that is hidden from the public. */
   rowClass?: (row: Row) => string | undefined;
   /** Classes for the scrolling box the table sits in. */
@@ -234,19 +236,36 @@ const englishVerbs = {
   Cancelled: "move cancelled",
 } as const satisfies Readonly<Record<SortableListAnnouncement["_tag"], string>>;
 
-const englishAnnouncement = (announcement: SortableListAnnouncement, label: string) =>
-  `${label}: ${englishVerbs[announcement._tag]}, position ${announcement.position} of ${announcement.count}.${Predicate.isTagged(announcement, "PickedUp") ? " Use the arrow keys to move it, and press the handle again to drop it." : ""}`;
+/**
+ * The table's words, in English unless the app passes others. Those that take a row's label are
+ * whole sentences, so a language puts the label where it goes.
+ */
+export const ledgerLabels = {
+  /** What the table says with no rows. */
+  empty: "Nothing here.",
+  /** The handles' column heading, for screen readers. */
+  order: "Order",
+  /** A handle's name, for screen readers. */
+  reorder: (label: string) => `Reorder ${label}`,
+  /** A handle's tooltip while a column sort switches it off. */
+  clearSortToReorder: "Clear the sort to reorder",
+  /** What the live region says after a move. */
+  announce: (announcement: SortableListAnnouncement, label: string) =>
+    `${label}: ${englishVerbs[announcement._tag]}, position ${announcement.position} of ${announcement.count}.${Predicate.isTagged(announcement, "PickedUp") ? " Use the arrow keys to move it, and press the handle again to drop it." : ""}`,
+};
+export type LedgerLabels = typeof ledgerLabels;
 
 const emptyRow = <Row, M, Id extends string>(
   h: Html.H<M>,
   config: LedgerConfig<Row, M, Id>,
+  labels: LedgerLabels,
   span: number,
 ) =>
   h.tr.key("empty").children(
     h.td
       .attr("colspan", String(span))
       .class("px-3 py-6 text-sm text-muted-foreground")
-      .children(config.empty ?? "Nothing here."),
+      .children(config.empty ?? labels.empty),
   );
 
 /** The table: headings that sort, the rows, and handles when the rows can be reordered. */
@@ -262,16 +281,18 @@ export const Ledger = <Row, M, Id extends string>(
       .children(h.thead.children(h.tr.children(...head)), body);
   const box = h.div.class("overflow-x-auto", config.className);
   const reorder = config.reorder;
+  const labels = { ...ledgerLabels, ...config.labels };
 
   if (reorder === undefined || config.rows.length === 0) {
     const span = config.columns.length + (reorder === undefined ? 0 : 1);
-    const head = reorder === undefined ? headings : [handleHeading(h, reorder), ...headings];
+    const head =
+      reorder === undefined ? headings : [handleHeading(h, reorder, labels), ...headings];
     return box.children(
       table(
         head,
         h.tbody.children(
           ...(config.rows.length === 0
-            ? [emptyRow(h, config, span)]
+            ? [emptyRow(h, config, labels, span)]
             : config.rows.map((row) =>
                 h.tr
                   .key(config.rowId(row))
@@ -295,7 +316,7 @@ export const Ledger = <Row, M, Id extends string>(
       const { announcement } = sortable;
       return box.children(
         table(
-          [handleHeading(h, reorder), ...headings],
+          [handleHeading(h, reorder, labels), ...headings],
           sortable.list(h.tbody).children(
             config.rows.map((row) => {
               const id = config.rowId(row);
@@ -310,8 +331,8 @@ export const Ledger = <Row, M, Id extends string>(
                       sortable
                         .handle({ element: h.button, id })
                         .attrs({
-                          "aria-label": `Reorder ${reorder.labelOf(row)}`,
-                          title: isSorted ? "Clear the sort to reorder" : undefined,
+                          "aria-label": labels.reorder(reorder.labelOf(row)),
+                          title: isSorted ? labels.clearSortToReorder : undefined,
                         })
                         .class(handleClass)
                         .children("⋮⋮"),
@@ -326,16 +347,20 @@ export const Ledger = <Row, M, Id extends string>(
           .children(
             announcement === undefined
               ? ""
-              : (reorder.announce ?? englishAnnouncement)(announcement, labelOf(announcement.id)),
+              : (reorder.announce ?? labels.announce)(announcement, labelOf(announcement.id)),
           ),
       );
     },
   });
 };
 
-const handleHeading = <Row, M>(h: Html.H<M>, reorder: LedgerReorder<Row, M>) =>
+const handleHeading = <Row, M>(
+  h: Html.H<M>,
+  reorder: LedgerReorder<Row, M>,
+  labels: LedgerLabels,
+) =>
   h.th
     .key("handle")
     .attr("scope", "col")
     .class("w-0 border-b border-border p-0")
-    .children(h.span.class("sr-only").children(reorder.heading ?? "Order"));
+    .children(h.span.class("sr-only").children(reorder.heading ?? labels.order));
