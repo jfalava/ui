@@ -22,6 +22,10 @@ later), first drawn for the tBC admin in Foldkit:
   [TanStack Hotkeys](https://tanstack.com/hotkeys), which matches chords as each platform types
   them, as a Stream of Messages for a Subscription; app commands on Ctrl+Alt (Ctrl+⌘ on macOS);
   and key caps and shortcut hints labelled as the user's platform names its keys.
+- **Ledger** (`/ledger`): a table of records. Sortable headings sort by their column, as links
+  for a sort kept in the address or as Messages for one kept in the Model, and rows can carry
+  handles that reorder them (pointer or keyboard, through the kit's `SortableList`), switched off
+  while a column sort hides the rows' own order.
 
 ESM only, compiled JS with `.d.ts`. `effect` is a peer dependency. Every `effect/ui` API is
 unstable while Effect UI is in preview, so expect this package to follow its breaking changes.
@@ -206,3 +210,42 @@ Ctrl+Alt and Ctrl+⌘, so a habit from either platform works; `commandChord` is 
 show. `ShortcutHint(h, chord)` draws the chord's caps beside a label from `lg` (or `xl`), hidden
 from assistive tech, which reads the control's `aria-keyshortcuts` (`resolveMod(chord)`);
 `labelOf` is the same chord as text, for a tooltip.
+
+## Ledger
+
+The page owns the rows, the sort and the order. A sort is `{ column, descending }`, or `null`
+for the rows' own order, and a column with a `sortKey` sorts by it; a heading's click asks for `nextSort`: a new column in its first
+direction, the same column flipped, then back to `null`. Sort on the server, or in the browser
+with `sortRows`, which compares text by locale with numbers in order, keeps ties in their order
+and puts rows without a value last.
+
+```ts
+import { Ledger, sortRows } from "@jfalava/ui-effect-ui/ledger";
+
+Ledger(h, {
+  label: "Downloads",
+  columns: [
+    { id: "name", heading: "Name", cell: (row) => row.name, sortKey: "name", isRowHeader: true },
+    { id: "size", heading: "Size", cell: (row) => bytes(row.size), sortKey: "size",
+      isDescendingFirst: true, align: "end" },
+    { id: "actions", heading: "Actions", isHeadingHidden: true, cell: (row) => actions(h, row) },
+  ],
+  rows: sortRows(rows, sort, { name: (row) => row.name, size: (row) => row.size }),
+  rowId: (row) => row.id,
+  sort,
+  // A link, so the sort is in the address and Back walks it:
+  sortTo: { href: (next) => Route.Downloads.href({ search: searchOf(next) }) },
+  // Or a Message, for a sort kept in the Model:
+  // sortTo: { message: (next) => Message.ChangedSort({ sort: next }) },
+  // Optional: handles that reorder the rows, off while `sort` is not null.
+  reorder: {
+    onReorder: (from, to) => Message.Reordered({ from, to }),
+    labelOf: (row) => row.name,
+  },
+  empty: "No downloads match.",
+});
+```
+
+Headings carry `aria-sort`, and the column marked `isRowHeader` names each row for screen
+readers. The table scrolls sideways in its own box when it is wider than its container. The
+handles announce each move in English unless `reorder.announce` writes the sentence.
