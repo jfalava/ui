@@ -27,6 +27,9 @@ later), first drawn for the tBC admin in Foldkit:
   Lists the app's suggestions and actions, can search record sources as you type, and reports
   ⌘Enter as a pick for a new tab. Its search-everything row hands the text to the app's search
   page, and gives way to a lone match.
+- **SettingsWindow** (`/settings`): settings in a window over the app, as Claude shows them:
+  sections in groups down the left (a row of tabs on phones), the open one on the right, and
+  `SettingRow` for a label, a hint and a control.
 - **Ledger** (`/ledger`): a table of records. Sortable headings sort by their column, as links
   for a sort kept in the address or as Messages for one kept in the Model, and rows can carry
   handles that reorder them (pointer or keyboard, through the kit's `SortableList`), switched off
@@ -261,6 +264,34 @@ and the record sources are done: then Enter opens that row.
 `/` matches the character typed, not a physical key, so it works on layouts that type it with
 Shift, such as Shift+7 on a Spanish keyboard. Give an app's other omnibars `shortcut: false` so
 `/` reaches the palette.
+
+## SettingsWindow
+
+The app owns whether the window is open and which section shows, and passes that section's
+content. A section can hold components that read Queries or run Commands.
+
+```ts
+import { SettingRow, SettingsWindow } from "@jfalava/ui-effect-ui/settings";
+
+SettingsWindow(h, {
+  open: model.settings !== null,
+  groups: [
+    [{ id: "appearance", label: "Appearance", icon: PaintBoardIcon }],
+    [{ id: "privacy", label: "Privacy", icon: Shield01Icon }],
+  ],
+  active: model.settings ?? "appearance",
+  onSelect: (section) => Message.OpenedSettings({ section }),
+  onClose: () => Message.ClosedSettings(),
+  children: [
+    SettingRow(h, {
+      as: "label", // the whole row toggles the switch
+      label: "Remember my preferences",
+      hint: "Functional cookies, such as the theme.",
+      control: h.input.attrs({ type: "checkbox", role: "switch" }),
+    }),
+  ],
+});
+```
 
 ## Ledger
 

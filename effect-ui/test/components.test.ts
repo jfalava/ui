@@ -1,6 +1,7 @@
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import type { Scope } from "effect";
-import { HtmlCommand } from "effect/ui/html";
+import { UiSchema } from "effect/ui";
+import { Html, HtmlCommand } from "effect/ui/html";
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
 import { Locator, Story } from "effect/ui/testing";
 import { describe, expect, it } from "vitest";
@@ -9,6 +10,8 @@ import { Omnibar, OmnibarEvents, OmnibarMessage } from "../src/omnibar.ts";
 import type { OmnibarProps, PageSearch, Result } from "../src/omnibar.ts";
 import { CommandPalette, CommandPaletteEvents, CommandPaletteMessage } from "../src/palette.ts";
 import type { CommandPaletteProps } from "../src/palette.ts";
+import type { IconData } from "../src/parts.ts";
+import { SettingRow, SettingsWindow } from "../src/settings.ts";
 import { Vellum, VellumEvents, VellumMessage, allKinds } from "../src/vellum.ts";
 
 const page: PageSearch = {
@@ -368,6 +371,62 @@ describe("Vellum", () => {
             .resolve(HtmlCommand.Focus, { found: true })
             .expect(HtmlLocator.role("textbox", { name: "Block Markdown" }))
             .toHaveValue(markdown),
+        ).not.toThrow();
+      }),
+    ));
+});
+
+describe("SettingsWindow", () => {
+  const WindowMessage = UiSchema.TaggedEnum({
+    Selected: { id: Schema.Literals(["look", "about"]) },
+    Closed: {},
+  });
+  const icon: IconData = [["circle", { cx: 12, cy: 12, r: 8 }]];
+  const Window = Html.component({
+    name: "Window",
+    model: Schema.Struct({ active: Schema.Literals(["look", "about"]), closed: Schema.Boolean }),
+    message: WindowMessage,
+  }).make({
+    init: () => ({ active: "look" as const, closed: false }),
+    update: {
+      Selected: ($, { id }) => $.evolve({ active: id }),
+      Closed: ($) => $.evolve({ closed: true }),
+    },
+    view: (h, model) =>
+      SettingsWindow(h, {
+        open: !model.closed,
+        groups: [
+          [{ id: "look", label: "Appearance", icon }],
+          [{ id: "about", label: "About", icon }],
+        ],
+        active: model.active,
+        onSelect: (id) => WindowMessage.Selected({ id }),
+        onClose: () => WindowMessage.Closed(),
+        children: [
+          SettingRow(h, {
+            label: model.active === "look" ? "Dark mode" : "Version",
+            control: h.span.children("on"),
+          }),
+        ],
+      }),
+  });
+
+  it("shows the picked section under its heading", () =>
+    run(
+      Effect.gen(function* () {
+        const s = yield* HtmlScene.make(Window, {});
+        const section = (name: string) => HtmlLocator.role("region", { name });
+        expect(() =>
+          s
+            .expect(section("Appearance"))
+            .toHaveText(/Dark mode/u)
+            .click(HtmlLocator.role("button", { name: "About" }))
+            .expect(HtmlLocator.role("button", { name: "About" }))
+            .toHaveAttribute("aria-current", "page")
+            .expect(section("About"))
+            .toHaveText(/Version/u)
+            .expect(HtmlLocator.role("button", { name: "Close settings" }))
+            .toExist(),
         ).not.toThrow();
       }),
     ));
