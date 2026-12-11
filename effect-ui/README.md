@@ -25,7 +25,8 @@ later), first drawn for the tBC admin in Foldkit:
 - **CommandPalette** (`/palette`): the Omnibar in a dialog over the whole app, opened with ⌘K
   (Ctrl+K elsewhere) even while typing, the app command chord + K, or `/` outside a text field.
   Lists the app's suggestions and actions, can search record sources as you type, and reports
-  ⌘Enter as a pick for a new tab.
+  ⌘Enter as a pick for a new tab. Its search-everything row hands the text to the app's search
+  page, and gives way to a lone match.
 - **Ledger** (`/ledger`): a table of records. Sortable headings sort by their column, as links
   for a sort kept in the address or as Messages for one kept in the Model, and rows can carry
   handles that reorder them (pointer or keyboard, through the kit's `SortableList`), switched off
@@ -76,6 +77,8 @@ Omnibar(h, {
     records: true,
     // Optional: search the record sources on each change of the text instead of on Enter.
     live: false,
+    // Optional: a row that opens the app's search page for the text; first unless one row matches.
+    seeAll: "Search everything",
     // Optional: a counter the app bumps to focus this omnibar's field; 0 never focuses.
     focusRequest: 0,
   },
@@ -87,6 +90,8 @@ Omnibar(h, {
     // isNewTab: ⌘ (Ctrl elsewhere) was held on Enter or the click.
     Navigated: ({ href, isNewTab }) => Message.Navigated({ href, isNewTab }),
     SearchedRecords: ({ query }) => Message.SearchedRecords({ query }),
+    // The seeAll row was picked: show every match for the query.
+    SearchedAll: ({ query, isNewTab }) => Message.OpenedSearch({ query, isNewTab }),
   },
 });
 ```
@@ -237,6 +242,7 @@ CommandPalette(h, {
     results, // what the record sources found
     searching,
     live: true, // optional: ask the record sources as the text changes
+    seeAll: "Search everything", // optional: a row for the app's search page
   },
   onEmit: {
     RequestedOpen: () => Message.OpenedPalette(),
@@ -244,9 +250,13 @@ CommandPalette(h, {
     // Close the palette here too: it stays open until the app says otherwise.
     Navigated: ({ href, isNewTab }) => Message.PickedFromPalette({ href, isNewTab }),
     SearchedRecords: ({ query }) => Message.SearchedRecords({ query }),
+    SearchedAll: ({ query, isNewTab }) => Message.OpenedSearch({ query, isNewTab }),
   },
 });
 ```
+
+With `seeAll`, Enter on typed text opens the app's search page, unless exactly one row matches
+and the record sources are done: then Enter opens that row.
 
 `/` matches the character typed, not a physical key, so it works on layouts that type it with
 Shift, such as Shift+7 on a Spanish keyboard. Give an app's other omnibars `shortcut: false` so

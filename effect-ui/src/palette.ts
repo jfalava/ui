@@ -14,8 +14,8 @@ import type { OmnibarProps } from "./omnibar.ts";
  * macOS, Ctrl+Alt+K elsewhere), or with / outside a text field. ⌘K again or Escape closes it.
  *
  * The app owns `open`: it opens the palette on `RequestedOpen`, closes it on `RequestedClose`
- * and after a `Navigated`, and feeds `results` for what `SearchedRecords` asks. The bar starts
- * empty each time it opens. ⌘Enter or ⌘-click on a row reports `isNewTab`.
+ * and after a `Navigated` or `SearchedAll`, and feeds `results` for what `SearchedRecords` asks.
+ * The bar starts empty each time it opens. ⌘Enter or ⌘-click on a row reports `isNewTab`.
  */
 
 export const CommandPaletteProps = Schema.Struct({
@@ -33,6 +33,8 @@ export const CommandPaletteProps = Schema.Struct({
   records: Schema.optionalKey(Schema.Boolean),
   /** As the Omnibar's: record sources search as you type. */
   live: Schema.optionalKey(Schema.Boolean),
+  /** As the Omnibar's: the label of the row that opens the app's search page for the text. */
+  seeAll: Schema.optionalKey(Schema.String),
   /** Whether the palette listens for its shortcuts, true unless set. */
   shortcut: Schema.optionalKey(Schema.Boolean),
 });
@@ -59,6 +61,9 @@ const omnibarProps = (props: CommandPaletteProps): OmnibarProps => {
   if (props.live !== undefined) {
     bar.live = props.live;
   }
+  if (props.seeAll !== undefined) {
+    bar.seeAll = props.seeAll;
+  }
   return bar;
 };
 
@@ -67,6 +72,7 @@ export const CommandPaletteEvents = UiSchema.TaggedEnum({
   RequestedClose: {},
   Navigated: { href: Schema.String, isNewTab: Schema.Boolean },
   SearchedRecords: { query: Schema.String },
+  SearchedAll: { query: Schema.String, isNewTab: Schema.Boolean },
 });
 export type CommandPaletteEvents = typeof CommandPaletteEvents.Type;
 
@@ -76,6 +82,7 @@ export const CommandPaletteMessage = UiSchema.TaggedEnum({
   RequestedClose: {},
   Navigated: { href: Schema.String, isNewTab: Schema.Boolean },
   SearchedRecords: { query: Schema.String },
+  SearchedAll: { query: Schema.String, isNewTab: Schema.Boolean },
 });
 export type CommandPaletteMessage = typeof CommandPaletteMessage.Type;
 
@@ -98,6 +105,8 @@ export const CommandPalette = Html.component({
     Navigated: ($, { href, isNewTab }) =>
       $.emit(CommandPaletteEvents.Navigated({ href, isNewTab })),
     SearchedRecords: ($, { query }) => $.emit(CommandPaletteEvents.SearchedRecords({ query })),
+    SearchedAll: ($, { query, isNewTab }) =>
+      $.emit(CommandPaletteEvents.SearchedAll({ query, isNewTab })),
   },
   subscriptions: ({ props }) => [
     props.shortcut !== false &&
@@ -157,6 +166,8 @@ export const CommandPalette = Html.component({
                             CommandPaletteMessage.Navigated({ href, isNewTab }),
                           SearchedRecords: ({ query }) =>
                             CommandPaletteMessage.SearchedRecords({ query }),
+                          SearchedAll: ({ query, isNewTab }) =>
+                            CommandPaletteMessage.SearchedAll({ query, isNewTab }),
                           ChangedText: () => undefined,
                           SubmittedText: () => undefined,
                           RemovedFilter: () => undefined,

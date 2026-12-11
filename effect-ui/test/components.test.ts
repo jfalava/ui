@@ -250,6 +250,33 @@ describe("Omnibar for a palette", () => {
       }),
     ));
 
+  it("opens the search page on Enter, unless one row alone matches and nothing is searching", () =>
+    run(
+      Effect.gen(function* () {
+        const props = omnibar({ index, records: false, seeAll: "Search everything" });
+        const s = yield* Story.make(Omnibar, props);
+        // "po" matches both pages, so Enter shows every match.
+        s.send(OmnibarMessage.UpdatedText({ text: "po" }));
+        s.send(OmnibarMessage.PressedKey({ key: "Enter" }));
+        expect(() =>
+          s.emitted(OmnibarEvents.SearchedAll({ query: "po", isNewTab: false })),
+        ).not.toThrow();
+        // "pools" matches one, which Enter opens.
+        s.send(OmnibarMessage.UpdatedText({ text: "pools" }));
+        s.send(OmnibarMessage.PressedKey({ key: "Enter" }));
+        expect(() =>
+          s.emitted(OmnibarEvents.Navigated({ href: "/pools", isNewTab: false })),
+        ).not.toThrow();
+        // While record sources still search, one match may not stay the only one.
+        const busy = yield* Story.make(Omnibar, { ...props, searching: true });
+        busy.send(OmnibarMessage.UpdatedText({ text: "pools" }));
+        busy.send(OmnibarMessage.PressedKey({ key: "Enter", isNewTab: true }));
+        expect(() =>
+          busy.emitted(OmnibarEvents.SearchedAll({ query: "pools", isNewTab: true })),
+        ).not.toThrow();
+      }),
+    ));
+
   it("leaves Escape to the dialog around a big bar", () =>
     run(
       Effect.gen(function* () {

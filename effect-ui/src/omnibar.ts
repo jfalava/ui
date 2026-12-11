@@ -121,6 +121,12 @@ export const OmnibarProps = Schema.Struct({
    * them through `SearchedRecords`, and their `results` show for it without an Enter first.
    */
   live: Schema.optionalKey(Schema.Boolean),
+  /**
+   * The label of a row that hands the typed text to the app's own search page, such as "Search
+   * everything", reported as `SearchedAll`. It comes first, so Enter shows every match, unless
+   * exactly one other row matches and nothing is still searching: then that row comes first.
+   */
+  seeAll: Schema.optionalKey(Schema.String),
   /** Home's big centred bar, with results always listed under it. */
   big: Schema.Boolean,
   /**
@@ -151,6 +157,8 @@ export const OmnibarEvents = UiSchema.TaggedEnum({
   Navigated: { href: Schema.String, isNewTab: Schema.Boolean },
   /** Search the record sources for `query`, and pass what they find back in `results`. */
   SearchedRecords: { query: Schema.String },
+  /** Show every match for `query` on the app's search page: the `seeAll` row was picked. */
+  SearchedAll: { query: Schema.String, isNewTab: Schema.Boolean },
 });
 export type OmnibarEvents = typeof OmnibarEvents.Type;
 
@@ -190,6 +198,7 @@ export type Run = Data.TaggedEnum<{
   Go: { readonly href: string };
   Everywhere: { readonly query: string };
   Records: { readonly query: string };
+  All: { readonly query: string };
 }>;
 export const Run = Data.taggedEnum<Run>();
 
@@ -272,6 +281,8 @@ export const globalItems = (
   suggestions?: ReadonlyArray<Suggestions>,
   hasRecords = true,
   isLive = false,
+  seeAll?: string,
+  searching = false,
 ): ReadonlyArray<Item> => {
   const asItem =
     (section: string) =>
@@ -316,7 +327,20 @@ export const globalItems = (
           .filter((source) => source.query === trimmed)
           .flatMap((source) => source.items.map(asItem(source.label)))
       : [];
-  return [...ask, ...shortcuts, ...records];
+  const found = [...ask, ...shortcuts, ...records];
+  if (seeAll === undefined || !trimmed) {
+    return found;
+  }
+  const all: Item = {
+    key: "all",
+    section: "Everything",
+    label: `${seeAll} for “${trimmed}”`,
+    meta: "Every match",
+    lead: "search",
+    run: Run.All({ query: trimmed }),
+  };
+  // A lone match is what Enter should open; with several, or more on the way, it shows them all.
+  return found.length === 1 && !searching ? [...found, all] : [all, ...found];
 };
 
 export const pageItems = (page: PageSearch): ReadonlyArray<Item> => {
@@ -353,6 +377,8 @@ export const itemsOf = (props: OmnibarProps, model: OmnibarModel): ReadonlyArray
         props.suggestions,
         props.records !== false,
         props.live === true,
+        props.seeAll,
+        props.searching,
       );
 };
 
@@ -439,6 +465,7 @@ const run = OmnibarDef.update("ClickedItem", ($, { index, isNewTab = false }) =>
             .run(focusInput),
     Records: ({ query }) =>
       $.evolve({ searched: query, highlight: -1 }).emit(OmnibarEvents.SearchedRecords({ query })),
+    All: ({ query }) => $.set(closed).emit(OmnibarEvents.SearchedAll({ query, isNewTab })),
   });
 });
 
