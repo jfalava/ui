@@ -3,6 +3,10 @@
 Web UI components for [Effect UI](https://ui.effect.website) apps (`effect/ui`, Effect 4.2 and
 later), first drawn for the tBC admin in Foldkit:
 
+- **Sidebar** (`/sidebar`): grouped navigation with a collapsible desktop rail and an Effect
+  drawer on phones. Import `@jfalava/ui-effect-ui/sidebar.css` and use `auto minmax(0, 1fr)`
+  for the desktop grid. Use `SidebarLabel` inside your own links and footer controls. Supply
+  a group `href` when its heading links to a page. The app owns the rail and drawer state.
 - **Omnibar** (`/omnibar`): the search bar for an app's header. On a page with its own search it
   is that page's search, with a scope chip, filter chips, typed conditions (`rating:e`, then
   Space) and a + Filter picker. Dropping the scope, or a page without a search, searches the
