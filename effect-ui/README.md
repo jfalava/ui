@@ -3,6 +3,9 @@
 Web UI components for [Effect UI](https://ui.effect.website) apps (`effect/ui`, Effect 4.2 and
 later), first drawn for the tBC admin in Foldkit:
 
+- **Toasts** (`/toast`): import `@jfalava/ui-effect-ui/toast.css` and wrap the app with
+  `Toasts(h, { children, label, closeLabel })`. Send `RequestedAdd` to `ToastProvider`
+  from `effect/ui/kit` with a stable ID to replace feedback on repeat actions.
 - **Sidebar** (`/sidebar`): grouped navigation with a collapsible desktop rail and an Effect
   drawer on phones. Import `@jfalava/ui-effect-ui/sidebar.css` and use `auto minmax(0, 1fr)`
   for the desktop grid. Use `SidebarLabel` inside your own links and footer controls. Supply
