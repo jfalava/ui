@@ -5,7 +5,9 @@ later), first drawn for the tBC admin in Foldkit:
 
 - **Toasts** (`/toast`): import `@jfalava/ui-effect-ui/toast.css` and wrap the app with
   `Toasts(h, { children, label, closeLabel })`. Send `RequestedAdd` to `ToastProvider`
-  from `effect/ui/kit` with a stable ID to replace feedback on repeat actions.
+  from `effect/ui/kit` with a stable ID to replace feedback on repeat actions. `action` gives
+  chosen toasts an icon button, drawn as the close button is, whose message goes to the
+  component that draws `Toasts`.
 - **Sidebar** (`/sidebar`): grouped navigation with a collapsible desktop rail and an Effect
   drawer on phones. Import `@jfalava/ui-effect-ui/sidebar.css` and use `auto minmax(0, 1fr)`
   for the desktop grid. Use `SidebarLabel` inside your own links and footer controls. Supply

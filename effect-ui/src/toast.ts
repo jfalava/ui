@@ -6,19 +6,30 @@ import { Data, Match } from "effect";
 import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { ToastProvider } from "effect/ui/kit";
-import type { ToastRequest } from "effect/ui/kit";
+import type { ToastItem, ToastRequest } from "effect/ui/kit";
 
 import { Icon } from "./parts.ts";
+import type { IconData } from "./parts.ts";
 
 export const Toast = Data.taggedEnum<ToastRequest>();
 
-/** Wrap the app once. Descendants send requests directly to Effect's ToastProvider. */
+/**
+ * Wrap the app once. Descendants send requests directly to Effect's ToastProvider.
+ *
+ * `action` gives a toast an icon button beside its close button, picked by its id or type;
+ * `label` is the button's name and tooltip. The button's message goes to the component that
+ * calls `Toasts`, and the button leaves the toast open: close it from a component below, which
+ * can send to the provider.
+ */
 export const Toasts = <M, R>(
   h: Html.H<M>,
   config: {
     children: View.Input<M, R>;
     label: string;
     closeLabel: string;
+    action?: (
+      toast: ToastItem,
+    ) => { readonly label: string; readonly icon: IconData; readonly message: M } | undefined;
   },
 ) =>
   ToastProvider(h, {
@@ -27,8 +38,9 @@ export const Toasts = <M, R>(
       h.div.class("ui-toast-host").children(
         config.children,
         p.viewport(h.div.class("ui-toasts").attr("aria-label", config.label)).children(
-          p.toasts.map((toast) =>
-            p.root({ element: h.div.class("ui-toast"), toast }).children(
+          p.toasts.map((toast) => {
+            const action = config.action?.(toast);
+            return p.root({ element: h.div.class("ui-toast"), toast }).children(
               Icon(
                 h,
                 Match.value(toast.type).pipe(
@@ -46,11 +58,21 @@ export const Toasts = <M, R>(
                       .description({ element: h.p.attr("data-swipe-ignore", ""), toast })
                       .children(toast.description),
                 ),
+              action &&
+                p
+                  .action({
+                    element: h.button
+                      .attr("aria-label", action.label)
+                      .attr("title", action.label)
+                      .on("click", action.message),
+                    toast,
+                  })
+                  .children(Icon(h, action.icon)),
               p
                 .close({ element: h.button.attr("aria-label", config.closeLabel), toast })
                 .children(Icon(h, Cancel01Icon)),
-            ),
-          ),
+            );
+          }),
         ),
       ),
   });
