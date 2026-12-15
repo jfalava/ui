@@ -5,6 +5,7 @@ import { Html, HtmlSubscription } from "effect/ui/html";
 import { Dialog } from "effect/ui/kit";
 
 import { Kbd, isMac } from "./hotkeys.ts";
+import { visuallyHidden } from "./parts.ts";
 import {
   Omnibar,
   OmnibarLabels,
@@ -23,6 +24,11 @@ import type { OmnibarProps } from "./omnibar.ts";
  * The app owns `open`: it opens the palette on `RequestedOpen`, closes it on `RequestedClose`
  * and after a `Navigated` or `SearchedAll`, and feeds `results` for what `SearchedRecords` asks.
  * The bar starts empty each time it opens. ⌘Enter or ⌘-click on a row reports `isNewTab`.
+ *
+ * Parts: `.ui-palette` (two `display: contents` wrappers), the Dialog's `.ui-palette-backdrop`,
+ * `.ui-palette-viewport` and `.ui-palette-popup` (the kit's `data-open`, `data-starting-style`
+ * and `data-ending-style`), the big Omnibar (`.ui-omnibar[data-big]`) and `p.ui-palette-hint`
+ * with its key caps. `layout.css` fixes the backdrop and the viewport over the window.
  */
 
 /**
@@ -170,9 +176,7 @@ export const CommandPalette = Html.component({
   view: (h) => {
     const labels = { ...commandPaletteLabels, ...h.props.labels };
     const [before = "", after = ""] = labels.newTabHint.split("{keys}", 2);
-    const beforeKeys = before.trimEnd();
-    const afterKeys = after.trimStart();
-    return h.div.class("contents").children(
+    return h.div.class("ui-palette").children(
       Dialog(h, {
         key: "palette",
         props: { open: h.props.open },
@@ -183,20 +187,18 @@ export const CommandPalette = Html.component({
         },
         // The view needs one element even while the portal is closed.
         view: (dialog) =>
-          h.div.class("contents").children(
+          h.div.class("ui-palette").children(
             dialog.portal(h.div)?.children(
-              dialog.backdrop(h.div)?.class("fixed inset-0 z-50 bg-black/60"),
+              dialog.backdrop(h.div)?.class("ui-palette-backdrop"),
               dialog
                 .viewport(h.div)
-                .class("fixed inset-0 z-50 flex items-start justify-center px-4 pt-[12vh]")
+                .class("ui-palette-viewport")
                 .children(
                   dialog
                     .popup(h.div)
-                    .class(
-                      "box-border flex max-h-[76vh] w-full max-w-2xl flex-col rounded-xl bg-raised p-2 outline-none inset-shadow-lit shadow-overlay",
-                    )
+                    .class("ui-palette-popup")
                     .children(
-                      dialog.title(h.h2).class("sr-only").children(labels.title),
+                      dialog.title(h.h2).attr("style", visuallyHidden).children(labels.title),
                       Omnibar(h, {
                         key: `${h.props.id}-omnibar`,
                         props: omnibarProps(h.props),
@@ -213,16 +215,13 @@ export const CommandPalette = Html.component({
                           PickedCondition: () => undefined,
                         },
                       }),
-                      h.p
-                        .class(
-                          "m-0 hidden items-center gap-1.5 px-2.5 pt-2 pb-0.5 text-xs text-muted-foreground md:flex",
-                        )
-                        .children(
-                          // The flex gap spaces the caps, so the words beside them are trimmed.
-                          ...(beforeKeys === "" ? [] : [beforeKeys]),
-                          Kbd(h, [isMac ? "⌘" : "Ctrl", "Enter"]),
-                          ...(afterKeys === "" ? [] : [afterKeys]),
-                        ),
+                      h.p.class("ui-palette-hint").children(
+                        // The words keep their spaces, so the caps read apart from them as
+                        // inline text; a flex row drops spaces at its items' edges.
+                        ...(before === "" ? [] : [before]),
+                        Kbd(h, [isMac ? "⌘" : "Ctrl", "Enter"]),
+                        ...(after === "" ? [] : [after]),
+                      ),
                     ),
                 ),
             ),

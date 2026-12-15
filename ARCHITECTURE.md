@@ -6,7 +6,7 @@ jfalava's shared UI, one source of design for every site, CLI and app: the brand
 
 - `brand/` (`@jfalava/ui-brand`): the brand in plain CSS with no dependencies, plus a Tailwind v4 theme. `brand/tokens.css` is the single source of its values; `brand/tokens.json` and `brand/tailwind-merge.json` are generated from it by `brand/scripts/tokens.ts` for consumers that cannot read CSS. It also owns the fonts (`brand/fonts.css`, `brand/ttf/`). It depends on no other package here.
 - `astro/` (`@jfalava/ui-astro`): Nimbus docs components for Astro sites. `astro/nimbus/` is Cloudflare's Nimbus code, copied unchanged by `astro/scripts/sync-nimbus.ts` and never edited by hand; `astro/theme.css` is jfalava's own layer, which imports the brand's fonts and tokens and points Nimbus's theme at them. Depends on `brand/`.
-- `effect-ui/` (`@jfalava/ui-effect-ui`): web components for Effect UI apps, in `effect-ui/src/`: Omnibar search (`omnibar.ts`), the Vellum and Folio writers (`vellum.ts`, `folio.ts`, with `blocks.ts` and `history.ts`), Hotkeys (`hotkeys.ts`), the Ledger table (`ledger.ts`), Sidebar navigation (`sidebar.ts` with `effect-ui/sidebar.css`) and Toasts (`toast.ts` with `effect-ui/toast.css`). `effect-ui/src/parts.ts` holds the view functions they share, and `effect-ui/theme.css` is the Tailwind theme they are drawn with. Depends on `brand/`.
+- `effect-ui/` (`@jfalava/ui-effect-ui`): unstyled web components for Effect UI apps, in `effect-ui/src/`: Omnibar search (`omnibar.ts`) and the CommandPalette around it (`palette.ts`), the Vellum and Folio writers (`vellum.ts`, `folio.ts`, with `blocks.ts` and `history.ts`), Hotkeys (`hotkeys.ts`), the Ledger table (`ledger.ts`), the SettingsWindow (`settings.ts`), Sidebar navigation (`sidebar.ts`) and Toasts (`toast.ts`). Each part carries a `ui-*` class for the app's CSS; `effect-ui/src/parts.ts` holds the view functions they share, and `effect-ui/layout.css` is the only stylesheet, the layout they need to work. `effect-ui/reference/look-0.13.css` rebuilds their former look on those classes and is not published. Depends on no other package here.
 - `og/` (`@jfalava/ui-og`): share cards (OG images) for any site or framework. `og/src/index.ts` draws a 1200 × 630 PNG with Satori and resvg from the brand's tokens and fonts, `og/src/paths.ts` maps a page's address to its card, and `og/src/vite.ts` is the Vite plugin that emits the cards with a build's assets. Depends on `brand/`.
 - `effect-cli/` (`@jfalava/ui-effect-cli`): terminal UI for Effect CLIs, one module per export in `effect-cli/src/`: styles and glyphs (`style.ts`), OSC 7501 status (`status.ts`), progress, prompts, tables, help and Listr output. It reads nothing from the other packages.
 - `clap/` (`jfalava-ui-clap`, a crate on crates.io): terminal UI for clap CLIs, the Rust counterpart of `effect-cli/`. It takes `effect-cli/`'s glyph sets and status lines, and `clap/tests/parity.rs` fails when the two drift. Member of the root Cargo workspace in `Cargo.toml`.
@@ -14,9 +14,9 @@ jfalava's shared UI, one source of design for every site, CLI and app: the brand
 
 ```text
 brand/ ──► astro/
-   │  ├───► effect-ui/
    │  ├───► og/
    │  └───► rune/      (compile-time include of tokens and fonts)
+effect-ui/            (no dependency here; its reference look reads brand/)
 effect-cli/ ◄── parity ──► clap/
 ```
 

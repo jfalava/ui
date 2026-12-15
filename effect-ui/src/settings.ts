@@ -9,10 +9,10 @@ import type { IconData } from "./parts.ts";
 
 /**
  * SettingsWindow: settings in a window over the app, as Claude shows them. A title bar with a
- * close button, the sections listed down the left in groups split by a rule, and the open
- * section on the right, which scrolls on its own. On phones the sections become a row of tabs
- * across the top. The app owns whether the window is open and which section shows, and passes
- * that section's content as `children`.
+ * close button, the list of sections in groups split by a rule, and the open section. The app
+ * owns whether the window is open and which section shows, and passes that section's content as
+ * `children`; its CSS lays the window out, such as the list down the left on desktops and as a
+ * row of tabs across the top on phones.
  *
  * Children and slots are type parameters, never `View.Children<M>` annotations, so a section can
  * hold components that run Commands or read Queries.
@@ -66,16 +66,20 @@ const navItem = <M, Id extends string>(
 ) =>
   h.button
     .key(section.id)
+    .class("ui-settings-tab")
     .attrs({ type: "button", "aria-current": isActive ? "page" : undefined })
     .on("click", onSelect(section.id))
-    .class(
-      "m-0 box-border flex h-9 shrink-0 cursor-pointer items-center gap-2.5 rounded-md border-0 px-2.5 py-0 [font-family:inherit] text-sm whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/60 md:w-full",
-      isActive
-        ? "bg-nested font-medium text-foreground"
-        : "bg-transparent text-muted-foreground hover:bg-raised hover:text-foreground",
-    )
-    .children(Icon(h, section.icon, { className: "size-4", strokeWidth: 1.7 }), section.label);
+    .children(Icon(h, section.icon), section.label);
 
+/**
+ * Parts: `.ui-settings` (a `display: contents` wrapper), the Dialog's `.ui-settings-backdrop`,
+ * `.ui-settings-viewport` and `.ui-settings-popup` (the kit's `data-open`, `data-starting-style`
+ * and `data-ending-style`), `.ui-settings-head` with `h2.ui-settings-title` and
+ * `button.ui-settings-close`, `.ui-settings-body` around `nav.ui-settings-nav` (with
+ * `hr.ui-settings-rule` between groups and `button.ui-settings-tab`, `aria-current` on the open
+ * one) and `section.ui-settings-section` (`h3.ui-settings-heading`, then the children).
+ * `layout.css` fixes the backdrop and the viewport over the window.
+ */
 export const SettingsWindow = <M, Id extends string, C extends View.Children<M>>(
   h: Html.H<M>,
   config: SettingsWindowConfig<M, Id, C>,
@@ -93,59 +97,42 @@ export const SettingsWindow = <M, Id extends string, C extends View.Children<M>>
     },
     // The view needs one element even while the portal is closed.
     view: (dialog) =>
-      h.div.class("contents").children(
+      h.div.class("ui-settings").children(
         dialog.portal(h.div)?.children(
-          dialog.backdrop(h.div)?.class("fixed inset-0 z-50 bg-black/60"),
+          dialog.backdrop(h.div)?.class("ui-settings-backdrop"),
           dialog
             .viewport(h.div)
-            .class("fixed inset-0 z-50 flex items-center justify-center p-2 md:p-6")
+            .class("ui-settings-viewport")
             .children(
               dialog
                 .popup(h.div)
-                .class(
-                  "box-border flex h-[min(46rem,100%)] w-full max-w-4xl flex-col overflow-hidden rounded-xl bg-raised text-foreground outline-none inset-shadow-lit shadow-overlay",
-                )
+                .class("ui-settings-popup")
                 .children(
-                  h.div
-                    .class(
-                      "flex shrink-0 items-center justify-between border-b border-background/60 py-2 pr-2 pl-5",
-                    )
-                    .children(
-                      dialog.title(h.h2).class("m-0 text-base font-semibold").children(title),
-                      dialog
-                        .close(h.button)
-                        .attrs({ type: "button", "aria-label": labels.close(title) })
-                        .class(
-                          "m-0 inline-flex size-9 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent p-0 text-muted-foreground transition-colors outline-none hover:bg-nested hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60",
-                        )
-                        .children(Icon(h, Cancel01Icon, { className: "size-4.5" })),
-                    ),
-                  h.div.class("flex min-h-0 flex-1 flex-col md:flex-row").children(
+                  h.div.class("ui-settings-head").children(
+                    dialog.title(h.h2).class("ui-settings-title").children(title),
+                    dialog
+                      .close(h.button)
+                      .class("ui-settings-close")
+                      .attrs({ type: "button", "aria-label": labels.close(title) })
+                      .children(Icon(h, Cancel01Icon)),
+                  ),
+                  h.div.class("ui-settings-body").children(
                     h.nav
+                      .class("ui-settings-nav")
                       .attr("aria-label", labels.sections(title))
-                      .class(
-                        "flex shrink-0 gap-1 overflow-x-auto border-b border-background/60 p-2 md:w-56 md:flex-col md:overflow-x-visible md:overflow-y-auto md:border-r md:border-b-0 md:p-3",
-                      )
                       .children(
                         config.groups.flatMap((group, index) => [
-                          index > 0 &&
-                            h.hr
-                              .key(`rule-${index}`)
-                              .class(
-                                "m-0 hidden shrink-0 border-0 border-t border-background/60 md:mx-2.5 md:my-2 md:block",
-                              ),
+                          index > 0 && h.hr.key(`rule-${index}`).class("ui-settings-rule"),
                           ...group.map((section) =>
                             navItem(h, section, section.id === config.active, config.onSelect),
                           ),
                         ]),
                       ),
                     h.section
+                      .class("ui-settings-section")
                       .attr("aria-label", active?.label ?? title)
-                      .class("min-h-0 min-w-0 flex-1 overflow-y-auto px-5 pt-4 pb-8 md:px-7")
                       .children(
-                        h.h3
-                          .class("mt-0 mb-3 text-base font-semibold")
-                          .children(active?.label ?? ""),
+                        h.h3.class("ui-settings-heading").children(active?.label ?? ""),
                         config.children,
                       ),
                   ),
@@ -157,10 +144,11 @@ export const SettingsWindow = <M, Id extends string, C extends View.Children<M>>
 };
 
 /**
- * One setting: its label and a hint on the left, its control on the right, and a rule under it,
- * as the rows of Claude's settings. Where the two don't fit side by side, as on a phone, the
- * control moves under the label. Wrap a switch or checkbox in it with `as: "label"` so the
- * whole row toggles it.
+ * One setting: its label and a hint, then its control, as the rows of Claude's settings. Wrap a
+ * switch or checkbox in it with `as: "label"` so the whole row toggles it.
+ *
+ * Parts: `.ui-setting-row` (a `label` or `div`), `span.ui-setting-text` around
+ * `span.ui-setting-label` and `span.ui-setting-hint`, then the control.
  */
 export const SettingRow = <M, Control extends View.Children<M>[number]>(
   h: Html.H<M>,
@@ -173,18 +161,14 @@ export const SettingRow = <M, Control extends View.Children<M>[number]>(
   }>,
 ) =>
   (config.as === "label" ? h.label : h.div)
+    .class("ui-setting-row")
     .attr("id", config.id)
-    .class(
-      "flex min-h-14 flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-background/60 py-3 last:border-b-0",
-    )
     .children(
       h.span
-        .class("flex min-w-0 flex-[1_1_12rem] flex-col gap-0.5")
+        .class("ui-setting-text")
         .children(
-          h.span.class("text-sm font-medium").children(config.label),
-          config.hint === undefined
-            ? null
-            : h.span.class("text-xs text-muted-foreground").children(config.hint),
+          h.span.class("ui-setting-label").children(config.label),
+          config.hint === undefined ? null : h.span.class("ui-setting-hint").children(config.hint),
         ),
       config.control,
     );

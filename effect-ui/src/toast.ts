@@ -16,6 +16,12 @@ export const Toast = Data.taggedEnum<ToastRequest>();
 /**
  * Wrap the app once. Descendants send requests directly to Effect's ToastProvider.
  *
+ * Parts: `.ui-toast-host` (around the app), the viewport `.ui-toasts` (a popover in the top
+ * layer), and per toast `.ui-toast` (the kit's `data-type`, `data-limited`, `data-swiping`,
+ * `data-starting-style`, `data-ending-style`), `.ui-toast-icon`, `.ui-toast-content`,
+ * `strong.ui-toast-title`, `p.ui-toast-description`, `button.ui-toast-action` and
+ * `button.ui-toast-close`. `layout.css` places the viewport and hides limited toasts.
+ *
  * `action` gives a toast an icon button beside its close button, picked by its id or type;
  * `label` is the button's name and tooltip. The button's message goes to the component that
  * calls `Toasts`, and the button leaves the toast open: close it from a component below, which
@@ -48,20 +54,26 @@ export const Toasts = <M, R>(
                   Match.when("error", () => AlertCircleIcon),
                   Match.orElse(() => InformationCircleIcon),
                 ),
+                "ui-toast-icon",
               ),
-              p
-                .content({ element: h.div, toast })
-                .children(
-                  toast.title && p.title({ element: h.strong, toast }).children(toast.title),
-                  toast.description &&
-                    p
-                      .description({ element: h.p.attr("data-swipe-ignore", ""), toast })
-                      .children(toast.description),
-                ),
+              p.content({ element: h.div.class("ui-toast-content"), toast }).children(
+                toast.title &&
+                  p
+                    .title({ element: h.strong.class("ui-toast-title"), toast })
+                    .children(toast.title),
+                toast.description &&
+                  p
+                    .description({
+                      element: h.p.class("ui-toast-description").attr("data-swipe-ignore", ""),
+                      toast,
+                    })
+                    .children(toast.description),
+              ),
               action &&
                 p
                   .action({
                     element: h.button
+                      .class("ui-toast-action")
                       .attr("aria-label", action.label)
                       .attr("title", action.label)
                       .on("click", action.message),
@@ -69,7 +81,10 @@ export const Toasts = <M, R>(
                   })
                   .children(Icon(h, action.icon)),
               p
-                .close({ element: h.button.attr("aria-label", config.closeLabel), toast })
+                .close({
+                  element: h.button.class("ui-toast-close").attr("aria-label", config.closeLabel),
+                  toast,
+                })
                 .children(Icon(h, Cancel01Icon)),
             );
           }),

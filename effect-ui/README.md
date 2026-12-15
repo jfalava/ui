@@ -1,17 +1,17 @@
 # @jfalava/ui-effect-ui
 
 Web UI components for [Effect UI](https://ui.effect.website) apps (`effect/ui`, Effect 4.2 and
-later), first drawn for the tBC admin in Foldkit:
+later), first drawn for the tBC admin in Foldkit. They draw no look of their own: each part has a
+stable class and its state as attributes, for the app to style ([Styling](#styling)).
 
-- **Toasts** (`/toast`): import `@jfalava/ui-effect-ui/toast.css` and wrap the app with
-  `Toasts(h, { children, label, closeLabel })`. Send `RequestedAdd` to `ToastProvider`
+- **Toasts** (`/toast`): wrap the app with `Toasts(h, { children, label, closeLabel })`. Send `RequestedAdd` to `ToastProvider`
   from `effect/ui/kit` with a stable ID to replace feedback on repeat actions. `action` gives
   chosen toasts an icon button, drawn as the close button is, whose message goes to the
   component that draws `Toasts`.
-- **Sidebar** (`/sidebar`): grouped navigation with a collapsible desktop rail and an Effect
-  drawer on phones. Import `@jfalava/ui-effect-ui/sidebar.css` and use `auto minmax(0, 1fr)`
-  for the desktop grid. Use `SidebarLabel` inside your own links and footer controls. Supply
-  a group `href` when its heading links to a page. The app owns the rail and drawer state.
+- **Sidebar** (`/sidebar`): grouped navigation with a desktop panel that collapses to a rail,
+  and an Effect drawer for phones. Use `SidebarLabel` inside your own links and footer controls.
+  Supply a group `href` when its heading links to a page. The app owns the rail and drawer
+  state, and its CSS draws the rail and the breakpoint between panel and drawer.
 - **Omnibar** (`/omnibar`): the search bar for an app's header. On a page with its own search it
   is that page's search, with a scope chip, filter chips, typed conditions (`rating:e`, then
   Space) and a + Filter picker. Dropping the scope, or a page without a search, searches the
@@ -49,21 +49,80 @@ unstable while Effect UI is in preview, so expect this package to follow its bre
 
 ## Styling
 
-Classes are Tailwind CSS v4 utilities on @jfalava/ui-brand's tokens. Save is drawn in the brand's `success` colour. Import the theme after
-Tailwind, in place of `@jfalava/ui-brand/tailwind.css`:
+The blocks draw no look of their own and need no Tailwind. Every part carries a stable
+`ui-*` class, and its state is an ARIA attribute it already needs (`aria-selected`,
+`aria-pressed`, `aria-current`, `aria-expanded`, `aria-sort`, `aria-invalid`, `disabled`) or a
+`data-*` attribute, so an app styles them with plain CSS on its own scale, or with Tailwind's
+`@apply`:
 
 ```css
-@import "tailwindcss";
-@import "@jfalava/ui-effect-ui/theme.css";
+.ui-omnibar-row { display: flex; align-items: center; gap: 0.5rem; min-height: 2.25rem; }
+.ui-omnibar-row[aria-selected="true"] { background: var(--nested); }
 ```
 
-It adds the surface steps the components use (`surface`, `raised`, `nested`, `faint`), the lit
-panel edge on dark (`inset-shadow-lit`) and `shadow-overlay`, and points Tailwind at the
-package's `dist` so their classes are generated.
+Icons are 1em square by their attributes, which any CSS overrides; their stroke widths follow a
+`stroke-width` rule on their shapes (`.ui-side-label svg * { stroke-width: 1.7 }`). The Effect
+kit's own parts keep their attributes too, such as `data-starting-style`, `data-ending-style` and
+`data-swiping`. Ledger columns and rows, `ToolButton` and `ToolLink` still take the app's
+`className`.
 
-The Omnibar does not need Tailwind's preflight: its controls carry the reset preflight would give
-them, so a site that loads only Tailwind's theme and utilities draws it the same. It takes its
-font family and line height from the page.
+### layout.css
+
+The one stylesheet, `@jfalava/ui-effect-ui/layout.css`, holds only the layout the blocks need
+to work: the `display: contents` wrappers, the dialogs' and the drawer's fixed layers, the toast
+popover's place along the bottom without the browser's frame, limited toasts hidden, the
+omnibar's dropdown and its press-outside catcher, and the movement of a swipe. It sets no
+colours, fonts or sizes, and every rule is inside `:where()` in the `ui-effect-ui` cascade
+layer. The layer has to come before the app's own, so import it before anything that declares
+layers, Tailwind included, or name it first:
+
+```css
+@import "@jfalava/ui-effect-ui/layout.css";
+@import "tailwindcss";
+/* or: @layer ui-effect-ui, theme, base, components, utilities; */
+```
+
+Labels only screen readers hear are hidden inline, as the kit hides its live regions, so they
+need no stylesheet.
+
+### Parts
+
+| Block | Parts | State |
+| --- | --- | --- |
+| Toasts | `.ui-toast-host`, `.ui-toasts` (the viewport), `.ui-toast`, `.ui-toast-icon`, `.ui-toast-content`, `.ui-toast-title`, `.ui-toast-description`, `.ui-toast-action`, `.ui-toast-close` | the kit's `data-type`, `data-limited`, `data-swiping`, `data-starting-style`, `data-ending-style` on `.ui-toast` |
+| Sidebar | `.ui-side-layout`, `aside.ui-side`, `.ui-side-panel`, `.ui-side-head`, `.ui-side-toggle`, `.ui-side-close`, `.ui-side-nav`, `.ui-side-group`, `.ui-side-heading`, `.ui-side-label`, `.ui-side-foot`, `.ui-side-backdrop`, `.ui-side-drawer` | `data-rail` and `data-rail-settling` on `.ui-side`; `aria-current` on links and linked headings; `aria-expanded` on the toggle |
+| Omnibar | `.ui-omnibar`, `.ui-omnibar-field`, `.ui-omnibar-icon`, `.ui-omnibar-chip`, `.ui-omnibar-chip-remove`, `.ui-omnibar-input`, `.ui-omnibar-slash`, `.ui-omnibar-filter`, `.ui-omnibar-dismiss`, `.ui-omnibar-list`, `.ui-omnibar-section`, `.ui-omnibar-row`, `.ui-omnibar-lead`, `.ui-omnibar-row-text`, `.ui-omnibar-row-label`, `.ui-omnibar-row-meta`, `.ui-omnibar-empty`, `.ui-omnibar-keys`, `.ui-omnibar-picker` (with `-picker-head`, `-picker-title`, `-picker-close`, `-picker-hint`), `.ui-omnibar-groups`, `.ui-omnibar-options`, `.ui-omnibar-option`, `.ui-omnibar-option-tick`, `.ui-omnibar-option-key`; `TonePill`'s `.ui-pill` | `data-big` on `.ui-omnibar`; `data-scope` on the scope chip; `aria-selected` on rows; `data-lead` (`page`, `action`, `record`, `search`, `condition`, `thumb`); `aria-expanded` on the filter button; `aria-pressed` on groups and options; `data-tone` on pills |
+| CommandPalette | `.ui-palette`, `.ui-palette-backdrop`, `.ui-palette-viewport`, `.ui-palette-popup`, `.ui-palette-hint`, and the big Omnibar | `.ui-omnibar[data-big]`; the kit's dialog attributes |
+| SettingsWindow | `.ui-settings`, `.ui-settings-backdrop`, `.ui-settings-viewport`, `.ui-settings-popup`, `.ui-settings-head`, `.ui-settings-title`, `.ui-settings-close`, `.ui-settings-body`, `.ui-settings-nav`, `.ui-settings-rule`, `.ui-settings-tab`, `.ui-settings-section`, `.ui-settings-heading`; `SettingRow`'s `.ui-setting-row`, `.ui-setting-text`, `.ui-setting-label`, `.ui-setting-hint` | `aria-current` on the open tab |
+| Ledger | `.ui-ledger` (with `className`), `.ui-ledger-table`, `.ui-ledger-heading`, `.ui-ledger-sort`, `.ui-ledger-sort-icon`, `.ui-ledger-row` (with `rowClass`), `.ui-ledger-cell`, `.ui-ledger-empty`, `.ui-ledger-handle-heading`, `.ui-ledger-handle-cell`, `.ui-ledger-handle` | `aria-sort` and `data-align` on headings, `data-align` on cells; the kit's `data-moving` and `data-drop-position` on rows, `data-moving` and `data-disabled` on handles |
+| Folio | `.ui-folio` (the form), `.ui-folio-body`, `.ui-folio-bar`, `.ui-folio-back`, `.ui-folio-tool` (`ToolButton`, `ToolLink` and Save), `.ui-folio-tool-icon`, `.ui-folio-tool-text`, `.ui-folio-save`, `.ui-folio-edited`, `.ui-folio-tray`, `.ui-folio-spacer`, `.ui-folio-segmented`, `.ui-folio-phone-bar`, `.ui-folio-phone-actions`, `.ui-folio-cancel`, `.ui-folio-phone-save`, `.ui-folio-document`, `.ui-folio-title`, `.ui-folio-title-input`, `.ui-folio-lead`, `.ui-folio-lead-input`, `.ui-folio-fields`, `.ui-folio-fields-title`, `.ui-folio-field`, `.ui-folio-label`, `.ui-folio-input`, `.ui-folio-description`, `.ui-folio-error`, `.ui-folio-settings` (with `-settings-head`, `-settings-title`, `-settings-close`, `-settings-panel`), `.ui-folio-discard` (with `-backdrop`, `-viewport`, `-popup`, `-title`, `-description`, `-actions`, `-keep`, `-confirm`) | `data-writing` on the form; `data-settings` on the body; `aria-pressed` and `disabled` on tools; `data-saving` on Save; `aria-invalid` and `data-mono` on inputs |
+| Vellum | `.ui-vellum`, `.ui-vellum-blocks`, `.ui-vellum-item`, `.ui-vellum-gutter`, `.ui-vellum-handle`, `.ui-vellum-insert`, `.ui-vellum-block`, `.ui-vellum-rendered`, `.ui-vellum-editor`, `.ui-vellum-toolbar`, `.ui-vellum-kinds`, `.ui-vellum-toolbar-spacer`, `.ui-vellum-remove`, `.ui-vellum-done`, `.ui-vellum-input`, `.ui-vellum-hint`, `.ui-vellum-error`, `.ui-vellum-source`, `.ui-vellum-source-actions`, `.ui-vellum-add`, `.ui-vellum-add-label`, `.ui-vellum-add-kind`, `.ui-vellum-toggle` | `data-source` on `.ui-vellum`; `aria-pressed` on kinds and the toggle; the kit's `data-moving` and `data-drop-position` on items |
+| Shared | `Kbd`'s `.ui-kbd` and `.ui-kbd-key`, `ShortcutHint`'s `.ui-shortcut-hint`, segmented controls' `.ui-segment` (the omnibar's groups, `Segmented`, Vellum's kinds) | `data-tone` (`muted`, `onFill`) on `.ui-kbd`; `aria-pressed` on segments |
+
+### What an app has to style
+
+With `layout.css` alone every block works, but reads as unstyled HTML. Before it is usable, an
+app gives:
+
+- **A surface to everything that floats**: the omnibar's list and picker, the palette's, the
+  settings window's and the discard dialog's popups and backdrops, toasts and the sidebar
+  drawer. They are transparent, so the page shows through them.
+- **Layout inside composite parts**: omnibar rows, chips and pills, setting rows, sidebar
+  labels, toasts and the Folio bar are inline runs of text until they get flex or grid and
+  gaps.
+- **Visible state**: the highlighted row (`[aria-selected="true"]`), pressed segments and
+  options (`[aria-pressed="true"]`), the current page (`[aria-current="page"]`), the sorted
+  column (`[aria-sort]`), numbers lined up (`[data-align="end"]`), a field's error
+  (`[aria-invalid]`) and a moving row or block (`[data-moving]`, `[data-drop-position]`).
+- **What depends on the viewport**: the rail (`.ui-side[data-rail]` narrows nothing by itself),
+  hiding `.ui-side` where the drawer takes over, the drawer's width, the toast viewport's width,
+  Folio's phone bar against the bar's Save, the settings panel and window on phones, Vellum's
+  gutter, and where key caps and shortcut hints show.
+
+`reference/look-0.13.css` in this repository rebuilds the look 0.13.0 drew on these hooks: each
+part with the Tailwind utilities it used to carry, which an app on Tailwind can import and one in
+plain CSS can read the values from. With `layout.css` it draws the blocks as 0.13.0 did. It is
+not in the package.
 
 ## Languages
 
@@ -248,9 +307,9 @@ subscriptions: (model) => [
 Bindings stay quiet inside inputs unless `whileTyping: "Allow"`, call `preventDefault` unless told
 not to, and leave the event to other listeners. `commandBindings` binds an app command on both
 Ctrl+Alt and Ctrl+⌘, so a habit from either platform works; `commandChord` is the local one to
-show. `ShortcutHint(h, chord)` draws the chord's caps beside a label from `lg` (or `xl`), hidden
-from assistive tech, which reads the control's `aria-keyshortcuts` (`resolveMod(chord)`);
-`labelOf` is the same chord as text, for a tooltip.
+show. `ShortcutHint(h, chord)` draws the chord's caps beside a label, hidden from assistive tech,
+which reads the control's `aria-keyshortcuts` (`resolveMod(chord)`); hide `.ui-shortcut-hint`
+where there is no keyboard. `labelOf` is the same chord as text, for a tooltip.
 
 ## CommandPalette
 
@@ -355,5 +414,5 @@ Ledger(h, {
 ```
 
 Headings carry `aria-sort`, and the column marked `isRowHeader` names each row for screen
-readers. The table scrolls sideways in its own box when it is wider than its container. The
-handles announce each move in English unless `reorder.announce` writes the sentence.
+readers. Give `.ui-ledger` `overflow-x: auto` for a table that scrolls sideways in its own box.
+The handles announce each move in English unless `reorder.announce` writes the sentence.

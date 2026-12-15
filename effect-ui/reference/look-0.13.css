@@ -1,0 +1,1009 @@
+/*
+ * The look @jfalava/ui-effect-ui drew up to 0.13.0, rebuilt on 0.14's part classes: a reference to
+ * port into an app's own CSS, not part of the package. Each rule names a part and applies the
+ * Tailwind CSS v4 utilities 0.13.0 put on that element, so an app on Tailwind can import it as it
+ * is, and one in plain CSS can read off the values (Tailwind's spacing step is 0.25rem; `text-sm`
+ * is 0.875rem on a 1.25rem line, `text-xs` 0.75rem on 1rem, `rounded-md` 0.375rem, `rounded-lg`
+ * 0.5rem, `rounded-xl` 0.75rem).
+ *
+ *   @import "@jfalava/ui-effect-ui/layout.css";
+ *   @import "tailwindcss";
+ *   @import "./look-0.13.css";
+ *
+ * layout.css comes first so its layer comes before Tailwind's, and every rule here wins over it.
+ *
+ * It reads @jfalava/ui-brand's Tailwind theme and adds the surface steps 0.13.0's theme.css did.
+ * Everything is in Tailwind's `components` layer, under the app's utilities.
+ */
+
+@import "@jfalava/ui-brand/tailwind.css";
+
+/* Surfaces step up from the page by mixing toward the text colour, so they go the right way in
+ * both modes: `surface` (a field, a card), `raised` (a popover, a chip), `nested` (a selection
+ * inside either). `faint` is text quieter than muted. On dark, panels get a lit edge. */
+:root,
+.dark,
+[data-mode="dark"] {
+  --surface: color-mix(in oklab, var(--background), var(--foreground) 4%);
+  --raised: color-mix(in oklab, var(--surface), var(--foreground) 7%);
+  --nested: color-mix(in oklab, var(--surface), var(--foreground) 13%);
+  --faint: color-mix(in oklab, var(--muted-foreground) 82%, var(--background));
+}
+:root {
+  --lit-top: transparent;
+  --lit-bottom: transparent;
+  --lit-ring: transparent;
+  --overlay-shadow: rgb(0 0 0 / 0.14);
+}
+.dark,
+[data-mode="dark"] {
+  --lit-top: oklch(1 0 0 / 10%);
+  --lit-bottom: oklch(0 0 0 / 40%);
+  --lit-ring: oklch(1 0 0 / 5%);
+  --overlay-shadow: rgb(0 0 0 / 0.7);
+}
+@theme inline {
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-nested: var(--nested);
+  --color-faint: var(--faint);
+  --inset-shadow-lit:
+    inset 0 1px 0 0 var(--lit-top), inset 0 -1px 0 0 var(--lit-bottom),
+    inset 0 0 0 1px var(--lit-ring);
+  --shadow-overlay: 0 16px 40px var(--overlay-shadow);
+}
+
+@layer components {
+  /* SHARED PARTS ---------------------------------------------------------------------------- */
+
+  .ui-kbd {
+    @apply inline-flex items-center gap-0.5;
+  }
+  .ui-kbd-key {
+    @apply box-border inline-flex h-5 min-w-5 items-center justify-center rounded-sm px-1 text-xs font-medium;
+  }
+  .ui-kbd[data-tone="muted"] .ui-kbd-key {
+    @apply bg-nested text-muted-foreground;
+  }
+  .ui-kbd[data-tone="onFill"] .ui-kbd-key {
+    @apply bg-current/15;
+  }
+  /* Below `lg` there is no keyboard to use a shortcut with. */
+  .ui-shortcut-hint {
+    @apply hidden lg:contents;
+  }
+
+  /* A segment of a segmented control: the omnibar's condition groups, Folio's Segmented and
+   * Vellum's block kinds. */
+  .ui-segment {
+    @apply m-0 h-7 rounded-md border-0 bg-transparent px-3 py-0 [font-family:inherit] text-[0.8125rem] leading-[inherit] font-medium text-muted-foreground transition-colors hover:bg-raised hover:text-foreground;
+  }
+  .ui-segment[aria-pressed="true"] {
+    @apply bg-nested text-foreground;
+  }
+
+  .ui-pill {
+    @apply h-5 shrink-0 rounded-[5px] px-1.5 text-xs leading-5;
+  }
+  .ui-pill[data-tone="plain"] {
+    @apply bg-nested text-muted-foreground;
+  }
+  .ui-pill[data-tone="red"] {
+    @apply bg-[#f87171]/15 text-[#b91c1c] dark:text-[#fca5a5];
+  }
+  .ui-pill[data-tone="orange"] {
+    @apply bg-[#fb923c]/15 text-[#c2410c] dark:text-[#fdba74];
+  }
+  .ui-pill[data-tone="green"] {
+    @apply bg-[#4ade80]/15 text-[#15803d] dark:text-[#86efac];
+  }
+  .ui-pill[data-tone="blue"] {
+    @apply bg-[#60a5fa]/15 text-[#1d4ed8] dark:text-[#93c5fd];
+  }
+  .ui-pill[data-tone="purple"] {
+    @apply bg-[#c084fc]/15 text-[#7e22ce] dark:text-[#d8b4fe];
+  }
+
+  /* TOASTS ---------------------------------------------------------------------------------- */
+
+  .ui-toasts {
+    inset: auto 0 max(1rem, env(safe-area-inset-bottom));
+    margin: 0 auto;
+    width: min(26rem, 100% - 2rem);
+    color: var(--foreground);
+  }
+  .ui-toasts:popover-open {
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 0.5rem;
+    align-items: center;
+  }
+  .ui-toast {
+    box-sizing: border-box;
+    display: grid;
+    /* Icon and text, then an action when there is one, and the close button. */
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-auto-flow: column;
+    align-items: center;
+    gap: 0.625rem;
+    max-width: 100%;
+    padding: 0.375rem 0.375rem 0.375rem 1rem;
+    border-radius: 0.875rem;
+    background: var(--raised);
+    box-shadow:
+      0 8px 24px var(--overlay-shadow),
+      var(--inset-shadow-lit);
+    font-size: 0.875rem;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+  .ui-toast svg {
+    @apply size-5 shrink-0;
+  }
+  .ui-toast-icon {
+    color: var(--primary);
+  }
+  .ui-toast[data-type="error"] .ui-toast-icon {
+    color: var(--destructive, currentColor);
+  }
+  .ui-toast-title {
+    font-weight: 500;
+  }
+  .ui-toast-description {
+    margin: 0.375rem 0;
+    max-height: 24dvh;
+    overflow: auto;
+    user-select: all;
+    color: var(--muted-foreground);
+  }
+  .ui-toast-action,
+  .ui-toast-close {
+    display: grid;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    padding: 0;
+    border: none;
+    background: transparent;
+    /* The toast's corner less its padding, as the sidebar's buttons are rounded. */
+    border-radius: 0.5rem;
+    color: var(--muted-foreground);
+    cursor: pointer;
+  }
+  :is(.ui-toast-action, .ui-toast-close):hover {
+    background: var(--nested);
+    color: var(--foreground);
+  }
+  .ui-toast :focus-visible {
+    outline: 2px solid var(--ring);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .ui-toast {
+      transition:
+        opacity 150ms,
+        translate 150ms;
+    }
+    .ui-toast:is([data-starting-style], [data-ending-style]) {
+      opacity: 0;
+      translate: var(--toast-swipe-movement-x, 0px) 0.5rem;
+    }
+  }
+
+  /* SIDEBAR --------------------------------------------------------------------------------- */
+  /* Place the layout in an `auto minmax(0, 1fr)` grid. */
+
+  .ui-side {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    width: 16.5rem;
+    height: 100dvh;
+    padding: 0.5rem;
+    box-sizing: border-box;
+  }
+  .ui-side-panel {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    overflow: hidden;
+    background: var(--surface);
+    border-radius: 0.8125rem;
+    box-shadow: var(--inset-shadow-lit);
+    color: var(--foreground);
+    font-size: 0.875rem;
+    line-height: 1.35;
+  }
+  .ui-side-panel a {
+    text-decoration: none;
+  }
+  .ui-side-panel button {
+    cursor: pointer;
+    border: 0;
+    padding: 0;
+    background: var(--surface);
+    font: inherit;
+  }
+  .ui-side-panel :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+  }
+  .ui-side-head,
+  .ui-side-head a,
+  .ui-side-label,
+  .ui-side-heading {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    white-space: nowrap;
+  }
+  .ui-side-head {
+    flex: none;
+    height: 4rem;
+    justify-content: space-between;
+    padding: 0 0.6875rem 0 0.8125rem;
+    gap: 0.375rem;
+  }
+  .ui-side-head a {
+    gap: 0.5625rem;
+    overflow: hidden;
+  }
+  .ui-side-head img {
+    width: 2rem;
+    height: 2rem;
+    flex: none;
+  }
+  :is(.ui-side-toggle, .ui-side-close) {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 0.5rem;
+    color: var(--muted-foreground);
+  }
+  .ui-side-nav {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    scrollbar-width: none;
+    overscroll-behavior: contain;
+    padding: 0 0.5625rem 0.75rem;
+  }
+  .ui-side-heading {
+    position: relative;
+    justify-content: space-between;
+    height: 1.875rem;
+    margin: 0.5rem 0 0;
+    padding: 0 0.6875rem;
+    color: var(--muted-foreground);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.055em;
+    border-radius: 0.4375rem;
+  }
+  .ui-side-heading svg {
+    flex: none;
+    width: 0.875rem;
+    height: 0.875rem;
+  }
+  .ui-side-panel :is(.ui-side-nav a, .ui-side-foot a, .ui-side-foot button) {
+    display: flex;
+    width: 100%;
+    box-sizing: border-box;
+  }
+  .ui-side-label {
+    width: 100%;
+    box-sizing: border-box;
+    position: relative;
+    min-height: 2.25rem;
+    gap: 0.6875rem;
+    padding: 0 0.6875rem;
+    color: color-mix(in oklab, var(--muted-foreground), var(--foreground) 25%);
+    border-radius: 0.4375rem;
+  }
+  .ui-side-label svg,
+  :is(.ui-side-toggle, .ui-side-close) svg {
+    flex: none;
+    width: 1.125rem;
+    height: 1.125rem;
+  }
+  .ui-side-label svg * {
+    stroke-width: 1.7;
+  }
+  .ui-side-label span,
+  .ui-side-heading span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  :is(.ui-side-toggle, .ui-side-close):hover,
+  a.ui-side-heading:hover,
+  :is(a, button):is(:hover, [data-popup-open]) > .ui-side-label {
+    background: var(--raised);
+    color: var(--foreground);
+  }
+  .ui-side-panel .ui-side-heading[aria-current="page"],
+  .ui-side-panel [aria-current="page"] > .ui-side-label {
+    background: var(--nested);
+    color: var(--foreground);
+    font-weight: 600;
+  }
+  [aria-current="page"] > .ui-side-label::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    width: 3px;
+    height: 1rem;
+    border-radius: 3px;
+    background: currentColor;
+  }
+  .ui-side-foot {
+    flex: none;
+    margin: 0 0.5625rem;
+    border-top: 1px solid var(--nested);
+    padding: 0.375rem 0;
+  }
+
+  /* The rail: keep the rows under the pointer as the panel unfolds over the page on hover or
+   * focus. The root flag lets an app collapse it before hydration. */
+  :is(.ui-side[data-rail], :root[data-rail] .ui-side) {
+    width: 4.625rem;
+    & .ui-side-panel {
+      position: absolute;
+      inset: 0.5rem auto 0.5rem 0.5rem;
+      height: auto;
+      width: 3.625rem;
+    }
+    & .ui-side-heading {
+      height: 1.5rem;
+      margin: 0;
+    }
+    &:not(:hover:not([data-rail-settling]), :has(:focus-visible, [data-popup-open])) {
+      & .ui-side-head {
+        justify-content: center;
+        padding: 0;
+        gap: 0;
+      }
+      & .ui-side-head a {
+        width: 0;
+      }
+      & .ui-side-label span,
+      & .ui-side-heading > * {
+        opacity: 0;
+      }
+      & .ui-side-heading::after {
+        content: "";
+        position: absolute;
+        inset-inline: 0.625rem;
+        height: 1px;
+        background: var(--nested);
+      }
+    }
+    &:is(:hover:not([data-rail-settling]), :has(:focus-visible, [data-popup-open])) .ui-side-panel {
+      width: 15.5rem;
+      box-shadow:
+        0 1rem 2.5rem var(--overlay-shadow),
+        var(--inset-shadow-lit);
+    }
+  }
+  .ui-side-backdrop {
+    background: color-mix(in oklab, var(--background) 60%, transparent);
+    backdrop-filter: blur(4px);
+  }
+  .ui-side-drawer {
+    width: min(18.5rem, 88vw);
+    padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
+    background: var(--background);
+    border-radius: 0 1rem 1rem 0;
+    box-shadow: 0 1rem 2.5rem var(--overlay-shadow);
+    outline: none;
+  }
+  .ui-side-drawer .ui-side-panel {
+    background: transparent;
+    box-shadow: none;
+    font-size: 0.9375rem;
+  }
+  .ui-side-drawer button {
+    background: var(--background);
+  }
+  .ui-side-drawer :is(.ui-side-label, a.ui-side-heading, .ui-side-close) {
+    min-height: 2.75rem;
+  }
+  .ui-side-drawer .ui-side-close {
+    width: 2.75rem;
+  }
+  /* Phones get the drawer instead. */
+  @media (width < 48rem) {
+    .ui-side {
+      display: none;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .ui-side-panel {
+      transition: width 150ms ease;
+    }
+    .ui-side-drawer {
+      transition: transform 150ms ease;
+    }
+    .ui-side-drawer:is([data-starting-style], [data-ending-style]) {
+      transform: translateX(-100%);
+    }
+  }
+  /* The nav's edges fade while it scrolls past them. */
+  @supports (animation-timeline: scroll()) {
+    .ui-side-nav {
+      mask-image: linear-gradient(
+        to bottom,
+        transparent,
+        #000 var(--ui-side-fade-top),
+        #000 calc(100% - var(--ui-side-fade-bottom)),
+        transparent
+      );
+      animation:
+        ui-side-fade-top linear both,
+        ui-side-fade-bottom linear both;
+      animation-timeline: scroll(self), scroll(self);
+      animation-range:
+        0 2rem,
+        calc(100% - 2rem) 100%;
+    }
+  }
+
+  /* OMNIBAR --------------------------------------------------------------------------------- */
+
+  .ui-omnibar {
+    @apply min-w-0 flex-1;
+  }
+  .ui-omnibar:not([data-big]) {
+    @apply max-w-3xl;
+  }
+  /* A big bar in a box of capped height, such as the palette's, scrolls only its results. */
+  .ui-omnibar[data-big] {
+    @apply flex min-h-0 flex-col;
+  }
+  .ui-omnibar-field {
+    @apply box-border flex min-h-9 min-w-0 flex-wrap items-center gap-1.5 rounded-lg bg-surface py-1 pr-1 pl-3 focus-within:ring-2 focus-within:ring-ring/50;
+  }
+  .ui-omnibar[data-big] > .ui-omnibar-field {
+    @apply min-h-14 py-1.5 pr-1.5;
+  }
+  .ui-omnibar-icon {
+    @apply size-[18px] shrink-0 text-muted-foreground;
+  }
+  .ui-omnibar-chip {
+    @apply flex h-7 shrink-0 items-center gap-1 rounded-md bg-nested pr-1 pl-2 text-[0.8125rem] font-medium;
+  }
+  .ui-omnibar-chip[data-scope] {
+    @apply bg-raised;
+  }
+  .ui-omnibar-chip-remove {
+    @apply m-0 grid size-5 place-items-center rounded-sm border-0 bg-foreground/10 p-0 text-inherit hover:bg-foreground/20;
+  }
+  .ui-omnibar-chip-remove svg {
+    @apply size-5 shrink-0;
+  }
+  .ui-omnibar-input {
+    @apply m-0 h-7 min-w-24 flex-1 border-0 bg-transparent p-0 [font-family:inherit] text-sm text-inherit outline-none placeholder:text-faint placeholder:opacity-100 [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:appearance-none;
+  }
+  .ui-omnibar[data-big] .ui-omnibar-input {
+    @apply text-base;
+  }
+  .ui-omnibar-slash {
+    @apply hidden lg:contents;
+  }
+  .ui-omnibar-filter {
+    @apply m-0 box-border flex h-7 shrink-0 items-center gap-1.5 rounded-md border-0 bg-raised px-2.5 py-0 [font-family:inherit] text-[0.8125rem] leading-[inherit] font-medium text-inherit hover:bg-nested;
+  }
+  .ui-omnibar-filter[aria-expanded="true"] {
+    @apply bg-nested;
+  }
+  .ui-omnibar-filter svg {
+    @apply size-5 shrink-0;
+  }
+  .ui-omnibar:not([data-big]) > .ui-omnibar-list {
+    @apply mt-1.5 box-border max-h-[min(32rem,70dvh)] overflow-y-auto rounded-xl bg-raised p-1.5 inset-shadow-lit shadow-overlay;
+  }
+  .ui-omnibar[data-big] > .ui-omnibar-list {
+    @apply mt-3 box-border min-h-0 overflow-y-auto rounded-xl bg-surface p-1.5 inset-shadow-lit;
+  }
+  .ui-omnibar-section {
+    @apply m-0 px-2.5 pt-2.5 pb-1 text-xs font-medium text-faint;
+  }
+  .ui-omnibar-row {
+    @apply m-0 box-border flex min-h-11 w-full items-center gap-2.5 rounded-md border-0 bg-transparent px-2 py-0 text-left [font-family:inherit] text-sm text-inherit;
+  }
+  .ui-omnibar-row[aria-selected="true"] {
+    @apply bg-nested;
+  }
+  .ui-omnibar-lead {
+    @apply size-8 shrink-0 rounded-md bg-nested;
+  }
+  span.ui-omnibar-lead {
+    @apply grid place-items-center text-muted-foreground;
+  }
+  img.ui-omnibar-lead {
+    @apply object-cover;
+  }
+  .ui-omnibar-lead svg {
+    @apply size-5 shrink-0;
+  }
+  .ui-omnibar-row-text {
+    @apply flex min-w-0 flex-1 items-center gap-2;
+  }
+  .ui-omnibar-row-label {
+    @apply truncate;
+  }
+  .ui-omnibar-row-meta {
+    @apply hidden max-w-[40%] shrink-0 truncate text-xs text-faint sm:block;
+  }
+  .ui-omnibar-empty {
+    @apply m-0 px-2.5 py-3 text-sm text-muted-foreground;
+  }
+  .ui-omnibar-keys {
+    @apply mx-0 mt-1 mb-0 hidden border-t border-background/60 px-2.5 pt-2 pb-1 text-xs text-muted-foreground md:block;
+  }
+  .ui-omnibar-picker {
+    @apply mt-1.5 w-[min(25rem,calc(100vw-1.5rem))] rounded-xl bg-raised inset-shadow-lit shadow-overlay;
+  }
+  .ui-omnibar-picker-head {
+    @apply flex items-center justify-between gap-2 px-3 pt-3;
+  }
+  .ui-omnibar-picker-title {
+    @apply m-0 text-sm font-semibold;
+  }
+  .ui-omnibar-picker-close {
+    @apply m-0 grid size-8 place-items-center rounded-md border-0 bg-nested p-0 text-inherit hover:text-foreground;
+  }
+  .ui-omnibar-picker-close svg {
+    @apply size-5 shrink-0;
+  }
+  .ui-omnibar-groups {
+    @apply flex flex-wrap gap-1 px-3 pt-2.5 pb-2;
+  }
+  .ui-omnibar-options {
+    @apply max-h-80 overflow-y-auto border-t border-background/60 p-1.5;
+  }
+  .ui-omnibar-option {
+    @apply m-0 box-border flex min-h-10 w-full items-center gap-2.5 rounded-md border-0 bg-transparent px-2.5 py-0 text-left [font-family:inherit] text-sm text-inherit hover:bg-nested;
+  }
+  .ui-omnibar-option-tick {
+    @apply size-5 shrink-0;
+  }
+  .ui-omnibar-option-key {
+    @apply ml-auto font-mono text-xs text-faint;
+  }
+  .ui-omnibar-picker-hint {
+    @apply m-0 border-t border-background/60 px-3 py-2.5 text-xs text-muted-foreground;
+  }
+
+  /* COMMAND PALETTE ------------------------------------------------------------------------- */
+
+  .ui-palette-backdrop {
+    @apply bg-black/60;
+  }
+  .ui-palette-viewport {
+    @apply flex items-start justify-center px-4 pt-[12vh];
+  }
+  .ui-palette-popup {
+    @apply box-border flex max-h-[76vh] w-full max-w-2xl flex-col rounded-xl bg-raised p-2 outline-none inset-shadow-lit shadow-overlay;
+  }
+  .ui-palette-hint {
+    @apply m-0 hidden items-center gap-1.5 px-2.5 pt-2 pb-0.5 text-xs text-muted-foreground md:flex;
+  }
+
+  /* SETTINGS WINDOW ------------------------------------------------------------------------- */
+  /* The sections down the left from `md`, a row of tabs across the top below it. */
+
+  .ui-settings-backdrop {
+    @apply bg-black/60;
+  }
+  .ui-settings-viewport {
+    @apply flex items-center justify-center p-2 md:p-6;
+  }
+  .ui-settings-popup {
+    @apply box-border flex h-[min(46rem,100%)] w-full max-w-4xl flex-col overflow-hidden rounded-xl bg-raised text-foreground outline-none inset-shadow-lit shadow-overlay;
+  }
+  .ui-settings-head {
+    @apply flex shrink-0 items-center justify-between border-b border-background/60 py-2 pr-2 pl-5;
+  }
+  .ui-settings-title {
+    @apply m-0 text-base font-semibold;
+  }
+  .ui-settings-close {
+    @apply m-0 inline-flex size-9 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent p-0 text-muted-foreground transition-colors outline-none hover:bg-nested hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60;
+  }
+  .ui-settings-close svg {
+    @apply size-5 shrink-0;
+  }
+  .ui-settings-body {
+    @apply flex min-h-0 flex-1 flex-col md:flex-row;
+  }
+  .ui-settings-nav {
+    @apply flex shrink-0 gap-1 overflow-x-auto border-b border-background/60 p-2 md:w-56 md:flex-col md:overflow-x-visible md:overflow-y-auto md:border-r md:border-b-0 md:p-3;
+  }
+  .ui-settings-rule {
+    @apply m-0 hidden shrink-0 border-0 border-t border-background/60 md:mx-2.5 md:my-2 md:block;
+  }
+  .ui-settings-tab {
+    @apply m-0 box-border flex h-9 shrink-0 cursor-pointer items-center gap-2.5 rounded-md border-0 bg-transparent px-2.5 py-0 [font-family:inherit] text-sm whitespace-nowrap text-muted-foreground transition-colors outline-none hover:bg-raised hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 md:w-full;
+  }
+  .ui-settings-tab[aria-current="page"] {
+    @apply bg-nested font-medium text-foreground;
+  }
+  .ui-settings-tab svg {
+    @apply size-5 shrink-0;
+  }
+  .ui-settings-tab svg * {
+    stroke-width: 1.7;
+  }
+  .ui-settings-section {
+    @apply min-h-0 min-w-0 flex-1 overflow-y-auto px-5 pt-4 pb-8 md:px-7;
+  }
+  .ui-settings-heading {
+    @apply mt-0 mb-3 text-base font-semibold;
+  }
+  .ui-setting-row {
+    @apply flex min-h-14 flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-background/60 py-3 last:border-b-0;
+  }
+  .ui-setting-text {
+    @apply flex min-w-0 flex-[1_1_12rem] flex-col gap-0.5;
+  }
+  .ui-setting-label {
+    @apply text-sm font-medium;
+  }
+  .ui-setting-hint {
+    @apply text-xs text-muted-foreground;
+  }
+
+  /* LEDGER ---------------------------------------------------------------------------------- */
+
+  /* The table scrolls sideways in its own box when it is wider than its container. */
+  .ui-ledger {
+    @apply overflow-x-auto;
+  }
+  .ui-ledger-table {
+    @apply w-full border-collapse text-sm;
+  }
+  .ui-ledger-heading,
+  .ui-ledger-cell {
+    @apply px-3 py-2 text-left align-middle first:pl-2 last:pr-2;
+  }
+  :is(.ui-ledger-heading, .ui-ledger-cell)[data-align="end"] {
+    @apply text-right tabular-nums;
+  }
+  .ui-ledger-heading {
+    @apply border-b border-border text-[0.8125rem] font-medium whitespace-nowrap text-muted-foreground;
+  }
+  .ui-ledger-cell {
+    @apply font-normal;
+  }
+  .ui-ledger-sort {
+    @apply -mx-1 inline-flex items-center gap-1 rounded-md border-0 bg-transparent px-1 py-0.5 align-middle [font:inherit] text-inherit no-underline outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60;
+  }
+  button.ui-ledger-sort {
+    @apply cursor-pointer;
+  }
+  .ui-ledger-heading[data-align="end"] .ui-ledger-sort {
+    @apply flex-row-reverse;
+  }
+  .ui-ledger-sort-icon {
+    @apply size-5 shrink-0;
+  }
+  .ui-ledger-sort-icon * {
+    stroke-width: 2;
+  }
+  /* An unsorted column shows its arrows faintly on hover. */
+  .ui-ledger-heading:not([aria-sort]) .ui-ledger-sort-icon {
+    @apply opacity-0;
+  }
+  @media (hover: hover) {
+    .ui-ledger-heading:not([aria-sort]) .ui-ledger-sort:hover .ui-ledger-sort-icon {
+      @apply opacity-60;
+    }
+  }
+  /* While a row moves, a line along the top or foot of the row it would land by. */
+  .ui-ledger-row {
+    @apply border-b border-border last:border-b-0 data-moving:opacity-60 data-[drop-position=after]:*:shadow-[inset_0_-2px_0_var(--color-ring)] data-[drop-position=before]:*:shadow-[inset_0_2px_0_var(--color-ring)];
+  }
+  .ui-ledger-empty {
+    @apply px-3 py-6 text-sm text-muted-foreground;
+  }
+  .ui-ledger-handle-heading {
+    @apply w-0 border-b border-border p-0;
+  }
+  .ui-ledger-handle-cell {
+    @apply w-0 py-1 pr-0 pl-1 align-middle;
+  }
+  .ui-ledger-handle {
+    @apply flex size-8 cursor-grab touch-none items-center justify-center rounded-md border-0 bg-transparent text-base text-muted-foreground hover:bg-raised focus-visible:ring-2 focus-visible:ring-ring/60 active:cursor-grabbing data-disabled:cursor-default data-disabled:opacity-30 data-moving:bg-nested data-moving:ring-2 data-moving:ring-ring;
+  }
+
+  /* FOLIO ----------------------------------------------------------------------------------- */
+
+  /* Bar controls: an icon on a filled square, with its text beside it from `xl`. */
+  .ui-folio-tool,
+  .ui-folio-phone-save,
+  .ui-folio-settings-close,
+  .ui-folio-discard-confirm {
+    @apply inline-flex shrink-0 items-center justify-center rounded-md text-sm font-medium whitespace-nowrap transition-colors outline-none select-none focus-visible:ring-2 focus-visible:ring-ring/60 active:translate-y-px disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none;
+  }
+  .ui-folio-tool,
+  .ui-folio-cancel,
+  .ui-folio-settings-close {
+    @apply bg-secondary text-secondary-foreground hover:bg-nested aria-pressed:bg-nested aria-pressed:text-foreground aria-pressed:hover:bg-raised;
+  }
+  .ui-folio-save,
+  .ui-folio-phone-save {
+    @apply bg-success text-success-foreground hover:bg-success/85;
+  }
+  .ui-folio-tool {
+    @apply size-9;
+  }
+  .ui-folio-tool:has(> .ui-folio-tool-text) {
+    @apply xl:w-auto xl:gap-2 xl:px-3;
+  }
+  /* Phones save from the phone bar. */
+  .ui-folio-save {
+    @apply max-md:hidden;
+  }
+  .ui-folio-tool-icon {
+    @apply size-[18px] shrink-0;
+  }
+  .ui-folio-tool-icon * {
+    stroke-width: 1.8;
+  }
+  .ui-folio-save[data-saving] .ui-folio-tool-icon {
+    @apply animate-spin;
+  }
+  .ui-folio-tool-text {
+    @apply hidden xl:inline;
+  }
+  .ui-folio-tool .ui-shortcut-hint {
+    @apply hidden xl:contents;
+  }
+  .ui-folio-segmented {
+    @apply relative flex gap-1 rounded-lg bg-raised p-1 max-sm:grid max-sm:w-full max-sm:grid-cols-2;
+  }
+
+  .ui-folio-bar {
+    @apply sticky top-0 z-20 flex h-14 items-center gap-1.5 bg-background/90 px-3 backdrop-blur md:px-4;
+  }
+  .ui-folio-back {
+    @apply flex h-9 items-center gap-1 rounded-md bg-secondary pr-3 pl-1.5 text-sm font-medium hover:bg-nested;
+  }
+  .ui-folio-edited {
+    @apply hidden px-1 text-sm text-faint sm:inline;
+  }
+  /* The tray centres in the bar from `lg`; the spacer pushes the tools right below it. */
+  .ui-folio-tray {
+    @apply hidden flex-1 justify-center lg:flex;
+  }
+  .ui-folio-spacer {
+    @apply flex-1 lg:hidden;
+  }
+  .ui-folio-phone-bar {
+    @apply fixed inset-x-0 bottom-0 z-30 space-y-2 bg-surface px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:hidden;
+  }
+  .ui-folio-phone-actions {
+    @apply grid grid-cols-2 gap-2;
+  }
+  .ui-folio-cancel {
+    @apply inline-flex h-9 items-center justify-center gap-2 rounded-md px-3.5 text-sm font-medium;
+  }
+  .ui-folio-phone-save {
+    @apply h-9 px-3.5;
+  }
+
+  .ui-folio-document {
+    @apply mx-auto w-full max-w-[45rem] px-5 pt-6 pb-40 md:pt-10 md:pb-24;
+  }
+  /* Borderless fields that read as the document's own text. */
+  .ui-folio-title-input,
+  .ui-folio-lead-input {
+    @apply field-sizing-content w-full resize-none overflow-hidden bg-transparent font-serif outline-none placeholder:text-faint;
+  }
+  .ui-folio-title-input {
+    @apply text-[2.25rem] leading-[1.15] font-bold tracking-tight md:text-[2.5rem];
+  }
+  .ui-folio-lead-input {
+    @apply mt-3 text-[1.1875rem] leading-relaxed text-muted-foreground;
+  }
+  .ui-folio-error {
+    @apply text-sm text-destructive;
+  }
+  .ui-folio-title .ui-folio-error {
+    @apply mt-1 font-sans;
+  }
+  .ui-folio-fields {
+    @apply mt-8 space-y-4 rounded-xl bg-surface p-4 font-sans inset-shadow-lit;
+  }
+  .ui-folio-fields-title {
+    @apply text-xs font-medium text-faint;
+  }
+  .ui-folio-field {
+    @apply flex w-full flex-col gap-1.5;
+  }
+  .ui-folio-label {
+    @apply flex items-center gap-2 text-sm leading-none font-medium select-none;
+  }
+  .ui-folio-input {
+    @apply w-full min-w-0 rounded-md bg-raised px-3 text-base transition-colors outline-none placeholder:text-faint hover:bg-nested focus-visible:bg-nested focus-visible:ring-2 focus-visible:ring-ring/60 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:ring-2 aria-invalid:ring-destructive/50 md:text-sm;
+  }
+  input.ui-folio-input {
+    @apply h-9 py-1;
+  }
+  textarea.ui-folio-input {
+    @apply field-sizing-content min-h-20 resize-y py-2.5 leading-relaxed;
+  }
+  .ui-folio-input[data-mono] {
+    @apply font-mono text-[0.8125rem];
+  }
+  .ui-folio-description {
+    @apply text-sm text-muted-foreground;
+  }
+
+  /* The settings panel: beside the document from `md`, over the whole screen below it. */
+  .ui-folio-settings {
+    @apply fixed inset-0 z-40 overflow-y-auto bg-background p-3 md:sticky md:inset-auto md:top-14 md:z-auto md:h-[calc(100dvh-3.5rem)] md:w-80 md:shrink-0 md:bg-transparent md:p-0 md:pr-3 md:pb-3;
+  }
+  .ui-folio-settings-head {
+    @apply mb-2 flex items-center justify-between md:hidden;
+  }
+  .ui-folio-settings-title {
+    @apply text-base font-semibold;
+  }
+  .ui-folio-settings-close {
+    @apply h-9 px-3.5;
+  }
+  .ui-folio-settings-panel {
+    @apply min-w-0 space-y-1.5 rounded-xl bg-surface p-1.5 inset-shadow-lit xl:sticky xl:top-20;
+  }
+  /* The document and its settings centre as one group, so the panel sits beside the text; on
+   * very wide screens the document keeps its centre and the panel centres in the space beside
+   * it. */
+  .ui-folio-body {
+    @apply min-w-0;
+  }
+  .ui-folio-body[data-settings] {
+    @apply md:flex md:items-start md:justify-center md:[&>article]:mx-0 md:[&>article]:min-w-0 min-[112rem]:grid min-[112rem]:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] min-[112rem]:[&>*:last-child]:col-start-3 min-[112rem]:[&>*:last-child]:justify-self-center min-[112rem]:[&>article]:col-start-2 min-[112rem]:[&>article]:w-screen;
+  }
+
+  .ui-folio-discard-backdrop {
+    @apply bg-black/75;
+  }
+  .ui-folio-discard-viewport {
+    @apply grid place-items-center p-4;
+  }
+  .ui-folio-discard-popup {
+    @apply relative max-h-[90vh] w-full max-w-lg space-y-4 overflow-y-auto rounded-xl bg-surface p-5 outline-none inset-shadow-lit;
+  }
+  .ui-folio-discard-title {
+    @apply text-lg font-semibold;
+  }
+  .ui-folio-discard-actions {
+    @apply flex justify-end gap-2;
+  }
+  .ui-folio-discard-keep {
+    @apply h-9 rounded-md bg-raised px-3.5 text-sm font-medium hover:bg-nested;
+  }
+  .ui-folio-discard-confirm {
+    @apply h-9 bg-destructive/25 px-3.5 text-destructive hover:bg-destructive/35;
+  }
+
+  /* VELLUM ---------------------------------------------------------------------------------- */
+
+  .ui-vellum-blocks {
+    @apply m-0 list-none p-0;
+  }
+  /* Reach left over the gutter, so dragging straight down the handles stays inside the list. */
+  .ui-vellum-blocks:has(> li > .ui-vellum-gutter > .ui-vellum-handle) {
+    @apply md:-ml-24 md:pl-24;
+  }
+  .ui-vellum-item {
+    @apply relative list-none data-drop-position:ring-2 data-drop-position:ring-ring/50 data-moving:opacity-50;
+  }
+  /* The handle and the + sit in the margin left of the block, shown on hover or focus. */
+  .ui-vellum-gutter {
+    @apply absolute top-1 right-full mr-5 hidden gap-1 opacity-0 transition-opacity focus-within:opacity-100 pointer-coarse:opacity-100 md:flex;
+  }
+  .ui-vellum-item:hover > .ui-vellum-gutter {
+    @apply opacity-100;
+  }
+  .ui-vellum-handle,
+  .ui-vellum-insert {
+    @apply grid size-8 place-items-center rounded-md bg-surface font-sans text-sm text-muted-foreground hover:bg-raised hover:text-foreground;
+  }
+  .ui-vellum-handle {
+    @apply cursor-grab data-moving:bg-raised;
+  }
+  /* A rendered block, in the page's prose. */
+  .ui-vellum-block {
+    @apply -mx-3 cursor-text rounded-lg px-3 py-1 font-serif text-[1.125rem] leading-[1.7] text-foreground transition-colors [overflow-wrap:anywhere] outline-none hover:bg-surface focus-visible:bg-surface focus-visible:ring-2 focus-visible:ring-ring/60;
+    @apply [&_h1]:text-[2rem] [&_h2]:text-[1.6rem] [&_h3]:text-[1.25rem] [&_h4]:text-[1.05rem];
+    @apply [&_:is(h1,h2,h3,h4,h5,h6)]:leading-[1.2] [&_:is(h1,h2,h3,h4,h5,h6)]:font-bold;
+    @apply [&_a]:underline [&_a]:decoration-2 [&_a]:underline-offset-3;
+    @apply [&_code]:rounded-[0.35em] [&_code]:bg-nested [&_code]:px-[0.35em] [&_code]:font-mono [&_code]:text-[0.92em];
+    @apply [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-nested [&_pre]:p-4 [&_pre]:text-sm [&_pre]:leading-6 [&_pre_code]:bg-transparent [&_pre_code]:p-0;
+    @apply [&_blockquote]:rounded-lg [&_blockquote]:border-l-4 [&_blockquote]:border-faint/60 [&_blockquote]:bg-foreground/5 [&_blockquote]:px-4 [&_blockquote]:py-[0.6em];
+    @apply [&_ul]:list-disc [&_ol]:list-decimal [&_:is(ul,ol)]:pl-6 [&_li]:my-[0.4em];
+    @apply [&_img]:max-w-full [&_img]:rounded-lg [&_hr]:my-6 [&_hr]:h-px [&_hr]:border-0 [&_hr]:bg-nested;
+    @apply [&_table]:w-full [&_table]:font-sans [&_table]:text-sm [&_:is(th,td)]:px-3 [&_:is(th,td)]:py-2 [&_th]:text-left [&_thead_tr]:bg-nested;
+  }
+  .ui-vellum-rendered {
+    @apply [&>*]:my-1.5!;
+  }
+  .ui-vellum-editor {
+    @apply -mx-3 my-2 overflow-hidden rounded-lg bg-surface font-sans ring-1 ring-nested;
+  }
+  .ui-vellum-toolbar {
+    @apply flex items-center gap-1 overflow-x-auto bg-raised p-1.5 [scrollbar-width:none];
+  }
+  .ui-vellum-kinds {
+    @apply flex gap-1;
+  }
+  .ui-vellum-kinds .ui-segment {
+    @apply whitespace-nowrap;
+  }
+  .ui-vellum-toolbar-spacer {
+    @apply ml-auto;
+  }
+  .ui-vellum-remove {
+    @apply h-7 rounded-md bg-destructive/25 px-2 text-xs font-medium text-destructive hover:bg-destructive/35;
+  }
+  .ui-vellum-done {
+    @apply h-7 rounded-md bg-nested px-2 text-xs font-medium hover:bg-secondary;
+  }
+  .ui-vellum-input {
+    @apply field-sizing-content block min-h-20 w-full resize-none bg-transparent p-3.5 font-mono text-sm leading-6 outline-none placeholder:text-faint;
+  }
+  .ui-vellum-hint {
+    @apply px-3.5 pb-2.5 text-xs text-faint;
+  }
+  .ui-vellum-error {
+    @apply font-sans text-sm text-destructive;
+  }
+  .ui-vellum[data-source] {
+    @apply space-y-2;
+  }
+  .ui-vellum-source {
+    @apply field-sizing-content block min-h-96 w-full resize-none rounded-lg bg-surface p-4 font-mono text-sm leading-6 outline-none placeholder:text-faint;
+  }
+  .ui-vellum-source-actions {
+    @apply flex;
+  }
+  .ui-vellum-add {
+    @apply flex flex-wrap items-center gap-2 pt-4 font-sans;
+  }
+  .ui-vellum-add-label {
+    @apply mr-1 text-sm text-faint;
+  }
+  .ui-vellum-add-kind,
+  .ui-vellum-toggle {
+    @apply inline-flex h-9 items-center rounded-md bg-secondary px-3 font-sans text-[0.8125rem] font-medium text-secondary-foreground transition-colors hover:bg-nested;
+  }
+  .ui-vellum-toggle {
+    @apply ml-auto;
+  }
+}
+
+/* Outside the layer: @property and @keyframes are global. */
+@property --ui-side-fade-top {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --ui-side-fade-bottom {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes ui-side-fade-top {
+  to {
+    --ui-side-fade-top: 2rem;
+  }
+}
+@keyframes ui-side-fade-bottom {
+  from {
+    --ui-side-fade-bottom: 2rem;
+  }
+}

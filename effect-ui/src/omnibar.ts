@@ -10,7 +10,7 @@ import { Component, Subscription, UiSchema } from "effect/ui";
 import { Html, HtmlCommand, HtmlSubscription } from "effect/ui/html";
 
 import { Kbd } from "./hotkeys.ts";
-import { Icon, segment } from "./parts.ts";
+import { Icon, flag, visuallyHidden } from "./parts.ts";
 
 /**
  * The omnibar: a search bar for an app's header. On a page with its own search it is that
@@ -21,6 +21,20 @@ import { Icon, segment } from "./parts.ts";
  *
  * The page owns its search state, as props in and events out; the omnibar owns only what is open
  * and highlighted. Press / anywhere to focus it.
+ *
+ * Parts: `.ui-omnibar` (`data-big` for the big bar), `.ui-omnibar-field` (the bar) with
+ * `.ui-omnibar-icon`, `.ui-omnibar-chip` (`data-scope` on the scope chip) and its
+ * `button.ui-omnibar-chip-remove`, `input.ui-omnibar-input`, `.ui-omnibar-slash` (the / cap) and
+ * `button.ui-omnibar-filter` (`aria-expanded`); `.ui-omnibar-dismiss`, which catches a press
+ * outside; the listbox `.ui-omnibar-list` with `.ui-omnibar-section` headings,
+ * `button.ui-omnibar-row` (`aria-selected` on the highlighted one) holding `.ui-omnibar-lead`
+ * (`data-lead`: `page`, `action`, `record`, `search`, `condition` or `thumb` on an `img`),
+ * `.ui-omnibar-row-text`, `.ui-omnibar-row-label`, `TonePill`s and `.ui-omnibar-row-meta`, then
+ * `.ui-omnibar-empty` and `.ui-omnibar-keys`; and the condition picker `.ui-omnibar-picker` with
+ * `-picker-head`, `-picker-title`, `-picker-close`, `.ui-omnibar-groups` of `button.ui-segment`
+ * (`aria-pressed`), `.ui-omnibar-options` of `button.ui-omnibar-option` (`aria-pressed`) with
+ * `.ui-omnibar-option-tick` (an empty span while off) and `.ui-omnibar-option-key`, and
+ * `.ui-omnibar-picker-hint`. `layout.css` drops the list and the picker under the bar.
  */
 
 // PROPS
@@ -654,46 +668,26 @@ const pressedKey = OmnibarDef.update("PressedKey", ($, { key, isNewTab = false }
   }
 });
 
-/**
- * What Tailwind's preflight gives a button with its own horizontal padding, set on the element so
- * the block draws the same in an app that loads Tailwind's utilities without preflight.
- */
-const bare = "m-0 box-border border-0 py-0 [font-family:inherit] text-inherit";
-
+/** A filter chip, or the scope chip (`data-scope`), with its × button. */
 const Chip = <M>(
   h: Html.H<M>,
   options: Readonly<{ label: string; onRemove: M; removeLabel: string; scope?: boolean }>,
 ) =>
   h.span
-    .class(
-      "flex h-7 shrink-0 items-center gap-1 rounded-md pr-1 pl-2 text-[0.8125rem] font-medium",
-      options.scope ? "bg-raised" : "bg-nested",
-    )
+    .class("ui-omnibar-chip")
+    .attr("data-scope", flag(options.scope === true))
     .children(
       options.label,
       h.button
+        .class("ui-omnibar-chip-remove")
         .attrs({ type: "button", "aria-label": options.removeLabel })
         .on("click", options.onRemove)
-        .class(
-          "m-0 grid size-5 place-items-center rounded-sm border-0 bg-foreground/10 p-0 text-inherit hover:bg-foreground/20",
-        )
-        .children(Icon(h, Cancel01Icon, { className: "size-3" })),
+        .children(Icon(h, Cancel01Icon)),
     );
 
-const tones: Record<Tone, string> = {
-  plain: "bg-nested text-muted-foreground",
-  red: "bg-[#f87171]/15 text-[#b91c1c] dark:text-[#fca5a5]",
-  orange: "bg-[#fb923c]/15 text-[#c2410c] dark:text-[#fdba74]",
-  green: "bg-[#4ade80]/15 text-[#15803d] dark:text-[#86efac]",
-  blue: "bg-[#60a5fa]/15 text-[#1d4ed8] dark:text-[#93c5fd]",
-  purple: "bg-[#c084fc]/15 text-[#7e22ce] dark:text-[#d8b4fe]",
-};
-
-/** A coloured pill, as results show them; also for an app's own lists. */
+/** A pill, as results show them, `span.ui-pill` with its `data-tone`; also for an app's lists. */
 export const TonePill = <M>(h: Html.H<M>, pill: Pill) =>
-  h.span
-    .class("h-5 shrink-0 rounded-[5px] px-1.5 text-xs leading-5", tones[pill.tone])
-    .children(pill.text);
+  h.span.class("ui-pill").attr("data-tone", pill.tone).children(pill.text);
 
 const leadIcons = {
   page: File01Icon,
@@ -702,29 +696,29 @@ const leadIcons = {
   search: Search01Icon,
 } as const;
 
+/** A row's thumbnail, or its kind's icon in `span.ui-omnibar-lead` with `data-lead`. */
 const LeadIcon = <M>(h: Html.H<M>, item: Item) => {
   if (typeof item.thumb === "string") {
     return h.img
-      .attrs({ src: item.thumb, alt: "", loading: "lazy" })
-      .class("size-8 shrink-0 rounded-md bg-nested object-cover");
+      .class("ui-omnibar-lead")
+      .attrs({ src: item.thumb, alt: "", loading: "lazy", "data-lead": "thumb" });
   }
   const icon =
     item.lead === "condition" ? (item.selected ? Tick02Icon : Add01Icon) : leadIcons[item.lead];
-  return h.span
-    .class("grid size-8 shrink-0 place-items-center rounded-md bg-nested text-muted-foreground")
-    .children(Icon(h, icon, { className: "size-4" }));
+  return h.span.class("ui-omnibar-lead").attr("data-lead", item.lead).children(Icon(h, icon));
 };
 
 const dropdown = OmnibarDef.fragment(
   (h, model: OmnibarModel, items: ReadonlyArray<Item>, page: PageSearch | null) => {
-    const { id, big, searching } = h.props;
+    const { id, searching } = h.props;
     const labels = labelsOf(h.props);
     const active = activeIndex(h.props, model);
     const rows = items.flatMap((item, index) => [
       (index === 0 || items[index - 1]?.section !== item.section) &&
-        h.p.class("m-0 px-2.5 pt-2.5 pb-1 text-xs font-medium text-faint").children(item.section),
+        h.p.class("ui-omnibar-section").children(item.section),
       (index === active ? h.button.ref(ActiveRow) : h.button)
         .key(item.key)
+        .class("ui-omnibar-row")
         .attrs({
           type: "button",
           role: "option",
@@ -735,44 +729,30 @@ const dropdown = OmnibarDef.fragment(
           OmnibarMessage.ClickedItem({ index, isNewTab: meta || ctrl }),
         )
         .on("pointerenter", OmnibarMessage.HoveredItem({ index }))
-        .class(
-          `${bare} flex min-h-11 w-full items-center gap-2.5 rounded-md px-2 text-left text-sm`,
-          index === active ? "bg-nested" : "bg-transparent",
-        )
         .children(
           LeadIcon(h, item),
           h.span
-            .class("flex min-w-0 flex-1 items-center gap-2")
+            .class("ui-omnibar-row-text")
             .children(
-              h.span.class("truncate").children(item.label),
+              h.span.class("ui-omnibar-row-label").children(item.label),
               ...(item.pills ?? []).slice(0, 4).map((pill) => TonePill(h, pill)),
             ),
-          h.span
-            .class("hidden max-w-[40%] shrink-0 truncate text-xs text-faint sm:block")
-            .children(item.meta),
+          h.span.class("ui-omnibar-row-meta").children(item.meta),
         ),
     ]);
     return h.div
+      .class("ui-omnibar-list")
       .attrs({ role: "listbox", id: `${id}-listbox`, "aria-label": labels.results })
-      .class(
-        big
-          ? "mt-3 box-border min-h-0 overflow-y-auto rounded-xl bg-surface p-1.5 inset-shadow-lit"
-          : "absolute top-full right-0 left-0 z-40 mt-1.5 box-border max-h-[min(32rem,70dvh)] overflow-y-auto rounded-xl bg-raised p-1.5 inset-shadow-lit shadow-overlay",
-      )
       .children(
         ...(items.length > 0
           ? rows
           : [
               h.p
+                .class("ui-omnibar-empty")
                 .attr("role", "status")
-                .class("m-0 px-2.5 py-3 text-sm text-muted-foreground")
                 .children(searching ? labels.searching : labels.nothingFound),
             ]),
-        h.p
-          .class(
-            "mx-0 mt-1 mb-0 hidden border-t border-background/60 px-2.5 pt-2 pb-1 text-xs text-muted-foreground md:block",
-          )
-          .children(page ? labels.pageKeys : labels.globalKeys),
+        h.p.class("ui-omnibar-keys").children(page ? labels.pageKeys : labels.globalKeys),
       );
   },
 );
@@ -783,66 +763,59 @@ const picker = OmnibarDef.fragment((h, model: OmnibarModel, page: PageSearch) =>
     (condition) => model.group === "all" || model.group === condition.key,
   );
   return h.div
+    .class("ui-omnibar-picker")
     .attrs({ role: "dialog", "aria-label": labels.filterConditions })
-    .class(
-      "absolute top-full right-0 z-40 mt-1.5 w-[min(25rem,calc(100vw-1.5rem))] rounded-xl bg-raised inset-shadow-lit shadow-overlay",
-    )
     .children(
-      h.div.class("flex items-center justify-between gap-2 px-3 pt-3").children(
-        h.h2.class("m-0 text-sm font-semibold").children(labels.addCondition),
-        h.button
-          .attrs({ type: "button", "aria-label": labels.closeFilters })
-          .on("click", OmnibarMessage.RequestedClose())
-          .class(
-            "m-0 grid size-8 place-items-center rounded-md border-0 bg-nested p-0 text-inherit hover:text-foreground",
-          )
-          .children(Icon(h, Cancel01Icon, { className: "size-4" })),
-      ),
       h.div
+        .class("ui-omnibar-picker-head")
+        .children(
+          h.h2.class("ui-omnibar-picker-title").children(labels.addCondition),
+          h.button
+            .class("ui-omnibar-picker-close")
+            .attrs({ type: "button", "aria-label": labels.closeFilters })
+            .on("click", OmnibarMessage.RequestedClose())
+            .children(Icon(h, Cancel01Icon)),
+        ),
+      h.div
+        .class("ui-omnibar-groups")
         .attrs({ role: "group", "aria-label": labels.conditionFields })
-        .class("flex flex-wrap gap-1 px-3 pt-2.5 pb-2")
         .children(
           [{ key: "all", label: labels.allConditions }, ...page.conditions].map((condition) =>
             h.button
+              .class("ui-segment")
               .attrs({
                 type: "button",
                 "aria-pressed": model.group === condition.key ? "true" : "false",
               })
               .on("click", OmnibarMessage.ClickedGroup({ group: condition.key }))
-              .class(segment(model.group === condition.key))
               .children(condition.label),
           ),
         ),
-      h.div.class("max-h-80 overflow-y-auto border-t border-background/60 p-1.5").children(
+      h.div.class("ui-omnibar-options").children(
         shown.flatMap((condition) =>
           condition.options.map((option) =>
             h.button
+              .class("ui-omnibar-option")
               .attrs({ type: "button", "aria-pressed": option.selected ? "true" : "false" })
               .on(
                 "click",
                 OmnibarMessage.ClickedConditionOption({ key: condition.key, value: option.value }),
               )
-              .class(
-                `${bare} flex min-h-10 w-full items-center gap-2.5 rounded-md bg-transparent px-2.5 text-left text-sm hover:bg-nested`,
-              )
               .children(
-                Icon(h, Tick02Icon, {
-                  className: Html.classNames("size-4", !option.selected && "invisible"),
-                }),
+                // The tick's place stays when it is off, so the labels line up.
+                option.selected
+                  ? Icon(h, Tick02Icon, "ui-omnibar-option-tick")
+                  : h.span.class("ui-omnibar-option-tick"),
                 fill(labels.conditionOption, {
                   condition: condition.label,
                   option: option.label,
                 }),
-                h.span
-                  .class("ml-auto font-mono text-xs text-faint")
-                  .children(`${condition.key}:${option.value}`),
+                h.span.class("ui-omnibar-option-key").children(`${condition.key}:${option.value}`),
               ),
           ),
         ),
       ),
-      h.p
-        .class("m-0 border-t border-background/60 px-3 py-2.5 text-xs text-muted-foreground")
-        .children(labels.conditionsHint),
+      h.p.class("ui-omnibar-picker-hint").children(labels.conditionsHint),
     );
 });
 
@@ -891,91 +864,81 @@ export const Omnibar = OmnibarDef.make({
     // Home's big bar lists its results under it all the time; the header's drops down.
     const showsDropdown =
       big || (model.open && !model.picker && (text.trim() !== "" || page === null));
-    // A big bar in a box of capped height, such as the palette's, scrolls only its results.
     return h.div
-      .class("relative min-w-0 flex-1", big ? "flex min-h-0 flex-col" : "max-w-3xl")
+      .class("ui-omnibar")
+      .attr("data-big", flag(big))
       .children(
-        h.div
-          .class(
-            "relative z-40 box-border flex min-w-0 flex-wrap items-center gap-1.5 rounded-lg bg-surface pr-1 pl-3 focus-within:ring-2 focus-within:ring-ring/50",
-            big ? "min-h-14 py-1.5 pr-1.5" : "min-h-9 py-1",
-          )
-          .children(
-            Icon(h, Search01Icon, { className: "size-[18px] text-muted-foreground" }),
-            ...(page
-              ? [
+        h.div.class("ui-omnibar-field").children(
+          Icon(h, Search01Icon, "ui-omnibar-icon"),
+          ...(page
+            ? [
+                Chip(h, {
+                  label: page.scope,
+                  onRemove: OmnibarMessage.ClickedDropScope(),
+                  removeLabel: fill(labels.dropScope, { scope: page.scope }),
+                  scope: true,
+                }),
+                ...page.filters.map((filter) =>
                   Chip(h, {
-                    label: page.scope,
-                    onRemove: OmnibarMessage.ClickedDropScope(),
-                    removeLabel: fill(labels.dropScope, { scope: page.scope }),
-                    scope: true,
+                    label: filter.label,
+                    onRemove: OmnibarMessage.ClickedRemoveFilter({ key: filter.key }),
+                    removeLabel: fill(labels.removeFilter, { filter: filter.label }),
                   }),
-                  ...page.filters.map((filter) =>
-                    Chip(h, {
-                      label: filter.label,
-                      onRemove: OmnibarMessage.ClickedRemoveFilter({ key: filter.key }),
-                      removeLabel: fill(labels.removeFilter, { filter: filter.label }),
-                    }),
-                  ),
-                ]
-              : []),
-            h.label
-              .attr("for", `${id}-input`)
-              .class("sr-only")
-              .children(
-                page ? fill(labels.searchScope, { scope: page.scope }) : labels.searchEverything,
-              ),
-            h.input
-              .ref(Input)
-              .attrs({
-                id: `${id}-input`,
-                type: "search",
-                placeholder: page ? page.placeholder : h.props.placeholder,
-                autocomplete: "off",
-                role: "combobox",
-                "aria-expanded": showsDropdown ? "true" : "false",
-                "aria-controls": `${id}-listbox`,
-                "aria-activedescendant":
-                  showsDropdown && active >= 0 && active < items.length
-                    ? `${id}-item-${active}`
-                    : undefined,
-              })
-              .value(text)
-              .on("focus", OmnibarMessage.FocusedInput())
-              .on("input", ({ value }) => OmnibarMessage.UpdatedText({ text: value }))
-              // Control+Backspace deletes a word, not a filter, and a key pressed while an input
-              // method composes text belongs to it: Enter there only confirms the text.
-              .on(
-                "keydown",
-                ({ key, ctrl, meta, composing }) =>
-                  !(ctrl && key === "Backspace") && !composing && handlesKey(h.props, model, key)
-                    ? OmnibarMessage.PressedKey({ key, isNewTab: meta || ctrl })
-                    : undefined,
-                { preventDefault: true },
-              )
-              .class(
-                "m-0 h-7 min-w-24 flex-1 border-0 bg-transparent p-0 [font-family:inherit] text-inherit outline-none placeholder:text-faint placeholder:opacity-100 [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:appearance-none",
-                big ? "text-base" : "text-sm",
-              ),
-            h.props.shortcut !== false &&
-              h.span
-                .attr("title", labels.slashHint)
-                .class("hidden lg:contents")
-                .children(Kbd(h, ["/"])),
-            page !== null &&
-              page.conditions.length > 0 &&
-              h.button
-                .attrs({ type: "button", "aria-expanded": model.picker ? "true" : "false" })
-                .on("click", OmnibarMessage.ClickedFilterButton())
-                .class(
-                  `${bare} flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-[0.8125rem] leading-[inherit] font-medium hover:bg-nested`,
-                  model.picker ? "bg-nested" : "bg-raised",
-                )
-                .children(Icon(h, Add01Icon, { className: "size-4" }), labels.filter),
-          ),
+                ),
+              ]
+            : []),
+          h.label
+            .attrs({ for: `${id}-input`, style: visuallyHidden })
+            .children(
+              page ? fill(labels.searchScope, { scope: page.scope }) : labels.searchEverything,
+            ),
+          h.input
+            .ref(Input)
+            .class("ui-omnibar-input")
+            .attrs({
+              id: `${id}-input`,
+              type: "search",
+              placeholder: page ? page.placeholder : h.props.placeholder,
+              autocomplete: "off",
+              role: "combobox",
+              "aria-expanded": showsDropdown ? "true" : "false",
+              "aria-controls": `${id}-listbox`,
+              "aria-activedescendant":
+                showsDropdown && active >= 0 && active < items.length
+                  ? `${id}-item-${active}`
+                  : undefined,
+            })
+            .value(text)
+            .on("focus", OmnibarMessage.FocusedInput())
+            .on("input", ({ value }) => OmnibarMessage.UpdatedText({ text: value }))
+            // Control+Backspace deletes a word, not a filter, and a key pressed while an input
+            // method composes text belongs to it: Enter there only confirms the text.
+            .on(
+              "keydown",
+              ({ key, ctrl, meta, composing }) =>
+                !(ctrl && key === "Backspace") && !composing && handlesKey(h.props, model, key)
+                  ? OmnibarMessage.PressedKey({ key, isNewTab: meta || ctrl })
+                  : undefined,
+              { preventDefault: true },
+            ),
+          h.props.shortcut !== false &&
+            h.span
+              .class("ui-omnibar-slash")
+              .attr("title", labels.slashHint)
+              .children(Kbd(h, ["/"])),
+          page !== null &&
+            page.conditions.length > 0 &&
+            h.button
+              .class("ui-omnibar-filter")
+              .attrs({ type: "button", "aria-expanded": model.picker ? "true" : "false" })
+              .on("click", OmnibarMessage.ClickedFilterButton())
+              .children(Icon(h, Add01Icon), labels.filter),
+        ),
+        // A press anywhere outside closes the dropdown and the picker; layout.css spreads it
+        // over the window, under the bar.
         !big &&
           (model.open || model.picker) &&
-          h.div.on("click", OmnibarMessage.RequestedClose()).class("fixed inset-0 z-30"),
+          h.div.class("ui-omnibar-dismiss").on("click", OmnibarMessage.RequestedClose()),
         showsDropdown && dropdown(h, model, items, page),
         page !== null && model.picker && picker(h, model, page),
       );

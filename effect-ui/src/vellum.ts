@@ -4,6 +4,7 @@ import { Html, HtmlCommand, Markdown, MarkdownParser } from "effect/ui/html";
 import { SortableList } from "effect/ui/kit";
 
 import * as Blocks from "./blocks.ts";
+import { visuallyHidden } from "./parts.ts";
 
 export { BlockKind, kindLabels } from "./blocks.ts";
 
@@ -17,6 +18,18 @@ export { BlockKind, kindLabels } from "./blocks.ts";
  * The page owns the Markdown: it comes in as `markdown` and every edit goes out as `Changed`.
  * Vellum owns only which block is open. A `markdown` that no longer matches the open block, such
  * as an undo in the page, closes it.
+ *
+ * Parts: `.ui-vellum` (`data-source` while it shows the whole body's textarea,
+ * `textarea.ui-vellum-source`, with the toggle in `.ui-vellum-source-actions`), `ul.ui-vellum-blocks`
+ * of `li.ui-vellum-item` (the kit's `data-moving` and `data-drop-position` while one moves), each
+ * with `.ui-vellum-gutter` (`button.ui-vellum-handle`, the kit's `data-moving`, and
+ * `button.ui-vellum-insert`) and the rendered block `.ui-vellum-block` around
+ * `.ui-vellum-rendered`'s Markdown. The open block is `.ui-vellum-editor`: `.ui-vellum-toolbar`
+ * with `.ui-vellum-kinds` of `button.ui-segment` (`aria-pressed`), `.ui-vellum-toolbar-spacer`,
+ * `button.ui-vellum-remove` and `button.ui-vellum-done`, then `textarea.ui-vellum-input` and
+ * `p.ui-vellum-hint`. Under them: `p.ui-vellum-error`, and `.ui-vellum-add` with
+ * `.ui-vellum-add-label`, a `button.ui-vellum-add-kind` per kind and `button.ui-vellum-toggle`
+ * (`aria-pressed`).
  */
 
 /** Every block kind, for `kinds`. */
@@ -90,36 +103,6 @@ const VellumDef = Html.component({
   events: VellumEvents,
 });
 
-const proseClass = Html.classNames(
-  "font-serif text-[1.125rem] leading-[1.7] text-foreground [overflow-wrap:anywhere]",
-  "[&_h1]:text-[2rem] [&_h2]:text-[1.6rem] [&_h3]:text-[1.25rem] [&_h4]:text-[1.05rem]",
-  "[&_:is(h1,h2,h3,h4,h5,h6)]:font-bold [&_:is(h1,h2,h3,h4,h5,h6)]:leading-[1.2]",
-  "[&_a]:underline [&_a]:decoration-2 [&_a]:underline-offset-3",
-  "[&_code]:rounded-[0.35em] [&_code]:bg-nested [&_code]:px-[0.35em] [&_code]:font-mono [&_code]:text-[0.92em]",
-  "[&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-nested [&_pre]:p-4 [&_pre]:text-sm [&_pre]:leading-6 [&_pre_code]:bg-transparent [&_pre_code]:p-0",
-  "[&_blockquote]:rounded-lg [&_blockquote]:border-l-4 [&_blockquote]:border-faint/60 [&_blockquote]:bg-foreground/5 [&_blockquote]:px-4 [&_blockquote]:py-[0.6em]",
-  "[&_ul]:list-disc [&_ol]:list-decimal [&_:is(ul,ol)]:pl-6 [&_li]:my-[0.4em]",
-  "[&_img]:max-w-full [&_img]:rounded-lg [&_hr]:my-6 [&_hr]:h-px [&_hr]:border-0 [&_hr]:bg-nested",
-  "[&_table]:w-full [&_table]:font-sans [&_table]:text-sm [&_:is(th,td)]:px-3 [&_:is(th,td)]:py-2 [&_th]:text-left [&_thead_tr]:bg-nested",
-);
-
-const blockShell =
-  "-mx-3 cursor-text rounded-lg px-3 py-1 transition-colors outline-none hover:bg-surface focus-visible:bg-surface focus-visible:ring-2 focus-visible:ring-ring/60";
-
-const gutterButton =
-  "grid size-8 place-items-center rounded-md bg-surface font-sans text-sm text-muted-foreground hover:bg-raised hover:text-foreground";
-
-const smallButton =
-  "inline-flex h-9 items-center rounded-md bg-secondary px-3 font-sans text-[0.8125rem] font-medium text-secondary-foreground transition-colors hover:bg-nested";
-
-const kindSegment = (isCurrent: boolean) =>
-  Html.classNames(
-    "h-7 whitespace-nowrap rounded-md px-3 text-[0.8125rem] font-medium transition-colors",
-    isCurrent
-      ? "bg-nested text-foreground"
-      : "text-muted-foreground hover:bg-raised hover:text-foreground",
-  );
-
 type Rendered = Readonly<{ id: string; source: string; start: number; end: number; index: number }>;
 
 /**
@@ -148,7 +131,7 @@ const blocksOf = (text: string, offset: number, firstIndex: number): ReadonlyArr
  * block: parsing is one synchronous step, which holds up the page for as long as it runs.
  */
 const rendered = <M>(h: Html.H<M>, source: string) =>
-  h.div.class("[&>*]:my-1.5!").children(
+  h.div.class("ui-vellum-rendered").children(
     Markdown.viewBlocks(h, MarkdownParser.parseMarkdownLenient(source, { islands: {} }).document, {
       views: {
         // A click anywhere on a block opens it, so its links must not also leave the page.
@@ -171,89 +154,78 @@ const blockView = VellumDef.fragment((h, block: Rendered) =>
           : undefined,
       { preventDefault: true },
     )
-    .class(blockShell, proseClass)
+    .class("ui-vellum-block")
     .children(h.lazy(rendered, block.source)),
 );
 
 const insertBelow = VellumDef.fragment((h, block: Rendered) =>
   h.button
     .attrs({ type: "button", "aria-label": "Add a block below", title: "Add a block below" })
+    .class("ui-vellum-insert")
     .on("click", VellumMessage.ClickedInsertBelow({ offset: block.end }))
-    .class(gutterButton)
     .children("+"),
 );
-
-const gutterClass =
-  "absolute top-1 right-full mr-5 hidden gap-1 opacity-0 transition-opacity group-hover/block:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100 md:flex";
 
 const openView = VellumDef.fragment((h, open: Blocks.OpenBlock) => {
   const kind = Blocks.kindOf(open.text);
   const inputId = `${h.props.id}-block`;
-  return h.div
-    .class("-mx-3 my-2 overflow-hidden rounded-lg bg-surface font-sans ring-1 ring-nested")
-    .children(
+  return h.div.class("ui-vellum-editor").children(
+    h.div.class("ui-vellum-toolbar").children(
       h.div
-        .class("flex items-center gap-1 overflow-x-auto bg-raised p-1.5 [scrollbar-width:none]")
+        .class("ui-vellum-kinds")
+        .attrs({ role: "group", "aria-label": "Block kind" })
         .children(
-          h.div
-            .attrs({ role: "group", "aria-label": "Block kind" })
-            .class("flex gap-1")
-            .children(
-              h.props.kinds.map((each) =>
-                h.button
-                  .attrs({
-                    type: "button",
-                    title: `Make the selected lines, or the whole block, ${Blocks.kindLabels[each].toLowerCase()}`,
-                    "aria-pressed": each === kind ? "true" : "false",
-                  })
-                  .on("click", VellumMessage.ClickedKind({ kind: each }))
-                  .class(kindSegment(each === kind))
-                  .children(Blocks.kindLabels[each]),
-              ),
-            ),
-          h.span.class("ml-auto"),
-          h.button
-            .attr("type", "button")
-            .on("click", VellumMessage.ClickedRemove())
-            .class(
-              "h-7 rounded-md bg-destructive/25 px-2 text-xs font-medium text-destructive hover:bg-destructive/35",
-            )
-            .children("Remove"),
-          h.button
-            .attr("type", "button")
-            .on("click", VellumMessage.RequestedCloseBlock())
-            .class("h-7 rounded-md bg-nested px-2 text-xs font-medium hover:bg-secondary")
-            .children("Done"),
+          h.props.kinds.map((each) =>
+            h.button
+              .class("ui-segment")
+              .attrs({
+                type: "button",
+                title: `Make the selected lines, or the whole block, ${Blocks.kindLabels[each].toLowerCase()}`,
+                "aria-pressed": each === kind ? "true" : "false",
+              })
+              .on("click", VellumMessage.ClickedKind({ kind: each }))
+              .children(Blocks.kindLabels[each]),
+          ),
         ),
-      h.label.attr("for", inputId).class("sr-only").children("Block Markdown"),
-      h.textarea
-        .ref(BlockInput)
-        .attr("id", inputId)
-        .value(open.text)
-        .on("input", ({ value, selectionStart, selectionEnd }) =>
-          VellumMessage.UpdatedBlock({
-            text: value,
-            start: selectionStart ?? 0,
-            end: selectionEnd ?? 0,
-          }),
-        )
-        .on("selectionchange", ({ selectionStart, selectionEnd }) =>
-          VellumMessage.UpdatedSelection({ start: selectionStart ?? 0, end: selectionEnd ?? 0 }),
-        )
-        // Escape that cancels an input method's composition only cancels that.
-        .on(
-          "keydown",
-          ({ key, composing }) =>
-            key === "Escape" && !composing ? VellumMessage.RequestedCloseBlock() : undefined,
-          { preventDefault: true },
-        )
-        .class(
-          "field-sizing-content block min-h-20 w-full resize-none bg-transparent p-3.5 font-mono text-sm leading-6 outline-none placeholder:text-faint",
-        ),
-      h.p
-        .class("px-3.5 pb-2.5 text-xs text-faint")
-        .children("Markdown. Select lines first to change only those. Esc to finish."),
-    );
+      h.span.class("ui-vellum-toolbar-spacer"),
+      h.button
+        .class("ui-vellum-remove")
+        .attr("type", "button")
+        .on("click", VellumMessage.ClickedRemove())
+        .children("Remove"),
+      h.button
+        .class("ui-vellum-done")
+        .attr("type", "button")
+        .on("click", VellumMessage.RequestedCloseBlock())
+        .children("Done"),
+    ),
+    h.label.attrs({ for: inputId, style: visuallyHidden }).children("Block Markdown"),
+    h.textarea
+      .ref(BlockInput)
+      .class("ui-vellum-input")
+      .attr("id", inputId)
+      .value(open.text)
+      .on("input", ({ value, selectionStart, selectionEnd }) =>
+        VellumMessage.UpdatedBlock({
+          text: value,
+          start: selectionStart ?? 0,
+          end: selectionEnd ?? 0,
+        }),
+      )
+      .on("selectionchange", ({ selectionStart, selectionEnd }) =>
+        VellumMessage.UpdatedSelection({ start: selectionStart ?? 0, end: selectionEnd ?? 0 }),
+      )
+      // Escape that cancels an input method's composition only cancels that.
+      .on(
+        "keydown",
+        ({ key, composing }) =>
+          key === "Escape" && !composing ? VellumMessage.RequestedCloseBlock() : undefined,
+        { preventDefault: true },
+      ),
+    h.p
+      .class("ui-vellum-hint")
+      .children("Markdown. Select lines first to change only those. Esc to finish."),
+  );
 });
 
 /** Every block, with handles to reorder them, while none is open. */
@@ -267,23 +239,21 @@ const sortableView = VellumDef.fragment((h, blocks: ReadonlyArray<Rendered>) =>
         // Reach left over the gutter, so dragging straight down the handles stays inside the list.
         sortable
           .list(h.ul)
+          .class("ui-vellum-blocks")
           .attr("aria-label", "Blocks")
-          .class("m-0 list-none p-0 md:-ml-24 md:pl-24")
           .children(
             blocks.map((block) =>
               sortable
                 .item({ element: h.li, id: block.id })
-                .class(
-                  "group/block relative list-none data-drop-position:ring-2 data-drop-position:ring-ring/50 data-moving:opacity-50",
-                )
+                .class("ui-vellum-item")
                 .children(
                   h.div
-                    .class(gutterClass)
+                    .class("ui-vellum-gutter")
                     .children(
                       sortable
                         .handle({ element: h.button, id: block.id })
+                        .class("ui-vellum-handle")
                         .attrs({ type: "button", "aria-label": "Move block" })
-                        .class(gutterButton, "cursor-grab data-moving:bg-raised")
                         .children("⋮⋮"),
                       insertBelow(h, block),
                     ),
@@ -292,7 +262,7 @@ const sortableView = VellumDef.fragment((h, blocks: ReadonlyArray<Rendered>) =>
             ),
           ),
         sortable
-          .status(h.p.class("sr-only"))
+          .status(h.p.attr("style", visuallyHidden))
           .children(
             announcement === undefined
               ? ""
@@ -309,12 +279,15 @@ const sortableView = VellumDef.fragment((h, blocks: ReadonlyArray<Rendered>) =>
 
 /** The blocks around the open one, which cannot move until it closes. */
 const stretchView = VellumDef.fragment((h, blocks: ReadonlyArray<Rendered>) =>
-  h.ul.class("m-0 list-none p-0").children(
+  h.ul.class("ui-vellum-blocks").children(
     blocks.map((block) =>
       h.li
         .key(block.id)
-        .class("group/block relative list-none")
-        .children(h.div.class(gutterClass).children(insertBelow(h, block)), blockView(h, block)),
+        .class("ui-vellum-item")
+        .children(
+          h.div.class("ui-vellum-gutter").children(insertBelow(h, block)),
+          blockView(h, block),
+        ),
     ),
   ),
 );
@@ -388,54 +361,57 @@ export const Vellum = VellumDef.make({
     const { id, label, markdown, error, kinds } = h.props;
     const open = openIn(model, markdown);
     const errorLine =
-      error !== null &&
-      h.p.attr("role", "alert").class("font-sans text-sm text-destructive").children(error);
+      error !== null && h.p.class("ui-vellum-error").attr("role", "alert").children(error);
     const sourceToggle = h.button
+      .class("ui-vellum-toggle")
       .attrs({ type: "button", "aria-pressed": model.source ? "true" : "false" })
       .on("click", VellumMessage.ClickedSource())
-      .class(smallButton, "ml-auto", model.source && "bg-nested")
       .children(model.source ? "Edit as blocks" : "Edit as Markdown");
     if (model.source) {
-      return h.div.class("space-y-2").children(
-        h.label.attr("for", `${id}-markdown`).class("sr-only").children(label),
-        h.textarea
-          .attrs({ id: `${id}-markdown`, placeholder: "Write in Markdown…" })
-          .value(markdown)
-          .on("input", ({ value }) => VellumMessage.UpdatedSource({ markdown: value }))
-          .class(
-            "field-sizing-content block min-h-96 w-full resize-none rounded-lg bg-surface p-4 font-mono text-sm leading-6 outline-none placeholder:text-faint",
-          ),
-        errorLine,
-        h.div.class("flex").children(sourceToggle),
-      );
+      return h.div
+        .class("ui-vellum")
+        .attr("data-source", "")
+        .children(
+          h.label.attrs({ for: `${id}-markdown`, style: visuallyHidden }).children(label),
+          h.textarea
+            .class("ui-vellum-source")
+            .attrs({ id: `${id}-markdown`, placeholder: "Write in Markdown…" })
+            .value(markdown)
+            .on("input", ({ value }) => VellumMessage.UpdatedSource({ markdown: value })),
+          errorLine,
+          h.div.class("ui-vellum-source-actions").children(sourceToggle),
+        );
     }
     const isEmpty = markdown.trim() === "" && open === null;
-    return h.div.attrs({ role: "group", "aria-label": label }).children(
-      ...(open === null
-        ? [sortableView(h, blocksOf(markdown, 0, 0))]
-        : (() => {
-            const before = blocksOf(open.before, 0, 0);
-            const after = blocksOf(
-              open.after,
-              open.before.length + open.text.length,
-              before.length + 1,
-            );
-            return [stretchView(h, before), openView(h, open), stretchView(h, after)];
-          })()),
-      errorLine,
-      h.div
-        .class("flex flex-wrap items-center gap-2 pt-4 font-sans")
-        .children(
-          h.span.class("mr-1 text-sm text-faint").children(isEmpty ? "Start with" : "Add"),
-          ...kinds.map((kind) =>
-            h.button
-              .attr("type", "button")
-              .on("click", VellumMessage.ClickedAdd({ kind }))
-              .class(smallButton)
-              .children(Blocks.kindLabels[kind]),
+    return h.div
+      .class("ui-vellum")
+      .attrs({ role: "group", "aria-label": label })
+      .children(
+        ...(open === null
+          ? [sortableView(h, blocksOf(markdown, 0, 0))]
+          : (() => {
+              const before = blocksOf(open.before, 0, 0);
+              const after = blocksOf(
+                open.after,
+                open.before.length + open.text.length,
+                before.length + 1,
+              );
+              return [stretchView(h, before), openView(h, open), stretchView(h, after)];
+            })()),
+        errorLine,
+        h.div
+          .class("ui-vellum-add")
+          .children(
+            h.span.class("ui-vellum-add-label").children(isEmpty ? "Start with" : "Add"),
+            ...kinds.map((kind) =>
+              h.button
+                .class("ui-vellum-add-kind")
+                .attr("type", "button")
+                .on("click", VellumMessage.ClickedAdd({ kind }))
+                .children(Blocks.kindLabels[kind]),
+            ),
+            sourceToggle,
           ),
-          sourceToggle,
-        ),
-    );
+      );
   },
 });

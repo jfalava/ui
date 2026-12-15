@@ -1,0 +1,98 @@
+/*
+ * The layout the blocks need to work at all, and nothing else: wrappers that must not box their
+ * content, the layers dialogs and the sidebar drawer open in, the toast viewport's place, the
+ * omnibar's dropdown and its press-outside catcher, and the movement of a swipe. No colours,
+ * fonts or sizes. Every rule is in the `ui-effect-ui` cascade layer and inside `:where()`, so the
+ * app's own rules win: unlayered rules beat every layer, and layered ones beat it when their layer
+ * comes later. So the layer must come first: import this file before anything that declares
+ * layers, `@import "tailwindcss"` included, or name it first in the app's own layer statement,
+ * as in `@layer ui-effect-ui, theme, base, components, utilities;`.
+ */
+@layer ui-effect-ui {
+  /* Wrappers around the app, a sidebar or a closed dialog, which must not change its layout. */
+  :where(.ui-toast-host, .ui-side-layout, .ui-palette, .ui-settings, .ui-folio-discard) {
+    display: contents;
+  }
+
+  /*
+   * Dialogs open in the top layer, where the kit leaves their portal a strip along the top of the
+   * window: the backdrop and the viewport cover the window, and the viewport centres the popup.
+   */
+  :where(
+    .ui-palette-backdrop,
+    .ui-palette-viewport,
+    .ui-settings-backdrop,
+    .ui-settings-viewport,
+    .ui-folio-discard-backdrop,
+    .ui-folio-discard-viewport,
+    .ui-side-backdrop
+  ) {
+    position: fixed;
+    inset: 0;
+  }
+  :where(.ui-palette-viewport, .ui-settings-viewport, .ui-folio-discard-viewport) {
+    display: grid;
+    place-items: center;
+  }
+
+  /* The sidebar drawer: along the window's left edge, following a finger that swipes it. */
+  :where(.ui-side-drawer) {
+    position: fixed;
+    inset-block: 0;
+    left: 0;
+    transform: translateX(var(--drawer-swipe-movement-x, 0px));
+  }
+
+  /*
+   * The toast viewport is a popover, which the browser draws as a framed box in the middle of the
+   * window: along the bottom instead, without the browser's frame and colours, and letting
+   * presses through to the page around the toasts.
+   */
+  :where(.ui-toasts) {
+    inset: auto 0 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    overflow: visible;
+    pointer-events: none;
+  }
+  :where(.ui-toast) {
+    pointer-events: auto;
+    translate: var(--toast-swipe-movement-x, 0px) 0;
+  }
+  /* Past the provider's limit, a toast is inert until newer ones close. */
+  :where(.ui-toast[data-limited]) {
+    display: none;
+  }
+
+  /*
+   * The omnibar: the list and the picker drop over the page under the bar, and a press anywhere
+   * else lands on the catcher spread over the window, under the bar and what drops from it. The
+   * big bar lists its results in place.
+   */
+  :where(.ui-omnibar) {
+    position: relative;
+  }
+  :where(.ui-omnibar-field) {
+    position: relative;
+    z-index: 40;
+  }
+  :where(.ui-omnibar-dismiss) {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+  }
+  :where(.ui-omnibar:not([data-big]) > .ui-omnibar-list, .ui-omnibar-picker) {
+    position: absolute;
+    top: 100%;
+    z-index: 40;
+  }
+  :where(.ui-omnibar:not([data-big]) > .ui-omnibar-list) {
+    inset-inline: 0;
+  }
+  :where(.ui-omnibar-picker) {
+    right: 0;
+  }
+}

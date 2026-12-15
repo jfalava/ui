@@ -100,8 +100,8 @@ export const keysOf = (shortcut: HotkeyChord): ReadonlyArray<string> =>
 export const labelOf = (shortcut: HotkeyChord) => keysOf(shortcut).join(isMac ? "" : "+");
 
 /**
- * Keys as caps. `muted` sits on the page or a raised surface; `onFill` sits on a coloured button
- * and takes its text colour.
+ * Keys as caps: `kbd.ui-kbd` around one `kbd.ui-kbd-key` per key. `data-tone` says where the caps
+ * sit: `muted` on the page or a raised surface, `onFill` on a coloured button.
  */
 export const Kbd = <M>(
   h: Html.H<M>,
@@ -109,29 +109,21 @@ export const Kbd = <M>(
   tone: "muted" | "onFill" = "muted",
 ) =>
   h.kbd
-    .class("inline-flex items-center gap-0.5")
-    .children(
-      keys.map((key) =>
-        h.kbd
-          .class(
-            "box-border inline-flex h-5 min-w-5 items-center justify-center rounded-sm px-1 text-xs font-medium",
-            tone === "muted" ? "bg-nested text-muted-foreground" : "bg-current/15",
-          )
-          .children(key),
-      ),
-    );
+    .class("ui-kbd")
+    .attr("data-tone", tone)
+    .children(keys.map((key) => h.kbd.class("ui-kbd-key").children(key)));
 
 /**
- * A shortcut hint beside a button's label. Hidden from assistive tech, which reads the button's
- * `aria-keyshortcuts` instead, and below `from`, where there is no keyboard to use it with.
+ * A shortcut hint beside a button's label, `span.ui-shortcut-hint` around the caps. Hidden from
+ * assistive tech, which reads the button's `aria-keyshortcuts` instead. Hide it where there is no
+ * keyboard to use it with, such as below a breakpoint.
  */
 export const ShortcutHint = <M>(
   h: Html.H<M>,
   shortcut: HotkeyChord,
   tone: "muted" | "onFill" = "onFill",
-  from: "lg" | "xl" = "lg",
 ) =>
   h.span
     .attr("aria-hidden", "true")
-    .class(from === "lg" ? "hidden lg:contents" : "hidden xl:contents")
+    .class("ui-shortcut-hint")
     .children(Kbd(h, keysOf(shortcut), tone));

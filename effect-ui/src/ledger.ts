@@ -7,7 +7,7 @@ import type { Html } from "effect/ui/html";
 import { SortableList } from "effect/ui/kit";
 import type { SortableListAnnouncement } from "effect/ui/kit";
 
-import { Icon } from "./parts.ts";
+import { Icon, visuallyHidden } from "./parts.ts";
 
 /**
  * Ledger: a table of records. A sortable column's heading sorts by it, as a link when the sort
@@ -17,6 +17,15 @@ import { Icon } from "./parts.ts";
  *
  * Every view is a plain function of what the page passes in: the page owns the rows, the sort
  * and the order, sorts on the server or with `sortRows`, and applies what a drop reports.
+ *
+ * Parts: `.ui-ledger` (the box around the table, with `className`), `table.ui-ledger-table`,
+ * `th.ui-ledger-heading` (`aria-sort` on the sorted column) with `a` or `button.ui-ledger-sort`
+ * and its `.ui-ledger-sort-icon`, `tr.ui-ledger-row` (with `rowClass`; while reordering, the
+ * kit's `data-moving` and `data-drop-position` of `before` or `after`), `.ui-ledger-cell` (a `td`,
+ * or a `th` for `isRowHeader`), `td.ui-ledger-empty`, and for reordering
+ * `th.ui-ledger-handle-heading`, `td.ui-ledger-handle-cell` and `button.ui-ledger-handle` (the
+ * kit's `data-moving` and `data-disabled`). Headings and cells carry `data-align` (`start` or
+ * `end`) and the column's `className`.
  */
 
 // SORTING
@@ -95,7 +104,7 @@ export type LedgerColumn<Row, M, Id extends string = string> = Readonly<{
   isDescendingFirst?: boolean;
   /** The column sorts only in its first direction, as a server order with one direction does. */
   isOneWay?: boolean;
-  /** `end` for numbers, so their digits line up. */
+  /** `end` for numbers, so the app's CSS can line their digits up; `data-align` carries it. */
   align?: "start" | "end";
   /** The cell names its row for screen readers (`<th scope="row">`), usually the first column. */
   isRowHeader?: boolean;
@@ -138,15 +147,11 @@ export type LedgerConfig<Row, M, Id extends string> = Readonly<{
   labels?: Partial<LedgerLabels>;
   /** Classes for one row, such as a dimmed one that is hidden from the public. */
   rowClass?: (row: Row) => string | undefined;
-  /** Classes for the scrolling box the table sits in. */
+  /** Classes for the box the table sits in, such as one that scrolls it sideways. */
   className?: string;
 }>;
 
 // VIEW
-
-const cellBase = "px-3 py-2 align-middle first:pl-2 last:pr-2";
-const alignOf = (align: "start" | "end" | undefined) =>
-  align === "end" ? "text-right tabular-nums" : "text-left";
 
 const sortIcons = {
   ascending: ArrowUp01Icon,
@@ -154,15 +159,8 @@ const sortIcons = {
   none: ArrowUpDownIcon,
 } as const;
 
-/** The arrow beside a sortable heading: the direction it is sorted, or a faint hint on hover. */
-const sortIcon = <M>(h: Html.H<M>, state: "ascending" | "descending" | undefined) =>
-  Icon(h, sortIcons[state ?? "none"], {
-    className: state === undefined ? "size-3.5 opacity-0 group-hover/sort:opacity-60" : "size-3.5",
-    strokeWidth: 2,
-  });
-
-const sortControl =
-  "group/sort -mx-1 inline-flex items-center align-middle gap-1 rounded-md border-0 bg-transparent px-1 py-0.5 [font:inherit] text-inherit no-underline outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60";
+/** The column's place in `data-align`, `end` for numbers so their digits line up. */
+const alignOf = (align: "start" | "end" | undefined) => align ?? "start";
 
 const heading = <Row, M, Id extends string>(
   h: Html.H<M>,
@@ -178,32 +176,31 @@ const heading = <Row, M, Id extends string>(
       : undefined;
   const cell = h.th
     .key(column.id)
-    .attrs({ scope: "col", "aria-sort": state })
-    .class(
-      cellBase,
-      alignOf(column.align),
-      "border-b border-border text-[0.8125rem] font-medium whitespace-nowrap text-muted-foreground",
-      column.className,
-    );
+    .class("ui-ledger-heading", column.className)
+    .attrs({ scope: "col", "aria-sort": state, "data-align": alignOf(column.align) });
   if (column.isHeadingHidden === true) {
-    return cell.children(h.span.class("sr-only").children(column.heading));
+    return cell.children(h.span.attr("style", visuallyHidden).children(column.heading));
   }
   const to = config.sortTo;
   if (column.sortKey === undefined || to === undefined) {
     return cell.children(column.heading);
   }
   const next = nextSort(sort, column.sortKey, column);
-  const content = [column.heading, sortIcon(h, state)] as const;
+  // The arrow shows the direction the column is sorted, or both while it is not.
+  const content = [
+    column.heading,
+    Icon(h, sortIcons[state ?? "none"], "ui-ledger-sort-icon"),
+  ] as const;
   return cell.children(
     "href" in to
       ? h.a
+          .class("ui-ledger-sort")
           .attr("href", to.href(next))
-          .class(sortControl, column.align === "end" && "flex-row-reverse")
           .children(...content)
       : h.button
+          .class("ui-ledger-sort")
           .attr("type", "button")
           .on("click", to.message(next))
-          .class(sortControl, "cursor-pointer", column.align === "end" && "flex-row-reverse")
           .children(...content),
   );
 };
@@ -216,18 +213,10 @@ const cells = <Row, M, Id extends string>(
   columns.map((column) =>
     (column.isRowHeader === true ? h.th.attr("scope", "row") : h.td)
       .key(column.id)
-      .class(cellBase, alignOf(column.align), "font-normal", column.className)
+      .class("ui-ledger-cell", column.className)
+      .attr("data-align", alignOf(column.align))
       .children(column.cell(row)),
   );
-
-const rowLine = "border-b border-border last:border-b-0";
-
-/** Where a moved row would land: a line along the top or the foot of the row it lands by. */
-const dropLine =
-  "data-[drop-position=before]:*:shadow-[inset_0_2px_0_var(--color-ring)] data-[drop-position=after]:*:shadow-[inset_0_-2px_0_var(--color-ring)] data-moving:opacity-60";
-
-const handleClass =
-  "flex size-8 cursor-grab touch-none items-center justify-center rounded-md border-0 bg-transparent text-base text-muted-foreground hover:bg-raised focus-visible:ring-2 focus-visible:ring-ring/60 active:cursor-grabbing data-disabled:cursor-default data-disabled:opacity-30 data-moving:bg-nested data-moving:ring-2 data-moving:ring-ring";
 
 const englishVerbs = {
   PickedUp: "picked up",
@@ -263,8 +252,8 @@ const emptyRow = <Row, M, Id extends string>(
 ) =>
   h.tr.key("empty").children(
     h.td
+      .class("ui-ledger-empty")
       .attr("colspan", String(span))
-      .class("px-3 py-6 text-sm text-muted-foreground")
       .children(config.empty ?? labels.empty),
   );
 
@@ -276,10 +265,10 @@ export const Ledger = <Row, M, Id extends string>(
   const headings = config.columns.map((column) => heading(h, column, config));
   const table = (head: ReadonlyArray<View.Input<M>>, body: View.Input<M>) =>
     h.table
+      .class("ui-ledger-table")
       .attr("aria-label", config.label)
-      .class("w-full border-collapse text-sm")
       .children(h.thead.children(h.tr.children(...head)), body);
-  const box = h.div.class("overflow-x-auto", config.className);
+  const box = h.div.class("ui-ledger", config.className);
   const reorder = config.reorder;
   const labels = { ...ledgerLabels, ...config.labels };
 
@@ -296,7 +285,7 @@ export const Ledger = <Row, M, Id extends string>(
             : config.rows.map((row) =>
                 h.tr
                   .key(config.rowId(row))
-                  .class(rowLine, config.rowClass?.(row))
+                  .class("ui-ledger-row", config.rowClass?.(row))
                   .children(...cells(h, row, config.columns)),
               )),
         ),
@@ -322,11 +311,11 @@ export const Ledger = <Row, M, Id extends string>(
               const id = config.rowId(row);
               return sortable
                 .item({ element: h.tr, id })
-                .class(rowLine, dropLine, config.rowClass?.(row))
+                .class("ui-ledger-row", config.rowClass?.(row))
                 .children(
                   h.td
                     .key("handle")
-                    .class("w-0 py-1 pr-0 pl-1 align-middle")
+                    .class("ui-ledger-handle-cell")
                     .children(
                       sortable
                         .handle({ element: h.button, id })
@@ -334,7 +323,7 @@ export const Ledger = <Row, M, Id extends string>(
                           "aria-label": labels.reorder(reorder.labelOf(row)),
                           title: isSorted ? labels.clearSortToReorder : undefined,
                         })
-                        .class(handleClass)
+                        .class("ui-ledger-handle")
                         .children("⋮⋮"),
                     ),
                   ...cells(h, row, config.columns),
@@ -343,7 +332,7 @@ export const Ledger = <Row, M, Id extends string>(
           ),
         ),
         sortable
-          .status(h.div.class("sr-only"))
+          .status(h.div.attr("style", visuallyHidden))
           .children(
             announcement === undefined
               ? ""
@@ -361,6 +350,6 @@ const handleHeading = <Row, M>(
 ) =>
   h.th
     .key("handle")
+    .class("ui-ledger-handle-heading")
     .attr("scope", "col")
-    .class("w-0 border-b border-border p-0")
-    .children(h.span.class("sr-only").children(reorder.heading ?? labels.order));
+    .children(h.span.attr("style", visuallyHidden).children(reorder.heading ?? labels.order));
