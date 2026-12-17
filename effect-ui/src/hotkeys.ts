@@ -101,7 +101,9 @@ export const labelOf = (shortcut: HotkeyChord) => keysOf(shortcut).join(isMac ? 
 
 /**
  * Keys as caps: `kbd.ui-kbd` around one `kbd.ui-kbd-key` per key. `data-tone` says where the caps
- * sit: `muted` on the page or a raised surface, `onFill` on a coloured button.
+ * sit: `muted` on the page or a raised surface, `onFill` on a coloured button. Each cap's
+ * `data-key` repeats its label, so CSS can draw one key its own way, such as `⌃`, which fonts set
+ * small and high.
  */
 export const Kbd = <M>(
   h: Html.H<M>,
@@ -111,7 +113,7 @@ export const Kbd = <M>(
   h.kbd
     .class("ui-kbd")
     .attr("data-tone", tone)
-    .children(keys.map((key) => h.kbd.class("ui-kbd-key").children(key)));
+    .children(keys.map((key) => h.kbd.class("ui-kbd-key").attr("data-key", key).children(key)));
 
 /**
  * A shortcut hint beside a button's label, `span.ui-shortcut-hint` around the caps. Hidden from

@@ -119,5 +119,7 @@ it("carries the state an app's CSS keys on as attributes", async () => {
   expect(html).toMatch(/<button class="ui-folio-tool ui-folio-save"[^>]* data-saving[ >]/u);
   expect(html).toMatch(/<input class="ui-folio-input"[^>]* data-mono[ >]/u);
   expect(html).toMatch(/<fieldset class="ui-folio-body" data-settings>/u);
-  expect(html).toMatch(/<kbd class="ui-kbd" data-tone="muted"><kbd class="ui-kbd-key">Ctrl/u);
+  expect(html).toMatch(
+    /<kbd class="ui-kbd" data-tone="muted"><kbd class="ui-kbd-key" data-key="Ctrl">Ctrl<\/kbd><kbd class="ui-kbd-key" data-key="K">K</u,
+  );
 });
