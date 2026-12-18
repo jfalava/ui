@@ -65,6 +65,10 @@
       "types": "./dist/preferences.d.ts",
       "default": "./dist/preferences.js"
     },
+    "./menu": {
+      "types": "./dist/menu.d.ts",
+      "default": "./dist/menu.js"
+    },
     "./layout.css": "./layout.css",
     "./package.json": "./package.json"
   },

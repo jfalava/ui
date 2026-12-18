@@ -480,6 +480,53 @@
     padding: 0.375rem 0;
   }
 
+  /* SidebarMenu: quick settings over the footer row that opens them, as tBC's Appearance menu. */
+  .ui-menu {
+    @apply min-w-0;
+  }
+  .ui-menu-positioner {
+    @apply z-50 m-0 overflow-visible border-0 bg-transparent p-0 text-inherit;
+  }
+  .ui-menu-popup {
+    @apply box-border w-64 rounded-xl bg-raised p-1.5 text-foreground outline-none inset-shadow-lit shadow-overlay;
+  }
+  .ui-menu-label {
+    @apply m-0 px-2 py-1 text-xs font-medium text-muted-foreground;
+  }
+  .ui-menu-separator {
+    @apply my-1 h-px bg-foreground/10;
+  }
+  .ui-menu-note {
+    @apply m-0 px-2 pt-0.5 pb-1 text-xs text-faint;
+  }
+  .ui-menu-segments {
+    @apply grid grid-cols-3 gap-1 rounded-lg bg-surface p-0.75;
+  }
+  .ui-menu-segments .ui-segment {
+    @apply flex items-center justify-center gap-1.5 px-1.5;
+  }
+  .ui-menu-segments .ui-segment svg {
+    @apply size-4 shrink-0;
+  }
+  .ui-menu-row {
+    @apply flex items-center justify-between gap-2 py-1 pl-2;
+  }
+  .ui-menu-row-label {
+    @apply text-xs font-medium whitespace-nowrap text-muted-foreground;
+  }
+  .ui-menu-row-control {
+    @apply flex items-center gap-2;
+  }
+  .ui-menu-select {
+    @apply h-control-sm w-32 min-w-0 rounded-md border-0 bg-surface px-2 [font-family:inherit] text-[0.8125rem] text-foreground inset-ring inset-ring-border focus:inset-ring-ring focus:outline-none;
+  }
+  .ui-menu-check {
+    @apply flex cursor-pointer items-center gap-2 py-1 pl-2 text-xs font-medium;
+  }
+  .ui-menu-check input {
+    @apply m-0 size-4 accent-primary;
+  }
+
   /* The rail: keep the rows under the pointer as the panel unfolds over the page on hover or
    * focus. The root flag lets an app collapse it before hydration. */
   :is(.ui-side[data-rail], :root[data-rail] .ui-side) {

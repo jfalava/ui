@@ -10,6 +10,14 @@ import { Segmented } from "@jfalava/ui-effect-ui/folio";
 import { Frame } from "@jfalava/ui-effect-ui/frame";
 import * as Hotkeys from "@jfalava/ui-effect-ui/hotkeys";
 import type { IconData } from "@jfalava/ui-effect-ui/icon";
+import {
+  MenuCheck,
+  MenuLabel,
+  MenuNote,
+  MenuSeparator,
+  SidebarMenu,
+  ThemeModeSegments,
+} from "@jfalava/ui-effect-ui/menu";
 import { Omnibar } from "@jfalava/ui-effect-ui/omnibar";
 import { CommandPalette } from "@jfalava/ui-effect-ui/palette";
 import {
@@ -63,6 +71,8 @@ export const AppMessage = UiSchema.TaggedEnum({
   RequestedOpenDrawer: {},
   RequestedCloseDrawer: {},
   ClickedTheme: {},
+  RequestedOpenMenu: {},
+  RequestedCloseMenu: {},
   PickedTheme: { mode: ThemeMode },
   ChangedSystemTheme: {},
   RequestedOpenPalette: {},
@@ -81,6 +91,8 @@ const AppModel = Schema.Struct({
   isRailSettling: Schema.Boolean,
   isDrawerOpen: Schema.Boolean,
   isPaletteOpen: Schema.Boolean,
+  /** The Sidebar footer's Appearance menu. */
+  isMenuOpen: Schema.Boolean,
   settings: Schema.NullOr(SettingsSection),
 });
 type AppModel = typeof AppModel.Type;
@@ -120,7 +132,6 @@ const sidebarView = (h: Html.H<AppMessage>, model: AppModel) => {
       .attr("href", href)
       .on("click", AppMessage.RequestedCloseDrawer())
       .children(SidebarLabel(h, icon, label));
-  const nextTheme = nextThemeMode(model.theme);
   return Sidebar(h, {
     brand: h.a
       .attr("href", "#top")
@@ -136,10 +147,31 @@ const sidebarView = (h: Html.H<AppMessage>, model: AppModel) => {
       h.a
         .attrs({ href: SOURCE_HREF, target: "_blank", rel: "noopener noreferrer" })
         .children(SidebarLabel(h, GithubIcon, "Source")),
-      h.button
-        .attrs({ type: "button", title: `Switch to ${themeLabels[nextTheme].toLowerCase()} mode` })
-        .on("click", AppMessage.ClickedTheme())
-        .children(SidebarLabel(h, themeIcons[model.theme], `Theme: ${themeLabels[model.theme]}`)),
+      SidebarMenu(h, {
+        open: model.isMenuOpen,
+        icon: themeIcons[model.theme],
+        label: "Appearance",
+        onOpen: AppMessage.RequestedOpenMenu(),
+        onClose: () => AppMessage.RequestedCloseMenu(),
+        children: [
+          MenuLabel(h, "Mode"),
+          ThemeModeSegments(h, {
+            current: model.theme,
+            onChange: (mode) => AppMessage.PickedTheme({ mode }),
+          }),
+          MenuSeparator(h),
+          MenuLabel(h, "Sidebar"),
+          MenuCheck(h, {
+            label: "Collapse to a rail",
+            checked: model.isRailCollapsed,
+            onChange: () => AppMessage.ToggledRail(),
+          }),
+          MenuNote(
+            h,
+            `Saved in this browser. ${Hotkeys.labelOf(RAIL_SHORTCUT)} switches the rail.`,
+          ),
+        ],
+      }),
       h.button
         .attr("type", "button")
         .on("click", AppMessage.RequestedOpenSettings())
@@ -278,7 +310,7 @@ const blockSections = (h: Html.H<AppMessage>, model: AppModel) => [
     id: "frame",
     title: "Sidebar and Frame",
     description:
-      "This page's own chrome. The Sidebar collapses to a rail on desktop and becomes a drawer on phones; the Frame is the sticky header with the page's title and search, then the page. The colour mode and the rail are kept with @jfalava/ui-effect-ui/preferences, which also paints the mode before first paint.",
+      "This page's own chrome. The Sidebar collapses to a rail on desktop and becomes a drawer on phones; the Frame is the sticky header with the page's title and search, then the page. Appearance, in its footer, is a SidebarMenu: quick settings in a popover from @jfalava/ui-effect-ui/menu. The colour mode and the rail are kept with @jfalava/ui-effect-ui/preferences, which also paints the mode before first paint.",
     content: specimen(
       h,
       null,
@@ -393,6 +425,7 @@ export const App = Html.component({
     isRailSettling: false,
     isDrawerOpen: false,
     isPaletteOpen: false,
+    isMenuOpen: false,
     settings: null,
   }),
   update: {
@@ -409,6 +442,8 @@ export const App = Html.component({
       const mode = nextThemeMode($.model.theme);
       return $.evolve({ theme: mode }).run(SaveTheme.make({ mode }));
     },
+    RequestedOpenMenu: ($) => $.evolve({ isMenuOpen: true }),
+    RequestedCloseMenu: ($) => $.evolve({ isMenuOpen: false }),
     PickedTheme: ($, { mode }) => $.evolve({ theme: mode }).run(SaveTheme.make({ mode })),
     ChangedSystemTheme: ($) =>
       $.model.theme === "system" ? $.run(RepaintSystemTheme.make({})) : $.model,

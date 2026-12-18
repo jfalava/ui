@@ -81,6 +81,10 @@ const exempt = new Map([
     "ui-folio-lead",
     "the lead's block around its hidden label and textarea, which carries the look",
   ],
+  [
+    "ui-menu-trigger",
+    "SidebarMenu's footer row, drawn as every .ui-side-foot button and its .ui-side-label",
+  ],
 ]);
 
 const hasRule = (css: string, name: string) => new RegExp(`\\.${name}(?![\\w-])`).test(css);

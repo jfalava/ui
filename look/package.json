@@ -1,6 +1,6 @@
 {
   "name": "@jfalava/ui-look",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "jfalava's look for @jfalava/ui-effect-ui's unstyled blocks and the controls around them, on @jfalava/ui-brand's Tailwind v4 theme.",
   "keywords": [
     "effect-ui",
