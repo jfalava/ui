@@ -97,12 +97,14 @@ const fonts = Object.fromEntries(
   ]),
 );
 const sizes = withPrefix("text-");
+const spacing = withPrefix("spacing-");
 
 const unclassified = [...light.keys()].filter(
   (name) =>
     toHex(light.get(name) ?? "") === undefined &&
     !name.startsWith("font-") &&
     !name.startsWith("text-") &&
+    !name.startsWith("spacing-") &&
     name !== "radius",
 );
 if (unclassified.length > 0) {
@@ -115,11 +117,16 @@ const files = {
     font: fonts,
     text: Object.fromEntries(sizes),
     radius: light.get("radius"),
+    spacing: Object.fromEntries(spacing),
   },
   // The brand's custom text sizes, so tailwind-merge or cn treats `text-kbd` as a font size
-  // instead of a colour. Pass it to extendTailwindMerge (tailwind-merge) or createCn (cn/config).
+  // instead of a colour, and its spacing names, so `h-8 h-control` keeps only the last. Pass it to
+  // extendTailwindMerge (tailwind-merge) or createCn (cn/config).
   "tailwind-merge.json": {
-    extend: { classGroups: { "font-size": [{ text: sizes.map(([name]) => name) }] } },
+    extend: {
+      theme: { spacing: spacing.map(([name]) => name) },
+      classGroups: { "font-size": [{ text: sizes.map(([name]) => name) }] },
+    },
   },
 };
 

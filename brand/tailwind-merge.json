@@ -1,5 +1,23 @@
 {
   "extend": {
+    "theme": {
+      "spacing": [
+        "control",
+        "control-sm",
+        "control-xs",
+        "control-lg",
+        "control-inset",
+        "control-gap",
+        "card",
+        "card-sm",
+        "dialog",
+        "popup",
+        "item-x",
+        "item-y",
+        "cell",
+        "row"
+      ]
+    },
     "classGroups": {
       "font-size": [
         {

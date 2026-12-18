@@ -55,6 +55,27 @@
   --jfa-chart-4: oklch(0.65 0.18 330);
   --jfa-chart-5: oklch(0.65 0.18 80);
   --jfa-radius: 0.4rem;
+  /*
+   * Compact sizes, from shadcn/ui's Nova style (MIT; apps/v4/registry/styles/style-nova.css at
+   * shadcn-ui/ui b19754fa65a9), named after what they size. Control heights for buttons, inputs,
+   * selects and tab lists; the inset and gap inside a control; card and dialog padding and gaps;
+   * a menu's or list's padding and its rows'; table cells and the heading row. On phones,
+   * classes.css still raises .ui-button and .ui-input to a 2.75rem touch target.
+   */
+  --jfa-spacing-control: 2rem;
+  --jfa-spacing-control-sm: 1.75rem;
+  --jfa-spacing-control-xs: 1.5rem;
+  --jfa-spacing-control-lg: 2.25rem;
+  --jfa-spacing-control-inset: 0.625rem;
+  --jfa-spacing-control-gap: 0.375rem;
+  --jfa-spacing-card: 1rem;
+  --jfa-spacing-card-sm: 0.75rem;
+  --jfa-spacing-dialog: 1rem;
+  --jfa-spacing-popup: 0.25rem;
+  --jfa-spacing-item-x: 0.375rem;
+  --jfa-spacing-item-y: 0.25rem;
+  --jfa-spacing-cell: 0.5rem;
+  --jfa-spacing-row: 2.5rem;
   --jfa-sidebar: oklch(0.985 0 0);
   --jfa-sidebar-foreground: oklch(0.205 0 0);
   --jfa-sidebar-primary: oklch(0.205 0 0);

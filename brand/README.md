@@ -34,8 +34,36 @@ own styles, import it into a cascade layer: `@import "@jfalava/ui-brand" layer(b
 `text-kbd` ...) and `dark:` under `.dark` or `[data-mode="dark"]`, and imports the plain files into
 Tailwind's base and components layers, so a utility on an element overrides a role.
 
+## Spacing
+
+The brand's compact density comes from shadcn/ui's Nova style: the sizes it repeats across its
+components, named after what they size. They are `--jfa-spacing-*` in `tokens.css` and Tailwind
+spacing names in `tailwind.css`, so `h-control`, `px-control-inset` and `p-card` work wherever a
+number would, and numbered utilities (`gap-2`) keep Tailwind's 0.25rem step.
+
+| Name            | Value    | Sizes                                         |
+| --------------- | -------- | --------------------------------------------- |
+| `control`       | 2rem     | buttons, inputs, select triggers, tab lists   |
+| `control-sm`    | 1.75rem  | small buttons and selects                     |
+| `control-xs`    | 1.5rem   | extra-small buttons                           |
+| `control-lg`    | 2.25rem  | large buttons                                 |
+| `control-inset` | 0.625rem | the padding inside a control                  |
+| `control-gap`   | 0.375rem | an icon beside a control's label              |
+| `card`          | 1rem     | a card's padding and the gap between its parts |
+| `card-sm`       | 0.75rem  | a small card's                                |
+| `dialog`        | 1rem     | a dialog's padding and gap                    |
+| `popup`         | 0.25rem  | a menu's or list's padding                    |
+| `item-x`        | 0.375rem | a menu or list row's inline padding           |
+| `item-y`        | 0.25rem  | a menu or list row's block padding            |
+| `cell`          | 0.5rem   | a table cell's padding                        |
+| `row`           | 2.5rem   | a table's heading row                         |
+
+Controls are 2rem tall, below a comfortable touch target, so `.ui-button` and `.ui-input` with
+`density-auto` still grow to 2.75rem on screens narrower than 48rem.
+
 Merging classes with tailwind-merge or [cn](https://github.com/shadcn-ui/cn) needs the brand's
-custom text sizes, or `cn("text-kbd text-primary")` reads `text-kbd` as a colour and drops it:
+custom text sizes and spacing names, or `cn("text-kbd text-primary")` reads `text-kbd` as a colour
+and drops it, and `cn("h-8 h-control")` keeps both:
 
 ```ts
 import { createCn } from "cn/config"; // or extendTailwindMerge from "tailwind-merge"
@@ -48,7 +76,8 @@ export const cn = createCn(merge);
 
 `tokens.json` holds the same tokens for what cannot read CSS: web manifests, OG image renderers,
 terminals and other languages. Each colour has its CSS value and an sRGB hex (`#rrggbbaa` when it
-has alpha); `color.dark` is the full dark set. Fonts give the family and the CSS stack.
+has alpha); `color.dark` is the full dark set. Fonts give the family and the CSS stack, and
+`spacing` the sizes above in rem.
 
 ```ts
 import tokens from "@jfalava/ui-brand/tokens.json" with { type: "json" };

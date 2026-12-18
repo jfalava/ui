@@ -26,6 +26,21 @@
   --font-sans: var(--jfa-font-sans);
   --font-serif: var(--jfa-font-serif);
   --font-mono: var(--jfa-font-mono);
+  /* Compact sizes (tokens.css): h-control, px-control-inset, gap-control-gap, p-card ... */
+  --spacing-control: var(--jfa-spacing-control);
+  --spacing-control-sm: var(--jfa-spacing-control-sm);
+  --spacing-control-xs: var(--jfa-spacing-control-xs);
+  --spacing-control-lg: var(--jfa-spacing-control-lg);
+  --spacing-control-inset: var(--jfa-spacing-control-inset);
+  --spacing-control-gap: var(--jfa-spacing-control-gap);
+  --spacing-card: var(--jfa-spacing-card);
+  --spacing-card-sm: var(--jfa-spacing-card-sm);
+  --spacing-dialog: var(--jfa-spacing-dialog);
+  --spacing-popup: var(--jfa-spacing-popup);
+  --spacing-item-x: var(--jfa-spacing-item-x);
+  --spacing-item-y: var(--jfa-spacing-item-y);
+  --spacing-cell: var(--jfa-spacing-cell);
+  --spacing-row: var(--jfa-spacing-row);
 }
 
 :root,
