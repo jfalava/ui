@@ -41,7 +41,7 @@ The repo keeps no runtime state. Generated files are tracked and have one writer
 ## Entry points
 
 - Each npm package's `exports` in its `package.json`: `brand/`, `look/` and the themes are CSS, `effect-cli/`, `effect-ui/` and `og/` are modules built into a dist folder by `build:npm`.
-- `site/src/main.ts`: Branding's browser entry; `bun run dev` serves it, `bun run build` in `site/` writes `site/dist`.
+- `site/src/main.ts`: Branding's browser entry; `bun run dev` serves it, `bun run build` in `site/` writes the static site to its dist folder.
 - `iac/alchemy.run.ts`: the deploy. Root `ci:build` and `ci:deploy` are what Cloudflare Workers Builds runs on a push to `main`.
 - `.github/workflows/ci.yml`: the `changes` job decides which of `check` (Bun gate), `rust` (`clap/` crate gate) and `rune` (macOS gate and gallery renders) run.
 - `.github/workflows/release.yml`: on a push to `main` that changes a `package.json` or `Cargo.toml`, publishes each package to npm and each crate to crates.io whose version is not on its registry yet. Each package has its own version.
