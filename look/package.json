@@ -1,0 +1,57 @@
+{
+  "name": "@jfalava/ui-look",
+  "version": "0.1.0",
+  "description": "jfalava's look for @jfalava/ui-effect-ui's unstyled blocks and the controls around them, on @jfalava/ui-brand's Tailwind v4 theme.",
+  "keywords": [
+    "effect-ui",
+    "tailwindcss"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jfalava/ui.git",
+    "directory": "look"
+  },
+  "files": [
+    "look.css"
+  ],
+  "type": "module",
+  "sideEffects": [
+    "*.css"
+  ],
+  "exports": {
+    ".": {
+      "style": "./look.css",
+      "default": "./look.css"
+    },
+    "./look.css": "./look.css",
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build:npm": "rm -f *.tgz && bun pm pack --ignore-scripts --quiet",
+    "check": "bun run lint && bun run format:check && bun run typecheck && bun run test",
+    "fix": "bun run lint:fix && bun run format",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "lint": "oxlint --type-aware --type-check --report-unused-disable-directives-severity=error",
+    "lint:fix": "oxlint --type-aware --type-check --report-unused-disable-directives-severity=error --fix",
+    "test": "vitest run",
+    "typecheck": "effect-tsgo tsrs --noEmit"
+  },
+  "dependencies": {
+    "@jfalava/ui-brand": "workspace:^"
+  },
+  "devDependencies": {
+    "@jfalava/ui-effect-ui": "workspace:^",
+    "@oxlint/plugins": "catalog:build",
+    "@types/node": "catalog:types",
+    "oxfmt": "catalog:build",
+    "oxlint": "catalog:build",
+    "tailwindcss": "4.3.5",
+    "tsrs": "catalog:build",
+    "vitest": "catalog:build"
+  }
+}

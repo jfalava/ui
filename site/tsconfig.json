@@ -1,0 +1,13 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    // Effect UI's HTML builders are typed against the DOM's element and event maps.
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "types": ["node", "vite/client"],
+    // vite.config.ts aliases effect-ui's modules to its source, as these paths do for types.
+    "paths": {
+      "@jfalava/ui-effect-ui/*": ["../effect-ui/src/*.ts"]
+    }
+  },
+  "include": ["*.ts", "src/**/*.ts"]
+}

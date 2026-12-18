@@ -1,0 +1,34 @@
+/*
+ * effect-ui's layout first, in a layer of its own that must come before Tailwind's; then
+ * Tailwind; then ui-look, which brings ui-brand's theme and draws the blocks on it.
+ */
+@import "@jfalava/ui-effect-ui/layout.css";
+@import "tailwindcss";
+@import "@jfalava/ui-look";
+
+@layer base {
+  ::selection {
+    background: var(--primary);
+    color: var(--primary-foreground);
+  }
+
+  html {
+    caret-color: var(--foreground);
+    scrollbar-color: color-mix(in oklch, var(--foreground) 18%, transparent) transparent;
+    scrollbar-width: thin;
+  }
+
+  /* A section's heading clears the sticky frame header when a link jumps to it. */
+  section[id] {
+    scroll-margin-top: 4.5rem;
+  }
+}
+
+@layer components {
+  /* A window around a block that fills the screen in an app, such as Folio: its fixed and sticky
+   * parts stay inside it. */
+  .demo-window {
+    @apply relative h-[34rem] overflow-auto rounded-xl border border-border bg-background;
+    transform: translateZ(0);
+  }
+}

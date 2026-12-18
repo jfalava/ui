@@ -8,9 +8,13 @@ jfalava's shared UI: a Bun workspace of npm packages and a Cargo workspace of Ru
 | [`@jfalava/ui-brand`](brand/)           | `brand/`      | The brand in plain CSS with no dependencies, plus an optional Tailwind v4 theme        |
 | [`@jfalava/ui-effect-cli`](effect-cli/) | `effect-cli/` | Terminal UI for Effect CLIs: styles and glyphs, OSC 7501 status, progress, prompts     |
 | [`@jfalava/ui-effect-ui`](effect-ui/)   | `effect-ui/`  | Unstyled web UI for Effect UI apps: Omnibar, Vellum and Folio writers, Sidebar, Toasts |
+| [`@jfalava/ui-look`](look/)             | `look/`       | The look of ui-effect-ui's blocks and the controls around them, on ui-brand's theme    |
 | [`@jfalava/ui-og`](og/)                 | `og/`         | Share cards (OG images) for any site or framework, drawn with Satori and resvg         |
 | [`jfalava-ui-clap`](clap/) (crates.io)  | `clap/`       | Terminal UI for clap CLIs: ui-effect-cli's glyphs and lines, OSC 7501, a live row      |
 | [`jfalava-ui-rune`](rune/) (git)        | `rune/`       | The brand for Rune apps: a rune-kit theme, its fonts, and an update badge and callouts |
+
+Two private workspaces use them: `site/` is Branding, the showcase of every package at
+[ui.jfa.dev](https://ui.jfa.dev), and `iac/` is the Alchemy stack that deploys it.
 
 ## Scripts
 
@@ -21,6 +25,30 @@ crates have their own gate, run through cargo gc: `cargo gc fmt --all --check`,
 `rune/` is a Cargo workspace of its own, built on macOS: run `cargo fmt --check`,
 `cargo clippy --all-targets -- -D warnings` and `cargo test` there, and its README says how to
 render the gallery.
+
+`bun run dev` serves Branding locally. `bun run plan` shows what a deploy would change;
+`bun run deploy` deploys from your machine, asking first.
+
+## Deploys
+
+Cloudflare Workers Builds deploys Branding on every push to `main`; no GitHub workflow deploys.
+
+| Setting | Value |
+| --- | --- |
+| Branch | `main` |
+| Build command | `bun run ci:build` |
+| Deploy command | `bun run ci:deploy` |
+| Build cache | On |
+| Watch paths include | `*` |
+
+A push that touches only these paths starts no build, since the deploy never reads them:
+
+| Exclude | Why |
+| --- | --- |
+| `*README.md`, `*AGENTS.md`, `STANDARD.md`, `LICENSE*` | Docs and licences; nothing builds from them |
+| `.agents/*`, `.github/*`, `.gitignore` | Agent and GitHub settings; `ci.yml` checks them |
+| `oxlint.config.ts`, `oxfmt.config.ts`, `standard.config.ts` | Lint, format and standard settings, which `ci.yml` runs |
+| `astro/*`, `clap/*`, `rune/*`, `Cargo.toml`, `Cargo.lock` | Packages and crates Branding does not import |
 
 ## Releases
 

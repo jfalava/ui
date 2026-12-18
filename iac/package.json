@@ -1,0 +1,34 @@
+{
+  "name": "@jfalava/ui-iac",
+  "private": true,
+  "description": "The Alchemy stack that serves site/ at ui.jfa.dev.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "check": "bun run lint && bun run format:check && bun run typecheck",
+    "ci:deploy": "alchemy deploy --stage prod --yes",
+    "deploy": "alchemy deploy --stage prod",
+    "destroy": "alchemy destroy --stage prod",
+    "fix": "bun run lint:fix && bun run format",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "lint": "oxlint --type-aware --type-check --report-unused-disable-directives-severity=error",
+    "lint:fix": "oxlint --type-aware --type-check --report-unused-disable-directives-severity=error --fix",
+    "plan": "alchemy plan --stage prod",
+    "typecheck": "effect-tsgo tsrs --noEmit"
+  },
+  "dependencies": {
+    "@alchemy.run/cloudflare": "2.0.0-beta.88",
+    "@effect/platform-bun": "catalog:effect",
+    "@effect/platform-node": "catalog:effect",
+    "alchemy": "2.0.0-beta.88",
+    "effect": "catalog:effect"
+  },
+  "devDependencies": {
+    "@oxlint/plugins": "catalog:build",
+    "@types/node": "catalog:types",
+    "oxfmt": "catalog:build",
+    "oxlint": "catalog:build",
+    "tsrs": "catalog:build"
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "name": "@jfalava/ui-site",
+  "private": true,
+  "description": "Branding, the showcase of every package here, at ui.jfa.dev.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "check": "bun run lint && bun run format:check && bun run typecheck",
+    "dev": "vite dev",
+    "fix": "bun run lint:fix && bun run format",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "lint": "oxlint --type-aware --type-check --report-unused-disable-directives-severity=error",
+    "lint:fix": "oxlint --type-aware --type-check --report-unused-disable-directives-severity=error --fix",
+    "preview": "vite preview",
+    "typecheck": "effect-tsgo tsrs --noEmit"
+  },
+  "dependencies": {
+    "@hugeicons/core-free-icons": "4.4.0",
+    "@jfalava/ui-brand": "workspace:^",
+    "@jfalava/ui-effect-ui": "workspace:^",
+    "@jfalava/ui-look": "workspace:^",
+    "effect": "catalog:effect"
+  },
+  "devDependencies": {
+    "@oxlint/plugins": "catalog:build",
+    "@tailwindcss/vite": "4.3.5",
+    "@types/node": "catalog:types",
+    "oxfmt": "catalog:build",
+    "oxlint": "catalog:build",
+    "tailwindcss": "4.3.5",
+    "tsrs": "catalog:build",
+    "vite": "8.4.1"
+  }
+}

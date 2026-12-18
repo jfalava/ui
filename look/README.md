@@ -1,0 +1,44 @@
+# @jfalava/ui-look
+
+jfalava's look for [@jfalava/ui-effect-ui](https://www.npmjs.com/package/@jfalava/ui-effect-ui)'s blocks, which draw none of their own,
+and for the controls around them, as one Tailwind CSS v4 stylesheet on
+[@jfalava/ui-brand](https://www.npmjs.com/package/@jfalava/ui-brand)'s theme. It replaces the copy each app kept: the manifold admin's
+`look.css` and tBC's.
+
+```sh
+bun add @jfalava/ui-look @jfalava/ui-effect-ui tailwindcss
+```
+
+## Import
+
+```css
+@import "@jfalava/ui-effect-ui/layout.css";
+@import "tailwindcss";
+@import "@jfalava/ui-look";
+```
+
+`layout.css` comes first so its layer comes before Tailwind's. `look.css` imports
+`@jfalava/ui-brand/tailwind.css` itself, so don't import that again. Every rule is in Tailwind's
+`components` layer, so the app's utilities win over it.
+
+It adds to the brand's theme the surface steps the parts draw on: `bg-surface` (a field, a card),
+`bg-raised` (a popover, a chip), `bg-nested` (a selection inside either), `text-faint`,
+`inset-shadow-lit` (a panel's lit edge on dark) and `shadow-overlay`. In the base layer, pressable
+controls get the pointer cursor; on touch screens every field reads at 16px, so iOS Safari doesn't
+zoom into it.
+
+## What it draws
+
+Every part in effect-ui's [Parts](https://github.com/jfalava/ui/tree/main/effect-ui#parts) table, `Frame` included, and these
+controls of the app's own:
+
+| Class | What it is | Attributes |
+| --- | --- | --- |
+| `.ui-button` | A page button, on `surface`; inside `.ui-card`, on the page's colour with an edge | `data-variant`: `primary` (a card's main action), `danger` (red text, for what can't be undone or takes something away), `destructive` (filled red, for doing it); `data-size="sm"` for a row's actions; `disabled` |
+| `.ui-card` | A card on the page: `surface`, the lit edge and `p-card` |  |
+| `.ui-field` | A label around its caption and an `input`, `select` or `textarea` | `data-changed` once it differs from what is stored; `data-invalid` on the label, or `aria-invalid="true"` on the control, once it is refused |
+| `.ui-tone-select` | A `select` tinted like a pill, for a status that changes on pick | `data-tone`: `plain`, `red`, `orange`, `green`, `blue`, `purple`; `disabled` while it saves |
+| `.ui-frame-*` | effect-ui's `Frame`: the page's sticky header and `main` | `.ui-frame-menu` hides from `md`, where the sidebar shows |
+
+Whether the sidebar and the frame's header step aside while Folio shows is the app's call: key
+it on `.ui-folio[data-writing]`, which Folio's `Screen` carries.

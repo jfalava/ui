@@ -7,7 +7,10 @@
       "brand",
       "effect-cli",
       "effect-ui",
-      "og"
+      "iac",
+      "look",
+      "og",
+      "site"
     ],
     "catalogs": {
       "build": {
@@ -27,18 +30,26 @@
       },
       "effect": {
         "@effect/platform-bun": "4.2.0",
+        "@effect/platform-node": "4.2.0",
         "effect": "4.2.0"
       }
     }
   },
   "type": "module",
   "scripts": {
+    "build": "bun run --workspaces --if-present build",
     "build:npm": "bun run --workspaces --if-present build:npm",
     "check": "bun run --workspaces check && oxfmt --check && bun run standard:check",
+    "ci:build": "bun run check",
+    "ci:deploy": "bun run --cwd iac ci:deploy",
+    "deploy": "bun run --cwd iac deploy",
+    "destroy": "bun run --cwd iac destroy",
+    "dev": "bun run --cwd site dev",
     "fix": "bun run --workspaces --if-present fix && oxfmt",
     "format": "bun run --workspaces --if-present format && oxfmt",
     "format:check": "bun run --workspaces --if-present format:check && oxfmt --check",
     "lint": "bun run --workspaces --if-present lint",
+    "plan": "bun run --cwd iac plan",
     "prepare": "effect-tsgo patch --no-typescript --tsrs --oxlint",
     "standard:check": "ts-standard",
     "test": "bun run --workspaces --if-present test",
