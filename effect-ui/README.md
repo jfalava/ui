@@ -39,6 +39,12 @@ stable class and its state as attributes, for the app to style ([Styling](#styli
 - **SettingsWindow** (`/settings`): settings in a window over the app, as Claude shows them:
   sections in groups down the left (a row of tabs on phones), the open one on the right, and
   `SettingRow` for a label, a hint and a control.
+- **Frame** (`/frame`): a page beside the Sidebar: a sticky header with the drawer button for
+  phones, the page's title and its search, then the page in `main#content`.
+- **Preferences** (`/preferences`): the colour mode (light, dark or system, painted as
+  `data-mode` on `<html>`) and the Sidebar's collapsed rail, kept in localStorage, with
+  `themeModeScript()` to inline in the page's `<head>` so the stored mode paints before first paint.
+- **Icon** (`/icon`): the helper the blocks draw Hugeicons with, for an app's own controls.
 - **Ledger** (`/ledger`): a table of records. Sortable headings sort by their column, as links
   for a sort kept in the address or as Messages for one kept in the Model, and rows can carry
   handles that reorder them (pointer or keyboard, through the kit's `SortableList`), switched off
@@ -119,10 +125,9 @@ app gives:
   Folio's phone bar against the bar's Save, the settings panel and window on phones, Vellum's
   gutter, and where key caps and shortcut hints show.
 
-`reference/look-0.13.css` in this repository rebuilds the look 0.13.0 drew on these hooks: each
-part with the Tailwind utilities it used to carry, which an app on Tailwind can import and one in
-plain CSS can read the values from. With `layout.css` it draws the blocks as 0.13.0 did. It is
-not in the package.
+[@jfalava/ui-look](https://www.npmjs.com/package/@jfalava/ui-look) draws all of it on `@jfalava/ui-brand`'s Tailwind theme, the look
+ui.jfa.dev shows; an app on Tailwind imports it after `layout.css`, and one in plain CSS can read
+the values from it.
 
 ## Languages
 

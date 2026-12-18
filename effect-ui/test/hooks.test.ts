@@ -5,6 +5,7 @@ import { Html, HtmlServer } from "effect/ui/html";
 import { expect, it } from "vitest";
 
 import { Bar, DocumentColumn, Screen, SettingsPanel, TextField } from "../src/folio.ts";
+import { Frame } from "../src/frame.ts";
 import { Kbd } from "../src/hotkeys.ts";
 import { Ledger } from "../src/ledger.ts";
 import { Omnibar } from "../src/omnibar.ts";
@@ -76,6 +77,12 @@ const Blocks = Html.component({ name: "Blocks", model: Schema.Null, message: Mes
         phoneBar: null,
       }),
       Kbd(h, ["Ctrl", "K"]),
+      Frame(h, {
+        title: "Posts",
+        onOpenNavigation: noop,
+        search: "Search",
+        content: h.p.children("Page"),
+      }),
     ),
 });
 
