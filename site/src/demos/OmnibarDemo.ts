@@ -25,7 +25,8 @@ const sections = searchIndex.filter((item) => item.kind === "page");
 
 export const OmnibarDemo = Html.component({
   name: "OmnibarDemo",
-  props: Schema.Struct({}),
+  /** Prefixes its element ids, so the demo can show in several panes at once. */
+  props: Schema.Struct({ scope: Schema.String }),
   model: Schema.Struct({ text: Schema.String, stacks: Schema.Array(Stack) }),
   message: OmnibarMessage,
 }).make({
@@ -70,7 +71,7 @@ export const OmnibarDemo = Html.component({
     return h.div.class("max-w-2xl space-y-4").children(
       Omnibar(h, {
         props: {
-          id: "packages-search",
+          id: `${h.props.scope}-packages-search`,
           placeholder: "Search this page",
           page: {
             scope: "Packages",

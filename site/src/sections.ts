@@ -3,6 +3,7 @@ import CommandLineIcon from "@hugeicons/core-free-icons/CommandLineIcon";
 import DashboardSquare01Icon from "@hugeicons/core-free-icons/DashboardSquare01Icon";
 import Image01Icon from "@hugeicons/core-free-icons/Image01Icon";
 import KeyboardIcon from "@hugeicons/core-free-icons/KeyboardIcon";
+import LayoutTwoColumnIcon from "@hugeicons/core-free-icons/LayoutTwoColumnIcon";
 import LayoutLeftIcon from "@hugeicons/core-free-icons/LayoutLeftIcon";
 import Notification01Icon from "@hugeicons/core-free-icons/Notification01Icon";
 import PackageIcon from "@hugeicons/core-free-icons/PackageIcon";
@@ -39,6 +40,7 @@ export const sectionGroups: ReadonlyArray<
     label: "Blocks",
     items: [
       { id: "frame", label: "Sidebar and Frame", icon: LayoutLeftIcon },
+      { id: "workspace", label: "Tabs and panes", icon: LayoutTwoColumnIcon },
       { id: "omnibar", label: "Omnibar", icon: Search01Icon },
       { id: "toasts", label: "Toasts", icon: Notification01Icon },
       { id: "ledger", label: "Ledger", icon: TableIcon },
@@ -57,6 +59,21 @@ export const sectionGroups: ReadonlyArray<
     ],
   },
 ];
+
+const sectionLinks = sectionGroups.flatMap((group) => group.items);
+
+/** The section an address's `#hash` names, or `null` for the Overview, as `#top` and an unknown anchor are. */
+export const sectionOfHash = (hash: string): string | null => {
+  const id = hash.replace(/^#/u, "");
+  return sectionLinks.some((link) => link.id === id) ? id : null;
+};
+
+/** The anchor of a section, or of the Overview for `null`. */
+export const hashOf = (section: string | null) => `#${section ?? "top"}`;
+
+/** A section's name, as its sidebar entry and its tab read. */
+export const labelOf = (section: string | null) =>
+  sectionLinks.find((link) => link.id === section)?.label ?? "Overview";
 
 /** The actions the palette and the header's search offer beside the sections. */
 export const actions = {

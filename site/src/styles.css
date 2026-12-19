@@ -17,14 +17,21 @@
     scrollbar-color: color-mix(in oklch, var(--foreground) 18%, transparent) transparent;
     scrollbar-width: thin;
   }
-
-  /* A section's heading clears the sticky frame header when a link jumps to it. */
-  section[id] {
-    scroll-margin-top: 4.5rem;
-  }
 }
 
 @layer components {
+  /* The page fills the window under its header with the tabs, and each pane scrolls its own
+   * section, so a split tab shows its panes side by side. */
+  .ui-frame {
+    @apply flex h-dvh flex-col;
+  }
+  .ui-frame-main {
+    @apply flex max-w-none min-h-0 flex-1 flex-col p-0;
+  }
+  .ui-tabs-root {
+    @apply p-2 pt-1;
+  }
+
   /* A window around a block that fills the screen in an app, such as Folio: its fixed and sticky
    * parts stay inside it. */
   .demo-window {

@@ -3,6 +3,7 @@ import tokens from "@jfalava/ui-brand/tokens.json" with { type: "json" };
 import type { Html } from "effect/ui/html";
 
 import { section, specimen } from "./parts.ts";
+import type { OpenSection } from "./parts.ts";
 
 /** The brand's own sections: its type, colours and layout, all from @jfalava/ui-brand. */
 
@@ -29,8 +30,9 @@ const roles = [
   ["type-section-title", "Section title", "type-section-title · 24px → 30px at sm"],
 ] as const;
 
-export const typographySection = <M>(h: Html.H<M>) =>
+export const typographySection = <M>(h: Html.H<M>, open: OpenSection<M>) =>
   section(h, {
+    open,
     id: "typography",
     title: "Typography",
     description:
@@ -122,8 +124,9 @@ const pairings = [
   ["warning", "border border-warning/40 bg-warning/10 text-warning"],
 ] as const;
 
-export const colorsSection = <M>(h: Html.H<M>) =>
+export const colorsSection = <M>(h: Html.H<M>, open: OpenSection<M>) =>
   section(h, {
+    open,
     id: "colors",
     title: "Colors",
     description:
@@ -195,8 +198,9 @@ const layoutTerms = [
   ["Controls", "h-control 32px · h-control-sm 28px · p-card 16px, Nova's compact scale"],
 ] as const;
 
-export const layoutSection = <M>(h: Html.H<M>) =>
+export const layoutSection = <M>(h: Html.H<M>, open: OpenSection<M>) =>
   section(h, {
+    open,
     id: "layout",
     title: "Layout",
     description:

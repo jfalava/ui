@@ -6,6 +6,7 @@ import { glyphs, specimens } from "virtual:terminal-specimens";
 import { cardFile } from "../../og/src/paths.ts";
 import { cardSpecimens } from "./cards.ts";
 import { section, specimen } from "./parts.ts";
+import type { OpenSection } from "./parts.ts";
 
 /** What the brand draws outside web pages: share cards, terminal output, and where it ships. */
 
@@ -14,8 +15,9 @@ const cards = [
   ...cardSpecimens.pages.map((card) => ({ path: card.path, label: card.description })),
 ];
 
-export const cardsSection = <M>(h: Html.H<M>) =>
+export const cardsSection = <M>(h: Html.H<M>, open: OpenSection<M>) =>
   section(h, {
+    open,
     id: "cards",
     title: "Cards",
     description:
@@ -52,8 +54,9 @@ const styleClasses = {
   cyan: "text-chart-3",
 } as const;
 
-export const terminalSection = <M>(h: Html.H<M>) =>
+export const terminalSection = <M>(h: Html.H<M>, open: OpenSection<M>) =>
   section(h, {
+    open,
     id: "terminal",
     title: "Terminal",
     description:
@@ -176,8 +179,9 @@ const packages = [
   },
 ];
 
-export const packagesSection = <M>(h: Html.H<M>) =>
+export const packagesSection = <M>(h: Html.H<M>, open: OpenSection<M>) =>
   section(h, {
+    open,
     id: "packages",
     title: "Packages",
     description:

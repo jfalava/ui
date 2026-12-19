@@ -20,7 +20,8 @@ const VellumMessage = UiSchema.TaggedEnum({ Changed: { markdown: Schema.String }
 
 export const VellumDemo = Html.component({
   name: "VellumDemo",
-  props: Schema.Struct({}),
+  /** Prefixes its element ids, so the demo can show in several panes at once. */
+  props: Schema.Struct({ scope: Schema.String }),
   model: Schema.Struct({ markdown: Schema.String }),
   message: VellumMessage,
 }).make({
@@ -30,7 +31,7 @@ export const VellumDemo = Html.component({
     h.div.class("max-w-3xl").children(
       Vellum(h, {
         props: {
-          id: "vellum-demo",
+          id: `${h.props.scope}-vellum-demo`,
           label: "List notes",
           markdown: model.markdown,
           kinds: allKinds,

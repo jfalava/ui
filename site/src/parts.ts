@@ -1,30 +1,42 @@
 import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 
-/** A section of the page: its anchored heading and what it is, then its specimens. */
+/** Opens a section, by its anchor's id, in a tab of its own. */
+export type OpenSection<M> = (id: string) => M;
+
+/**
+ * A section of the page: its heading and what it is, then its specimens. The heading links to
+ * the section's anchor, so it copies and opens in a new browser tab as a link does; a plain click
+ * opens the section in a tab of the page's own.
+ */
 export const section = <M, R>(
   h: Html.H<M>,
-  config: Readonly<{ id: string; title: string; description: string; content: View.Input<M, R> }>,
+  config: Readonly<{
+    id: string;
+    title: string;
+    description: string;
+    content: View.Input<M, R>;
+    open: OpenSection<M>;
+  }>,
 ) =>
-  h.section
-    .attr("id", config.id)
-    .class("space-y-6 py-10")
-    .children(
-      h.div
-        .class("reading-measure space-y-2")
-        .children(
-          h.h2
-            .class("type-section-title")
-            .children(
-              h.a
-                .attr("href", `#${config.id}`)
-                .class("text-foreground no-underline hover:text-foreground")
-                .children(config.title),
-            ),
-          h.p.class("type-body text-muted-foreground").children(config.description),
-        ),
-      h.div.class("space-y-8").children(config.content),
-    );
+  h.section.class("space-y-6 py-10").children(
+    h.div.class("reading-measure space-y-2").children(
+      h.h2.class("type-section-title").children(
+        h.a
+          .attrs({ href: `#${config.id}`, title: "Open in a new tab" })
+          .class("text-foreground no-underline hover:text-foreground")
+          .on(
+            "click",
+            ({ button, ctrl, meta, shift, alt }) =>
+              button === 0 && !ctrl && !meta && !shift && !alt ? config.open(config.id) : undefined,
+            { preventDefault: true },
+          )
+          .children(config.title),
+      ),
+      h.p.class("type-body text-muted-foreground").children(config.description),
+    ),
+    h.div.class("space-y-8").children(config.content),
+  );
 
 /** One specimen, captioned when it needs a name. */
 export const specimen = <M, R>(h: Html.H<M>, label: string | null, content: View.Input<M, R>) =>

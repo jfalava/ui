@@ -6,6 +6,7 @@ import PaintBoardIcon from "@hugeicons/core-free-icons/PaintBoardIcon";
 import Settings01Icon from "@hugeicons/core-free-icons/Settings01Icon";
 import Sun03Icon from "@hugeicons/core-free-icons/Sun03Icon";
 import LayoutLeftIcon from "@hugeicons/core-free-icons/LayoutLeftIcon";
+import { ChromeTabs, StripTab, TabListPick } from "@jfalava/ui-effect-ui/chrome-tabs";
 import { Segmented } from "@jfalava/ui-effect-ui/folio";
 import { Frame } from "@jfalava/ui-effect-ui/frame";
 import * as Hotkeys from "@jfalava/ui-effect-ui/hotkeys";
@@ -30,10 +31,25 @@ import {
 } from "@jfalava/ui-effect-ui/preferences";
 import { SettingRow, SettingsWindow } from "@jfalava/ui-effect-ui/settings";
 import { Sidebar, SidebarLabel } from "@jfalava/ui-effect-ui/sidebar";
+import {
+  PaneHint,
+  Resizing,
+  SplitPanes,
+  Stage,
+  StageSize,
+  dividerShare,
+  fitsSplit,
+  splitSizes,
+} from "@jfalava/ui-effect-ui/split-panes";
+import type { Space } from "@jfalava/ui-effect-ui/split-panes";
 import { Toasts } from "@jfalava/ui-effect-ui/toast";
-import { Effect, Schema, Stream } from "effect";
-import { Command, Component, Subscription, UiSchema } from "effect/ui";
-import { Html } from "effect/ui/html";
+import * as Workspace from "@jfalava/ui-effect-ui/workspace";
+import { Divider } from "@jfalava/ui-effect-ui/workspace";
+import type { Side } from "@jfalava/ui-effect-ui/workspace";
+import { Array as Arr, Effect, Schema, Stream } from "effect";
+import { Command, Component, Mount, Subscription, UiSchema } from "effect/ui";
+import { Html, HtmlCommand } from "effect/ui/html";
+import { ListNavigation } from "effect/ui/kit";
 
 import { cardsSection, packagesSection, terminalSection } from "./beyond.ts";
 import { colorsSection, layoutSection, typographySection } from "./brand.ts";
@@ -43,13 +59,16 @@ import { LedgerDemo } from "./demos/LedgerDemo.ts";
 import { OmnibarDemo } from "./demos/OmnibarDemo.ts";
 import { ToastDemo } from "./demos/ToastDemo.ts";
 import { VellumDemo } from "./demos/VellumDemo.ts";
-import { GoTo } from "./navigate.ts";
+import { GoTo, ShowSection } from "./navigate.ts";
 import { row, section, specimen } from "./parts.ts";
-import { actions, searchIndex, sectionGroups } from "./sections.ts";
+import type { OpenSection } from "./parts.ts";
+import { actions, hashOf, labelOf, searchIndex, sectionGroups, sectionOfHash } from "./sections.ts";
 
 /**
  * The page's root: the chrome (colour mode, the Sidebar's rail and drawer, the palette and the
- * settings window) and every section beside the Sidebar, in a Frame.
+ * settings window) and, in a Frame beside the Sidebar, the sections in tabs. Each pane shows one
+ * section, or the Overview with all of them, and the focused pane's anchor is the address's
+ * `#hash`.
  */
 
 const SOURCE_HREF = "https://github.com/jfalava/ui";
@@ -64,6 +83,30 @@ const themeIcons: Record<ThemeMode, IconData> = {
 
 const SettingsSection = Schema.Literals(["appearance", "sidebar"]);
 type SettingsSection = typeof SettingsSection.Type;
+
+/** A pane shows one section by its anchor's id, or the Overview for `null`. */
+const SitePane = Schema.Struct({ id: Schema.String, section: Schema.NullOr(Schema.String) });
+type SitePane = typeof SitePane.Type;
+type Tabs = Workspace.Workspace<SitePane>;
+// Typed as the workspace module's own type, which its operations infer their pane type from.
+const TabsSchema = Workspace.schema(SitePane).Workspace;
+const Tabs: Schema.Codec<Tabs, typeof TabsSchema.Encoded> = TabsSchema;
+
+/**
+ * What a drag carries: a pane, to dock beside another or take out of its split; a strip entry,
+ * to reorder; a sidebar entry's anchor, to open in a tab or beside a pane.
+ */
+const dragTypes = {
+  tab: "application/x-branding-pane",
+  group: "application/x-branding-tab",
+  section: "application/x-branding-section",
+} as const;
+const Dragging = Schema.Struct({
+  tab: Schema.NullOr(Schema.String),
+  group: Schema.NullOr(Schema.String),
+  section: Schema.NullOr(Schema.String),
+});
+type Dragging = typeof Dragging.Type;
 
 export const AppMessage = UiSchema.TaggedEnum({
   ToggledRail: {},
@@ -81,6 +124,50 @@ export const AppMessage = UiSchema.TaggedEnum({
   RequestedCloseSettings: {},
   SelectedSettings: { section: SettingsSection },
   Navigated: { href: Schema.String, isNewTab: Schema.Boolean },
+  ChangedHash: { hash: Schema.String },
+  ClickedHeading: { pane: Schema.String, section: Schema.String },
+  SelectedGroup: { id: Schema.String },
+  FocusedPane: { id: Schema.String },
+  ClickedNewTab: {},
+  ClickedSplit: { pane: Schema.String },
+  ClickedClose: { pane: Schema.String },
+  ClickedCloseGroup: { group: Schema.String },
+  ClickedSeparate: { pane: Schema.String },
+  ClickedUnsplit: { group: Schema.String },
+  ClickedDuplicate: { group: Schema.String },
+  OpenedTabMenu: { group: Schema.String, fromKeyboard: Schema.Boolean },
+  ClosedTabMenu: {},
+  ClickedRename: { group: Schema.String, label: Schema.String },
+  TypedName: { text: Schema.String },
+  SavedName: { refocus: Schema.Boolean },
+  CanceledRename: {},
+  OpenedTabList: {},
+  ClosedTabList: {},
+  PickedFromTabList: { group: Schema.String },
+  MovedInTabList: { from: Schema.Int, key: Schema.String },
+  StartedDrag: { dragging: Dragging },
+  EndedDrag: {},
+  HoveredPane: PaneHint.fields,
+  LeftPane: { target: Schema.String },
+  DroppedOnPane: {
+    tab: Schema.NullOr(Schema.String),
+    section: Schema.NullOr(Schema.String),
+    ...PaneHint.fields,
+  },
+  HoveredGroup: { group: Schema.String, after: Schema.Boolean },
+  LeftGroup: { group: Schema.String },
+  DroppedOnStrip: {
+    beside: Schema.NullOr(Schema.String),
+    after: Schema.Boolean,
+    tab: Schema.NullOr(Schema.String),
+    group: Schema.NullOr(Schema.String),
+    section: Schema.NullOr(Schema.String),
+  },
+  MeasuredStage: { space: StageSize },
+  PressedDivider: { group: Schema.String, divider: Divider, at: Schema.Finite },
+  MovedDivider: { at: Schema.Finite },
+  ReleasedDivider: {},
+  ResetSizes: { group: Schema.String, divider: Divider },
 });
 export type AppMessage = typeof AppMessage.Type;
 
@@ -94,8 +181,23 @@ const AppModel = Schema.Struct({
   /** The Sidebar footer's Appearance menu. */
   isMenuOpen: Schema.Boolean,
   settings: Schema.NullOr(SettingsSection),
+  /** The tabs, and the panes of each. Kept for the visit only. */
+  set: Tabs,
+  /** The panels' size, which decides whether a split fits. */
+  space: StageSize,
+  dragging: Schema.NullOr(Dragging),
+  paneHint: Schema.NullOr(PaneHint),
+  stripHint: Schema.NullOr(Schema.Struct({ group: Schema.String, after: Schema.Boolean })),
+  resizing: Schema.NullOr(Resizing),
+  tabMenu: Schema.NullOr(Schema.Struct({ group: Schema.String, fromKeyboard: Schema.Boolean })),
+  renaming: Schema.NullOr(
+    Schema.Struct({ group: Schema.String, label: Schema.String, draft: Schema.String }),
+  ),
+  isTabListOpen: Schema.Boolean,
 });
 type AppModel = typeof AppModel.Type;
+
+const dragEnded = { dragging: null, paneHint: null, stripHint: null } as const;
 
 // COMMANDS: browser state outside the Model, which none of them report back.
 
@@ -123,25 +225,110 @@ const SaveRail = Command.make(
     }),
 );
 
+/** A pane that changes section starts at its top, as a page does. */
+const ScrollPaneTop = Command.make("ScrollPaneTop", { args: { pane: Schema.String } }, ({ pane }) =>
+  Effect.sync(() => {
+    document.getElementById(`pane-${pane}`)?.closest(".ui-pane-body")?.scrollTo({ top: 0 });
+    return Component.noop;
+  }),
+);
+
+// TABS: what each step does to the workspace, kept apart from the Messages that ask for it.
+
+const paneOf =
+  (section: string | null) =>
+  (id: string): SitePane => ({ id, section });
+
+/** The address follows the focused pane: a step that changes its section writes its anchor. */
+const follow = (before: Tabs, after: Tabs) => {
+  const section = Workspace.activePane(after).section;
+  return Workspace.activePane(before).section === section ? [] : [ShowSection.make({ section })];
+};
+
+/** Shows a section in the focused pane, as a link would; the pane starts at its top. */
+const showIn = (set: Tabs, section: string | null): Tabs =>
+  Workspace.updatePane(set, Workspace.activePane(set).id, (pane) => ({ ...pane, section }));
+
+const labelOfGroup = (group: Workspace.Group<SitePane>) =>
+  Workspace.panesOf(group)
+    .map((pane) => labelOf(pane.section))
+    .join(" · ");
+
+/**
+ * A pane, or a sidebar entry by its anchor, docked beside a pane: the workspace it makes, or why
+ * it can't, the limits on panes or the room left for them.
+ */
+const planDrop = (
+  set: Tabs,
+  space: Space,
+  { tab, section, target, side, span }: Pick<Dragging, "tab" | "section"> & typeof PaneHint.Type,
+) => {
+  const next =
+    tab !== null
+      ? Workspace.dock(set, tab, target, side, span)
+      : section !== null
+        ? Workspace.dockNew(set, paneOf(sectionOfHash(section)), target, side, span)
+        : set;
+  if (next === set) {
+    return "limit" as const;
+  }
+  return fitsSplit(Workspace.activeGroup(next), space) ? next : ("space" as const);
+};
+
+const dropErrors = {
+  limit: `A tab holds ${Workspace.defaults.maxColumns} columns of ${Workspace.defaults.maxRows} panes, and the page ${Workspace.defaults.maxPanes} panes`,
+  space: "Not enough room for another pane. Enlarge the window or close a pane.",
+} as const;
+
+/** "Split this pane" docks the Overview to the right of the pane it was pressed in. */
+const splitOf = (set: Tabs, space: Space, pane: string) =>
+  planDrop(set, space, {
+    tab: null,
+    section: "top",
+    target: pane,
+    side: "right",
+    span: false,
+  });
+
 // VIEW
 
 const sidebarView = (h: Html.H<AppMessage>, model: AppModel) => {
-  // A link picked in the phones' drawer puts the drawer away, as the jump happens.
-  const link = (href: string, label: string, icon: IconData) =>
-    h.a
-      .attr("href", href)
-      .on("click", AppMessage.RequestedCloseDrawer())
+  const shown = Workspace.activePane(model.set).section;
+  // A plain click shows the section in the focused pane and puts the phones' drawer away; a
+  // click with a modifier is the browser's. Dragged, the entry opens in a tab or beside a pane.
+  const link = (section: string | null, label: string, icon: IconData) => {
+    const href = hashOf(section);
+    return h.a
+      .attrs({ href, "aria-current": section === shown ? "page" : undefined })
+      .on(
+        "click",
+        ({ button, ctrl, meta, shift, alt }) =>
+          button === 0 && !ctrl && !meta && !shift && !alt
+            ? AppMessage.Navigated({ href, isNewTab: false })
+            : undefined,
+        { preventDefault: true },
+      )
+      .draggable({ [dragTypes.section]: href.slice(1) }, { effectAllowed: "move" })
+      .on(
+        "dragstart",
+        AppMessage.StartedDrag({ dragging: { tab: null, group: null, section: href.slice(1) } }),
+      )
+      .on("dragend", AppMessage.EndedDrag())
       .children(SidebarLabel(h, icon, label));
+  };
   return Sidebar(h, {
     brand: h.a
       .attr("href", "#top")
+      .on("click", AppMessage.Navigated({ href: "#top", isNewTab: false }), {
+        preventDefault: true,
+      })
       .class("font-sans font-bold tracking-tight text-primary uppercase no-underline")
       .children("Branding"),
     navLabel: "Sections",
-    home: link("#top", "Overview", Home01Icon),
+    home: link(null, "Overview", Home01Icon),
     groups: sectionGroups.map((group) => ({
       label: group.label,
-      items: group.items.map((item) => link(`#${item.id}`, item.label, item.icon)),
+      items: group.items.map((item) => link(item.id, item.label, item.icon)),
     })),
     footer: [
       h.a
@@ -282,8 +469,7 @@ const settingsWindow = (h: Html.H<AppMessage>, model: AppModel) =>
 
 const intro = (h: Html.H<AppMessage>) =>
   h.header
-    .attr("id", "top")
-    .class("max-w-3xl space-y-6 pb-10")
+    .class("max-w-3xl space-y-6 pt-4 pb-10")
     .children(
       h.div
         .class("space-y-1")
@@ -301,121 +487,414 @@ const intro = (h: Html.H<AppMessage>) =>
       h.p
         .class("reading-measure type-body text-muted-foreground")
         .children(
-          "jfalava's brand and the UI built on it, from jfalava/ui: the tokens and type, the Effect UI blocks in their shared look, and what the same brand draws beyond the web, from share cards to terminal output. Every block here is live; this page is drawn with them.",
+          "jfalava's brand and the UI built on it, from jfalava/ui: the tokens and type, the Effect UI blocks in their shared look, and what the same brand draws beyond the web, from share cards to terminal output. Every block here is live; this page is drawn with them. Click a section's heading, or drag a sidebar entry onto the tabs, to open it in a tab of its own.",
         ),
     );
 
-const blockSections = (h: Html.H<AppMessage>, model: AppModel) => [
-  section(h, {
-    id: "frame",
-    title: "Sidebar and Frame",
-    description:
-      "This page's own chrome. The Sidebar collapses to a rail on desktop and becomes a drawer on phones; the Frame is the sticky header with the page's title and search, then the page. Appearance, in its footer, is a SidebarMenu: quick settings in a popover from @jfalava/ui-effect-ui/menu. The colour mode and the rail are kept with @jfalava/ui-effect-ui/preferences, which also paints the mode before first paint.",
-    content: specimen(
-      h,
-      null,
-      row(h, [
-        h.button
-          .class("ui-button")
-          .attrs({ type: "button", "aria-keyshortcuts": Hotkeys.resolveMod(RAIL_SHORTCUT) })
-          .on("click", AppMessage.ToggledRail())
-          .children(model.isRailCollapsed ? "Expand the sidebar" : "Collapse the sidebar"),
-        h.button
-          .class("ui-button")
-          .attr("type", "button")
-          .on("click", AppMessage.ClickedTheme())
-          .children(`Colour mode: ${themeLabels[model.theme]}`),
-      ]),
-    ),
-  }),
-  section(h, {
-    id: "omnibar",
-    title: "Omnibar and CommandPalette",
-    description:
-      "The header's Omnibar searches this page's sections and actions; / focuses it. The palette is the same bar in a dialog, on ⌘K (Ctrl+K elsewhere). Below, an Omnibar searches a page of its own: a scope chip, stack: conditions typed or picked from + Filter, and removable chips.",
-    content: [
-      specimen(
-        h,
-        null,
-        row(
+/**
+ * One section, by its anchor's id, as the pane `scope` draws it: the demos' keys and element ids
+ * start with the pane's id, so the same section can show in several panes at once.
+ */
+const sectionView = (
+  h: Html.H<AppMessage>,
+  model: AppModel,
+  scope: string,
+  id: string,
+  open: OpenSection<AppMessage>,
+) => {
+  switch (id) {
+    case "typography":
+      return typographySection(h, open);
+    case "colors":
+      return colorsSection(h, open);
+    case "layout":
+      return layoutSection(h, open);
+    case "controls":
+      return section(h, {
+        id,
+        open,
+        title: "Controls",
+        description:
+          "@jfalava/ui-look's own controls, for what an app draws around the blocks: buttons, cards, fields, a status select, pills, segments and key caps.",
+        content: ControlsDemo(h, { key: `${scope}-controls-demo`, props: {} }),
+      });
+    case "frame":
+      return section(h, {
+        id,
+        open,
+        title: "Sidebar and Frame",
+        description:
+          "This page's own chrome. The Sidebar collapses to a rail on desktop and becomes a drawer on phones; the Frame is the sticky header with the page's title and search, then the page. Appearance, in its footer, is a SidebarMenu: quick settings in a popover from @jfalava/ui-effect-ui/menu. The colour mode and the rail are kept with @jfalava/ui-effect-ui/preferences, which also paints the mode before first paint.",
+        content: specimen(
+          h,
+          null,
+          row(h, [
+            h.button
+              .class("ui-button")
+              .attrs({ type: "button", "aria-keyshortcuts": Hotkeys.resolveMod(RAIL_SHORTCUT) })
+              .on("click", AppMessage.ToggledRail())
+              .children(model.isRailCollapsed ? "Expand the sidebar" : "Collapse the sidebar"),
+            h.button
+              .class("ui-button")
+              .attr("type", "button")
+              .on("click", AppMessage.ClickedTheme())
+              .children(`Colour mode: ${themeLabels[model.theme]}`),
+          ]),
+        ),
+      });
+    case "workspace": {
+      const split = splitOf(model.set, model.space, scope);
+      return section(h, {
+        id,
+        open,
+        title: "Tabs and panes",
+        description:
+          "This page's own tabs: ChromeTabs draws the strip, SplitPanes the panes of a tab, and Workspace holds both as plain data. Click a section's heading to open it in a tab of its own, or drag a sidebar entry onto the tabs, or to a side of a pane to split it. Drag a pane's bar to move it, a divider to resize, and right-click a tab to rename, duplicate or close it. The focused pane's anchor is the address, so a link opens on its section.",
+        content: [
+          specimen(
+            h,
+            null,
+            row(h, [
+              h.button
+                .class("ui-button")
+                .attr("type", "button")
+                .on("click", AppMessage.ClickedNewTab())
+                .children("Open a tab"),
+              h.button
+                .class("ui-button")
+                .attrs({
+                  type: "button",
+                  title: typeof split === "string" ? dropErrors[split] : undefined,
+                })
+                .disabled(typeof split === "string")
+                .on("click", AppMessage.ClickedSplit({ pane: scope }))
+                .children("Split this pane"),
+            ]),
+          ),
+        ],
+      });
+    }
+    case "omnibar":
+      return section(h, {
+        id,
+        open,
+        title: "Omnibar and CommandPalette",
+        description:
+          "The header's Omnibar searches this page's sections and actions; / focuses it. The palette is the same bar in a dialog, on ⌘K (Ctrl+K elsewhere), where ⌘Enter opens a section in a new tab. Below, an Omnibar searches a page of its own: a scope chip, stack: conditions typed or picked from + Filter, and removable chips.",
+        content: [
+          specimen(
+            h,
+            null,
+            row(
+              h,
+              h.button
+                .class("ui-button")
+                .attr("type", "button")
+                .on("click", AppMessage.RequestedOpenPalette())
+                .children("Open the palette", Hotkeys.ShortcutHint(h, "Mod+K", "muted")),
+            ),
+          ),
+          specimen(
+            h,
+            "A page's search",
+            OmnibarDemo(h, { key: `${scope}-omnibar-demo`, props: { scope } }),
+          ),
+        ],
+      });
+    case "toasts":
+      return section(h, {
+        id,
+        open,
+        title: "Toasts",
+        description:
+          "Toasts wraps the app once; anything below it posts to Effect's ToastProvider. A toast with the id of one on screen replaces it, so repeated feedback never piles up. Swipe one sideways to dismiss it.",
+        content: ToastDemo(h, { key: `${scope}-toast-demo`, props: {} }),
+      });
+    case "ledger":
+      return section(h, {
+        id,
+        open,
+        title: "Ledger",
+        description:
+          "A table of records. Sortable headings cycle ascending, descending and the rows' own order; the handles reorder rows by pointer or keyboard, and switch off while a column sort hides that order.",
+        content: LedgerDemo(h, { key: `${scope}-ledger-demo`, props: {} }),
+      });
+    case "vellum":
+      return section(h, {
+        id,
+        open,
+        title: "Vellum",
+        description:
+          "A Markdown body edited one block at a time. Click a block to edit its Markdown in place, turn it into another kind from its bar, drag a handle to reorder, or switch to the whole source.",
+        content: VellumDemo(h, { key: `${scope}-vellum-demo`, props: { scope } }),
+      });
+    case "folio":
+      return section(h, {
+        id,
+        open,
+        title: "Folio",
+        description:
+          "A full-window writer for one record, in a window here. Its History undoes per word, Save validates each field against a Schema, Details opens the side panel, and phones get their own bar.",
+        content: FolioDemo(h, { key: `${scope}-folio-demo`, props: { scope } }),
+      });
+    case "settings":
+      return section(h, {
+        id,
+        open,
+        title: "SettingsWindow",
+        description:
+          "Settings in a window over the app: sections down the left, a row of tabs on phones, and SettingRow for a label, a hint and a control. These settings are this page's own.",
+        content: row(
           h,
           h.button
             .class("ui-button")
             .attr("type", "button")
-            .on("click", AppMessage.RequestedOpenPalette())
-            .children("Open the palette", Hotkeys.ShortcutHint(h, "Mod+K", "muted")),
+            .on("click", AppMessage.RequestedOpenSettings())
+            .children("Open settings"),
         ),
-      ),
-      specimen(h, "A page's search", OmnibarDemo(h, { key: "omnibar-demo", props: {} })),
-    ],
-  }),
-  section(h, {
-    id: "toasts",
-    title: "Toasts",
-    description:
-      "Toasts wraps the app once; anything below it posts to Effect's ToastProvider. A toast with the id of one on screen replaces it, so repeated feedback never piles up. Swipe one sideways to dismiss it.",
-    content: ToastDemo(h, { key: "toast-demo", props: {} }),
-  }),
-  section(h, {
-    id: "ledger",
-    title: "Ledger",
-    description:
-      "A table of records. Sortable headings cycle ascending, descending and the rows' own order; the handles reorder rows by pointer or keyboard, and switch off while a column sort hides that order.",
-    content: LedgerDemo(h, { key: "ledger-demo", props: {} }),
-  }),
-  section(h, {
-    id: "vellum",
-    title: "Vellum",
-    description:
-      "A Markdown body edited one block at a time. Click a block to edit its Markdown in place, turn it into another kind from its bar, drag a handle to reorder, or switch to the whole source.",
-    content: VellumDemo(h, { key: "vellum-demo", props: {} }),
-  }),
-  section(h, {
-    id: "folio",
-    title: "Folio",
-    description:
-      "A full-window writer for one record, in a window here. Its History undoes per word, Save validates each field against a Schema, Details opens the side panel, and phones get their own bar.",
-    content: FolioDemo(h, { key: "folio-demo", props: {} }),
-  }),
-  section(h, {
-    id: "settings",
-    title: "SettingsWindow",
-    description:
-      "Settings in a window over the app: sections down the left, a row of tabs on phones, and SettingRow for a label, a hint and a control. These settings are this page's own.",
-    content: row(
-      h,
-      h.button
-        .class("ui-button")
-        .attr("type", "button")
-        .on("click", AppMessage.RequestedOpenSettings())
-        .children("Open settings"),
-    ),
-  }),
-  section(h, {
-    id: "hotkeys",
-    title: "Hotkeys",
-    description:
-      "Key bindings as a Stream of Messages for a Subscription, through TanStack Hotkeys, which matches chords as each platform types them. Key caps name keys as your platform does. This page binds:",
-    content: h.dl
-      .class("grid max-w-xl grid-cols-[auto_1fr] items-center gap-x-6 gap-y-3 text-sm")
-      .children(
-        (
-          [
-            ["Mod+K", "Open the palette"],
-            [RAIL_SHORTCUT, "Collapse or expand the sidebar"],
-            ["/", "Search this page"],
-          ] as const
-        ).flatMap(([keys, what]) => [
-          h.dt.children(Hotkeys.Kbd(h, Hotkeys.keysOf(keys))),
-          h.dd.class("text-muted-foreground").children(what),
-        ]),
-      ),
-  }),
-];
+      });
+    case "hotkeys":
+      return section(h, {
+        id,
+        open,
+        title: "Hotkeys",
+        description:
+          "Key bindings as a Stream of Messages for a Subscription, through TanStack Hotkeys, which matches chords as each platform types them. Key caps name keys as your platform does. This page binds:",
+        content: h.dl
+          .class("grid max-w-xl grid-cols-[auto_1fr] items-center gap-x-6 gap-y-3 text-sm")
+          .children(
+            (
+              [
+                ["Mod+K", "Open the palette"],
+                [RAIL_SHORTCUT, "Collapse or expand the sidebar"],
+                ["/", "Search this page"],
+              ] as const
+            ).flatMap(([keys, what]) => [
+              h.dt.children(Hotkeys.Kbd(h, Hotkeys.keysOf(keys))),
+              h.dd.class("text-muted-foreground").children(what),
+            ]),
+          ),
+      });
+    case "cards":
+      return cardsSection(h, open);
+    case "terminal":
+      return terminalSection(h, open);
+    case "packages":
+      return packagesSection(h, open);
+    default:
+      return false;
+  }
+};
+
+/** A pane: its section, or the Overview's introduction and every section in the Sidebar's order. */
+const paneContent = (h: Html.H<AppMessage>, model: AppModel, pane: SitePane) => {
+  const open = (section: string) => AppMessage.ClickedHeading({ pane: pane.id, section });
+  return h.div
+    .attr("id", `pane-${pane.id}`)
+    .class("px-4 pb-10 sm:px-6 lg:px-8")
+    .children(
+      pane.section === null
+        ? [
+            intro(h),
+            h.div
+              .class("divide-y divide-border border-t border-border")
+              .children(
+                sectionGroups.flatMap((group) =>
+                  group.items.map((item) => sectionView(h, model, pane.id, item.id, open)),
+                ),
+              ),
+          ]
+        : sectionView(h, model, pane.id, pane.section, open),
+    );
+};
+
+const splitLabels = {
+  resizeColumns: "Resize columns",
+  resizePages: "Resize panes",
+  resizeHint: "Drag to resize, double-click to even out",
+  minimum: { column: "Minimum width", row: "Minimum height" },
+  dock: {
+    left: (label: string) => `Dock ${label} on the left`,
+    right: (label: string) => `Dock ${label} on the right`,
+    top: (label: string) => `Dock ${label} above`,
+    bottom: (label: string) => `Dock ${label} below`,
+  } satisfies Record<Side, (label: string) => string>,
+  fullColumn: "Full-height column",
+  inColumn: "Within this column",
+  dragPage: (label: string) => `Drag ${label} beside another pane, or onto the tabs`,
+  separate: (label: string) => `Move ${label} to a tab of its own`,
+  close: (label: string) => `Close ${label}`,
+};
+
+const tabsView = (h: Html.H<AppMessage>, model: AppModel) => {
+  const { set, dragging, paneHint, space } = model;
+  // While a pane or a sidebar entry is dragged over a pane, the tab on screen shows where it
+  // would land, or why it can't.
+  const projecting =
+    dragging !== null && (dragging.tab !== null || dragging.section !== null) && !space.phone;
+  const plan =
+    projecting && paneHint !== null
+      ? planDrop(set, space, { ...dragging, ...paneHint })
+      : undefined;
+  const preview =
+    typeof plan === "string"
+      ? dropErrors[plan]
+      : plan !== undefined && paneHint !== null
+        ? {
+            group: Workspace.activeGroup(plan),
+            incoming: Workspace.activePane(plan),
+            side:
+              dragging?.tab === paneHint.target ? Workspace.opposite[paneHint.side] : paneHint.side,
+          }
+        : undefined;
+
+  const groupView = (group: Workspace.Group<SitePane>) =>
+    SplitPanes(h, {
+      group,
+      space,
+      resizing: model.resizing,
+      projecting: group.id === set.active && projecting,
+      preview,
+      labels: splitLabels,
+      label: (pane) => labelOf(pane.section),
+      content: (pane) => paneContent(h, model, pane),
+      tabType: dragTypes.tab,
+      externalTypes: [dragTypes.section],
+      onFocus: ({ id }) => AppMessage.FocusedPane({ id }),
+      onDragStart: ({ id }) =>
+        AppMessage.StartedDrag({ dragging: { tab: id, group: null, section: null } }),
+      onDragEnd: AppMessage.EndedDrag(),
+      onHover: (hint) => AppMessage.HoveredPane(hint),
+      onLeave: (target) => AppMessage.LeftPane({ target }),
+      onDrop: (hint, data) =>
+        AppMessage.DroppedOnPane({
+          ...hint,
+          tab: data[dragTypes.tab] ?? null,
+          section: data[dragTypes.section] ?? null,
+        }),
+      onSeparate: ({ id }) => AppMessage.ClickedSeparate({ pane: id }),
+      onClose: ({ id }) => AppMessage.ClickedClose({ pane: id }),
+      onPress: (event) => AppMessage.PressedDivider(event),
+      onMove: (at) => AppMessage.MovedDivider({ at }),
+      onRelease: AppMessage.ReleasedDivider(),
+      onReset: (event) => AppMessage.ResetSizes(event),
+    });
+
+  // The right-click menu acts on a whole strip entry: a split tab is duplicated and closed whole.
+  const menuGroup = set.groups.find((group) => group.id === model.tabMenu?.group);
+  const closeOf = (group: Workspace.Group<SitePane>) =>
+    Workspace.isSplit(group)
+      ? AppMessage.ClickedCloseGroup({ group: group.id })
+      : AppMessage.ClickedClose({ pane: group.columns[0][0].id });
+  const tabMenu =
+    menuGroup === undefined
+      ? []
+      : [
+          {
+            value: "rename",
+            label: "Rename",
+            disabled: false,
+            message: AppMessage.ClickedRename({
+              group: menuGroup.id,
+              label: labelOfGroup(menuGroup),
+            }),
+          },
+          {
+            value: "duplicate",
+            label: "Duplicate",
+            disabled: Workspace.duplicate(set, menuGroup.id) === set,
+            message: AppMessage.ClickedDuplicate({ group: menuGroup.id }),
+          },
+          {
+            value: "close",
+            label: "Close",
+            disabled: false,
+            separatorBefore: true,
+            message: closeOf(menuGroup),
+          },
+        ];
+  const allTabs = `All tabs (${set.groups.length})`;
+
+  return ChromeTabs(h, {
+    active: set.active,
+    entries: set.groups.map((group) => ({
+      id: group.id,
+      name: group.name,
+      focus: group.focus,
+      pages: Workspace.panesOf(group).map((pane) => ({
+        id: pane.id,
+        label: labelOf(pane.section),
+      })),
+      panel: () => groupView(group),
+      onClose: closeOf(group),
+    })),
+    stageMount: Stage().pipe(Mount.map((size) => AppMessage.MeasuredStage({ space: size }))),
+    labels: {
+      tabs: "Tabs",
+      locked: "Locked",
+      unsplit: (label) => `Split ${label} into tabs`,
+      close: (label) => `Close ${label}`,
+      closeNamed: (name) => `Close ${name}`,
+      closeTitle: "Close",
+    },
+    onSelect: (id) => AppMessage.SelectedGroup({ id }),
+    onFocus: (id) => AppMessage.FocusedPane({ id }),
+    onUnsplit: (group) => AppMessage.ClickedUnsplit({ group }),
+    menu: {
+      target: model.tabMenu,
+      items: tabMenu,
+      showKeys: false,
+      onOpen: (group, fromKeyboard) => AppMessage.OpenedTabMenu({ group, fromKeyboard }),
+      onClose: AppMessage.ClosedTabMenu(),
+    },
+    rename: {
+      label: "Tab name",
+      editing: model.renaming,
+      maxLength: Workspace.defaults.maxName,
+      onInput: (text) => AppMessage.TypedName({ text }),
+      onSave: (refocus) => AppMessage.SavedName({ refocus }),
+      onCancel: AppMessage.CanceledRename(),
+    },
+    drag: {
+      types: dragTypes,
+      dragging,
+      sectionDrop: typeof dragging?.section === "string" && !space.phone,
+      hint: model.stripHint,
+      onStart: (group, tab) => AppMessage.StartedDrag({ dragging: { group, tab, section: null } }),
+      onEnd: AppMessage.EndedDrag(),
+      onHover: (group, after) => AppMessage.HoveredGroup({ group, after }),
+      onLeave: (group) => AppMessage.LeftGroup({ group }),
+      onDrop: (drop) => AppMessage.DroppedOnStrip(drop),
+    },
+    newTab: {
+      label: "New tab",
+      title: "New tab",
+      disabled: Workspace.paneCount(set) >= Workspace.defaults.maxPanes,
+      message: AppMessage.ClickedNewTab(),
+    },
+    list: {
+      label: allTabs,
+      title: allTabs,
+      open: model.isTabListOpen,
+      onOpen: AppMessage.OpenedTabList(),
+      onClose: AppMessage.ClosedTabList(),
+      onPick: (group) => AppMessage.PickedFromTabList({ group }),
+      onMove: (from, key) => AppMessage.MovedInTabList({ from, key }),
+    },
+  });
+};
+
+/** Opens a section in a tab of its own, after the tab on screen, and puts it on screen. */
+const openTab = (set: Tabs, section: string | null) => Workspace.open(set, paneOf(section));
 
 export const App = Html.component({
   name: "BrandingApp",
-  props: Schema.Struct({ theme: ThemeMode, isRailCollapsed: Schema.Boolean }),
+  props: Schema.Struct({
+    theme: ThemeMode,
+    isRailCollapsed: Schema.Boolean,
+    /** The section the address's `#hash` names, which the first tab shows. */
+    section: Schema.NullOr(Schema.String),
+  }),
   model: AppModel,
   message: AppMessage,
 }).make({
@@ -427,6 +906,15 @@ export const App = Html.component({
     isPaletteOpen: false,
     isMenuOpen: false,
     settings: null,
+    set: Workspace.initial(paneOf($.props.section)),
+    space: { width: 0, height: 0, phone: false },
+    dragging: null,
+    paneHint: null,
+    stripHint: null,
+    resizing: null,
+    tabMenu: null,
+    renaming: null,
+    isTabListOpen: false,
   }),
   update: {
     ToggledRail: ($) => {
@@ -452,7 +940,8 @@ export const App = Html.component({
     RequestedOpenSettings: ($) => $.evolve({ settings: $.model.settings ?? "appearance" }),
     RequestedCloseSettings: ($) => $.evolve({ settings: null }),
     SelectedSettings: ($, { section: picked }) => $.evolve({ settings: picked }),
-    // A pick closes the palette and the drawer, then runs its action or goes to its section.
+    // A pick closes the palette and the drawer, then runs its action or goes to its href: a
+    // section in the focused pane, or in a new tab when asked.
     Navigated: ($, { href, isNewTab }) => {
       const closed = $.evolve({ isPaletteOpen: false, isDrawerOpen: false });
       if (href === actions.theme) {
@@ -466,8 +955,213 @@ export const App = Html.component({
         const isCollapsed = !$.model.isRailCollapsed;
         return closed.evolve({ isRailCollapsed: isCollapsed }).run(SaveRail.make({ isCollapsed }));
       }
-      return closed.run(GoTo.make({ href, isNewTab }));
+      if (!href.startsWith("#")) {
+        return closed.run(GoTo.make({ href, isNewTab }));
+      }
+      const { set } = $.model;
+      const section = sectionOfHash(href);
+      if (isNewTab) {
+        const next = openTab(set, section);
+        return closed.evolve({ set: next }).run(...follow(set, next));
+      }
+      const next = showIn(set, section);
+      return next === set || Workspace.activePane(set).section === section
+        ? closed
+        : closed
+            .evolve({ set: next })
+            .run(...follow(set, next), ScrollPaneTop.make({ pane: Workspace.activePane(set).id }));
     },
+    // Back, Forward, a typed address or a link to an anchor: the focused pane shows its section.
+    ChangedHash: ($, { hash }) => {
+      const { set } = $.model;
+      const section = sectionOfHash(hash);
+      if (Workspace.activePane(set).section === section) {
+        return $.model;
+      }
+      const pane = Workspace.activePane(set).id;
+      return $.evolve({ set: showIn(set, section) }).run(ScrollPaneTop.make({ pane }));
+    },
+    // A heading opens its section in a new tab, unless its pane shows that section alone.
+    ClickedHeading: ($, { pane, section }) => {
+      const { set } = $.model;
+      const shown = Workspace.panesOf(
+        Workspace.groupOf(set, pane) ?? Workspace.activeGroup(set),
+      ).find((each) => each.id === pane)?.section;
+      if (shown === section) {
+        return $.model;
+      }
+      const next = openTab(set, section);
+      return $.evolve({ set: next }).run(...follow(set, next));
+    },
+    SelectedGroup: ($, { id }) => {
+      const next = Workspace.select($.model.set, id);
+      return $.evolve({ set: next }).run(...follow($.model.set, next));
+    },
+    FocusedPane: ($, { id }) => {
+      const { set } = $.model;
+      if (Workspace.activePane(set).id === id) {
+        return $.model;
+      }
+      const next = Workspace.focus(set, id);
+      return $.evolve({ set: next }).run(...follow(set, next));
+    },
+    ClickedNewTab: ($) => {
+      const next = openTab($.model.set, null);
+      return $.evolve({ set: next }).run(...follow($.model.set, next));
+    },
+    ClickedSplit: ($, { pane }) => {
+      const next = splitOf($.model.set, $.model.space, pane);
+      return typeof next === "string"
+        ? $.model
+        : $.evolve({ set: next }).run(...follow($.model.set, next));
+    },
+    ClickedClose: ($, { pane }) => {
+      const next = Workspace.close($.model.set, pane);
+      return $.evolve({ set: next }).run(...follow($.model.set, next));
+    },
+    ClickedCloseGroup: ($, { group }) => {
+      const next = Workspace.closeGroup($.model.set, group);
+      return $.evolve({ set: next }).run(...follow($.model.set, next));
+    },
+    ClickedSeparate: ($, { pane }) => {
+      const next = Workspace.separate($.model.set, pane);
+      return $.evolve({ set: next }).run(...follow($.model.set, next));
+    },
+    ClickedUnsplit: ($, { group }) => {
+      const next = Workspace.unsplit($.model.set, group);
+      return $.evolve({ set: next }).run(...follow($.model.set, next));
+    },
+    ClickedDuplicate: ($, { group }) => {
+      const next = Workspace.duplicate($.model.set, group);
+      return $.evolve({ set: next }).run(...follow($.model.set, next));
+    },
+    OpenedTabMenu: ($, tabMenu) => $.evolve({ tabMenu }),
+    // Opened from the keyboard, the menu can't put the focus back itself: it goes to the tab on
+    // screen, unless a Rename put it in the name field.
+    ClosedTabMenu: ($) => {
+      const closed = $.evolve({ tabMenu: null });
+      return $.model.tabMenu?.fromKeyboard === true && $.model.renaming === null
+        ? closed.run(HtmlCommand.focus(StripTab.at($.model.set.active), () => Component.noop))
+        : closed;
+    },
+    ClickedRename: ($, { group, label }) => {
+      const found = $.model.set.groups.find((each) => each.id === group);
+      return found === undefined
+        ? $.model
+        : $.evolve({ renaming: { group, label, draft: found.name ?? label } });
+    },
+    TypedName: ($, { text }) =>
+      $.model.renaming === null
+        ? $.model
+        : $.evolve({ renaming: { ...$.model.renaming, draft: text } }),
+    // The panes' own label, left as it was, keeps the tab unnamed, so it follows its sections.
+    SavedName: ($, { refocus }) => {
+      const { renaming } = $.model;
+      if (renaming === null) {
+        return $.model;
+      }
+      const draft = renaming.draft.trim() === renaming.label ? "" : renaming.draft;
+      const saved = $.evolve({
+        set: Workspace.rename($.model.set, renaming.group, draft),
+        renaming: null,
+      });
+      return refocus
+        ? saved.run(HtmlCommand.focus(StripTab.at(renaming.group), () => Component.noop))
+        : saved;
+    },
+    CanceledRename: ($) =>
+      $.model.renaming === null
+        ? $.model
+        : $.evolve({ renaming: null }).run(
+            HtmlCommand.focus(StripTab.at($.model.renaming.group), () => Component.noop),
+          ),
+    OpenedTabList: ($) => $.evolve({ isTabListOpen: true }),
+    ClosedTabList: ($) => $.evolve({ isTabListOpen: false }),
+    PickedFromTabList: ($, { group }) => {
+      const next = Workspace.select($.model.set, group);
+      return $.evolve({ set: next, isTabListOpen: false }).run(...follow($.model.set, next));
+    },
+    MovedInTabList: ($, { from, key }) => {
+      const { groups } = $.model.set;
+      const to = ListNavigation.target(key, { at: from, last: groups.length - 1 });
+      const group = to === undefined ? undefined : groups[to];
+      return group === undefined
+        ? $.model
+        : $.run(HtmlCommand.focus(TabListPick.at(group.id), () => Component.noop));
+    },
+    StartedDrag: ($, { dragging }) => $.evolve({ dragging }),
+    EndedDrag: ($) => $.evolve(dragEnded),
+    HoveredPane: ($, { target, side, span }) => {
+      const was = $.model.paneHint;
+      return was?.target === target && was.side === side && was.span === span
+        ? $.model
+        : $.evolve({ paneHint: { target, side, span } });
+    },
+    LeftPane: ($, { target }) =>
+      $.model.paneHint?.target === target ? $.evolve({ paneHint: null }) : $.model,
+    DroppedOnPane: ($, drop) => {
+      const next = planDrop($.model.set, $.model.space, drop);
+      return typeof next === "string"
+        ? $.evolve(dragEnded)
+        : $.evolve({ ...dragEnded, set: next }).run(...follow($.model.set, next));
+    },
+    HoveredGroup: ($, { group, after }) => {
+      const was = $.model.stripHint;
+      return was?.group === group && was.after === after
+        ? $.model
+        : $.evolve({ stripHint: { group, after } });
+    },
+    LeftGroup: ($, { group }) =>
+      $.model.stripHint?.group === group ? $.evolve({ stripHint: null }) : $.model,
+    // A tab moves in the strip, a pane out of a split gets a tab of its own there, and a sidebar
+    // entry opens in a new tab there; dropped on the strip itself or on +, at its end.
+    DroppedOnStrip: ($, { beside, after, tab, group, section }) => {
+      const { set } = $.model;
+      const place = { beside: beside ?? Arr.lastNonEmpty(set.groups).id, after };
+      let next = set;
+      if (group !== null) {
+        next = Workspace.placeGroup(set, group, place);
+      } else if (tab !== null) {
+        next = Workspace.focus(Workspace.separate(set, tab, place), tab);
+      } else if (section !== null) {
+        const opened = openTab(set, sectionOfHash(section));
+        next = Workspace.placeGroup(opened, opened.active, place);
+      }
+      return $.evolve({ ...dragEnded, set: next }).run(...follow(set, next));
+    },
+    // Dragging a divider: measure its two sides once, then split their joint weight by where
+    // the pointer is.
+    MeasuredStage: ($, { space }) => $.evolve({ space, resizing: null }),
+    PressedDivider: ($, { group, divider, at }) =>
+      $.evolve({
+        resizing: {
+          group,
+          divider,
+          start: at,
+          initial: splitSizes(Workspace.activeGroup($.model.set), $.model.space),
+        },
+      }),
+    MovedDivider: ($, { at }) => {
+      const { resizing, set } = $.model;
+      if (resizing === null) {
+        return $.model;
+      }
+      const share = dividerShare(Workspace.activeGroup(set), resizing, at);
+      return $.evolve({
+        set: Workspace.resize(set, resizing.group, resizing.divider, share, resizing.initial),
+      });
+    },
+    ReleasedDivider: ($) => ($.model.resizing === null ? $.model : $.evolve({ resizing: null })),
+    ResetSizes: ($, { group, divider }) =>
+      $.evolve({
+        set: Workspace.resize(
+          $.model.set,
+          group,
+          divider,
+          0.5,
+          splitSizes(Workspace.activeGroup($.model.set), $.model.space),
+        ),
+      }),
   },
   subscriptions: ({ model }) => [
     model.theme === "system" &&
@@ -479,6 +1173,12 @@ export const App = Html.component({
       Hotkeys.stream<AppMessage>({
         bindings: [{ keys: RAIL_SHORTCUT, mapEvent: () => AppMessage.ToggledRail() }],
       }),
+    ),
+    Subscription.make(
+      "hash",
+      Stream.suspend(() => Stream.fromEventListener(window, "hashchange")).pipe(
+        Stream.map(() => AppMessage.ChangedHash({ hash: window.location.hash })),
+      ),
     ),
   ],
   view: (h, model) =>
@@ -492,25 +1192,7 @@ export const App = Html.component({
           menuLabel: "Open sections",
           onOpenNavigation: AppMessage.RequestedOpenDrawer(),
           search: search(h),
-          content: h.div.children(
-            intro(h),
-            h.div.class("divide-y divide-border border-t border-border").children(
-              typographySection(h),
-              colorsSection(h),
-              layoutSection(h),
-              section(h, {
-                id: "controls",
-                title: "Controls",
-                description:
-                  "@jfalava/ui-look's own controls, for what an app draws around the blocks: buttons, cards, fields, a status select, pills, segments and key caps.",
-                content: ControlsDemo(h, { key: "controls-demo", props: {} }),
-              }),
-              ...blockSections(h, model),
-              cardsSection(h),
-              terminalSection(h),
-              packagesSection(h),
-            ),
-          ),
+          content: tabsView(h, model),
         }),
         palette(h, model),
         settingsWindow(h, model),

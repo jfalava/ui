@@ -87,7 +87,8 @@ const travel = (model: FolioModel, direction: "back" | "forward"): FolioModel =>
 
 export const FolioDemo = Html.component({
   name: "FolioDemo",
-  props: Schema.Struct({}),
+  /** Prefixes its element ids, so the demo can show in several panes at once. */
+  props: Schema.Struct({ scope: Schema.String }),
   model: FolioModel,
   message: FolioMessage,
 }).make({
@@ -127,10 +128,11 @@ export const FolioDemo = Html.component({
       }),
   },
   view: (h, model) => {
+    const { scope } = h.props;
     const errors = fieldErrorsOf(model.save);
     const isDirty = History.isChanged(model.draft, model.baseline);
     const save = {
-      formId: "folio-demo",
+      formId: `${scope}-folio`,
       label: "Save list",
       isSaving: false,
       isNew: false,
@@ -138,7 +140,7 @@ export const FolioDemo = Html.component({
     } as const;
     return h.div.class("demo-window").children(
       Screen(h, {
-        formId: "folio-demo",
+        formId: `${scope}-folio`,
         label: "Edit list",
         onSubmit: FolioMessage.Submitted(),
         isBusy: false,
@@ -154,14 +156,14 @@ export const FolioDemo = Html.component({
           settings: {
             isOpen: model.isDetailsOpen,
             onToggle: FolioMessage.ToggledDetails(),
-            panelId: "folio-demo-details",
+            panelId: `${scope}-folio-details`,
             label: "Details",
           },
           save,
         }),
         document: DocumentColumn(h, [
           TitleField(h, {
-            id: "folio-demo-title",
+            id: `${scope}-folio-title`,
             label: "Title",
             value: model.draft.title,
             placeholder: "Untitled list",
@@ -169,7 +171,7 @@ export const FolioDemo = Html.component({
             error: errors.title,
           }),
           LeadField(h, {
-            id: "folio-demo-lead",
+            id: `${scope}-folio-lead`,
             label: "Summary",
             value: model.draft.lead,
             placeholder: "What the list is for",
@@ -177,7 +179,7 @@ export const FolioDemo = Html.component({
           }),
           FieldSection(h, "Sharing", [
             TextField(h, {
-              id: "folio-demo-slug",
+              id: `${scope}-folio-slug`,
               label: "Address",
               description: "The list's public address, after keweke.jfa.dev/l/.",
               value: model.draft.slug,
@@ -189,7 +191,7 @@ export const FolioDemo = Html.component({
         ]),
         settings: model.isDetailsOpen
           ? SettingsPanel(h, {
-              id: "folio-demo-details",
+              id: `${scope}-folio-details`,
               title: "Details",
               onClose: FolioMessage.ToggledDetails(),
               children: [
