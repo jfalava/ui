@@ -10,8 +10,95 @@
  */
 @layer ui-effect-ui {
   /* Wrappers around the app, a sidebar or a closed dialog, which must not change its layout. */
-  :where(.ui-toast-host, .ui-side-layout, .ui-palette, .ui-settings, .ui-folio-discard) {
+  :where(
+    .ui-toast-host,
+    .ui-side-layout,
+    .ui-palette,
+    .ui-settings,
+    .ui-folio-discard,
+    .ui-contents
+  ) {
     display: contents;
+  }
+
+  /* The tab list scrolls independently of its panels. A leaving panel must not take a row. */
+  :where(.ui-tabs-root) {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+  }
+  :where(.ui-strip-bar, .ui-strip, .ui-strip-item) {
+    display: flex;
+  }
+  :where(.ui-strip) {
+    min-width: 0;
+    overflow-x: auto;
+  }
+  :where(.ui-stage, .ui-pane-body) {
+    flex: 1;
+    min-height: 0;
+  }
+  :where(.ui-group) {
+    height: 100%;
+    overflow: hidden;
+  }
+  :where(.ui-group[hidden], .ui-group[data-ending-style]) {
+    display: none;
+  }
+
+  /* Keep the physical gutters in sync with splitSizes, including around the outside. */
+  :where(.ui-split, .ui-pane-frame) {
+    position: relative;
+    display: flex;
+    height: 100%;
+  }
+  :where(.ui-split:has(.ui-pane[data-split])) {
+    padding: 8px;
+  }
+  :where(.ui-split-column, .ui-pane) {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 0;
+  }
+  :where(.ui-split-column) {
+    display: flex;
+  }
+  :where(.ui-split-column, .ui-split[data-rows-first], .ui-pane-frame) {
+    flex-direction: column;
+  }
+  :where(.ui-split[data-rows-first] > .ui-split-column) {
+    flex-direction: row;
+  }
+  :where(.ui-split-divider) {
+    position: relative;
+    flex: none;
+    touch-action: none;
+  }
+  :where(.ui-split-divider[data-axis="column"]) {
+    width: 8px;
+    cursor: col-resize;
+  }
+  :where(.ui-split-divider[data-axis="row"]) {
+    height: 8px;
+    cursor: row-resize;
+  }
+  :where(.ui-pane-frame) {
+    overflow: hidden;
+  }
+  :where(.ui-pane-body) {
+    overflow: auto;
+  }
+  /* Move only the previews. The underlying drop targets stay still. */
+  :where(.ui-split[data-projecting] .ui-pane-frame, .ui-drop-hint) {
+    position: absolute;
+    pointer-events: none;
+  }
+  :where(.ui-split[data-projecting] .ui-pane-frame *) {
+    pointer-events: none;
+  }
+  :where(.ui-split[data-projecting] .ui-split-divider) {
+    visibility: hidden;
   }
 
   /*

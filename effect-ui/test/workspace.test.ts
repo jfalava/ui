@@ -1,0 +1,74 @@
+import { Schema } from "effect";
+import { describe, expect, it } from "vitest";
+
+import * as W from "../src/workspace.ts";
+
+const Document = Schema.Struct({ id: Schema.String, title: Schema.String, dirty: Schema.Boolean });
+const document = (title: string) => (id: string) => ({ id, title, dirty: true });
+const initial = W.initial(document("notes"));
+const split = W.dockNew(initial, document("draft"), "t0", "right");
+const read = (title: string, id: string) => document(title)(id);
+
+describe("workspace", () => {
+  it("round trips full state including ids and consumer data without a browser index", () => {
+    const { Workspace } = W.schema(Document);
+    const json = Schema.fromJsonString(Workspace);
+    const decoded = Schema.decodeSync(json)(Schema.encodeSync(json)(split));
+    expect(decoded).toEqual(split);
+    expect(W.activePane(decoded)).toEqual({ id: "t1", title: "draft", dirty: true });
+    expect(Schema.is(Workspace)({ ...split, groups: [] })).toBe(false);
+  });
+
+  it("copies payload, weights, name and focus with fresh ids", () => {
+    const sized = W.resize(split, "g0", { axis: "column", column: 0, index: 0 }, 0.25);
+    const named = W.rename(sized, "g0", "  A🌍BC  ", { ...W.defaults, maxName: 2 });
+    const copy = W.duplicate(named, "g0");
+    expect(W.activeGroup(copy).name).toBe("A🌍");
+    expect(W.sizesOf(W.activeGroup(copy)).columns).toEqual([0.5, 1.5]);
+    expect(W.activePane(copy)).toEqual({ ...W.activePane(split), id: "t3" });
+    expect(W.closeGroup(copy, copy.active).groups).toEqual(named.groups);
+    expect(W.sizesOf(W.activeGroup(split)).columns).toEqual([1, 1]);
+  });
+
+  it("keeps pane identity through movement and hands focus to a neighbor on close", () => {
+    const moved = W.moveToward(split, "right");
+    expect(moved.groups).toHaveLength(2);
+    expect(W.activePane(moved)).toBe(W.activePane(split));
+    expect(W.activePane(W.focusToward(moved, "left"))).toBe(W.activePane(initial));
+    const joined = W.moveToward(moved, "left");
+    expect(joined.groups).toEqual(split.groups);
+    expect(W.activePane(W.close(joined, "t1"))).toBe(W.activePane(initial));
+    expect(W.close(initial, "t0")).toBe(initial);
+  });
+
+  it("rejects over-capacity operations atomically, accounting for transposed axes", () => {
+    const limits = { ...W.defaults, maxRows: 1, maxColumns: 3, maxPanes: 3 };
+    expect(W.dockNew(split, document("third"), "t0", "top", true, limits)).toBe(split);
+    expect(W.duplicate(split, "g0", limits)).toBe(split);
+    const full = W.open(split, document("third"), false, limits);
+    expect(W.open(full, document("fourth"), true, limits)).toBe(full);
+    expect(W.dock(full, "t2", "t0", "bottom", false, limits)).toBe(full);
+    expect(W.dock(split, "t1", "t1", "left")).toBe(split);
+  });
+
+  it("restores positional snapshots with or without a retained pane", () => {
+    const rows = W.dockNew(split, document("third"), "t0", "top", true);
+    const saved = W.snapshot(rows, (pane) => pane.title);
+    expect(Schema.is(W.snapshotSchema(Schema.String))(saved)).toBe(true);
+    expect(saved.groups[0].rowsFirst).toBe(true);
+    const restored = W.restore(initial, saved, read);
+    expect(W.snapshot(restored, (pane) => pane.title)).toEqual(saved);
+    const loaded = W.initial(document("third"));
+    const merged = W.restore(
+      loaded,
+      saved,
+      read,
+      { ...W.defaults, maxPanes: 2 },
+      (a, b) => a.title === b.title,
+    );
+    expect(W.paneCount(merged)).toBe(2);
+    expect(W.activePane(merged)).toEqual(W.activePane(loaded));
+    expect(merged.active).toBe(loaded.active);
+    expect(W.restore(initial, saved, () => undefined)).toBe(initial);
+  });
+});

@@ -60,6 +60,9 @@ const emittedClasses = () => {
 /** Parts that need no look of their own, each with why. */
 const exempt = new Map([
   // display: contents wrappers in layout.css: they draw no box to style.
+  ["ui-contents", "the strip's menu and tab list wrappers use display: contents in layout.css"],
+  ["ui-stage", "the measured area around tab panels, sized in layout.css"],
+  ["ui-pane-content", "the app's page inside the scrolling pane body"],
   ["ui-toast-host", "wraps the app around the toasts; display: contents in layout.css"],
   ["ui-side-layout", "wraps the sidebar and the page; display: contents in layout.css"],
   ["ui-palette", "wraps the palette's dialog; display: contents in layout.css"],

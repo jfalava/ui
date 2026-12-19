@@ -1,0 +1,513 @@
+import Add01Icon from "@hugeicons/core-free-icons/Add01Icon";
+import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
+import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon";
+import LayoutTwoColumnIcon from "@hugeicons/core-free-icons/LayoutTwoColumnIcon";
+import SquareLock01Icon from "@hugeicons/core-free-icons/SquareLock01Icon";
+import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
+import { Effect } from "effect";
+import { Mount } from "effect/ui";
+import type { View } from "effect/ui";
+import { Html } from "effect/ui/html";
+import { ContextMenu, ListNavigation, Popover, Tabs } from "effect/ui/kit";
+import { resolveMod, ShortcutHint } from "./hotkeys.ts";
+import type { HotkeyChord } from "./hotkeys.ts";
+import { flag, Icon } from "./parts.ts";
+import type { IconData } from "./parts.ts";
+
+/** Targets for focus commands after dismissal, rename and list navigation. */
+export const StripTab = Html.ref("StripTab", "button");
+export const TabListPick = Html.ref("TabListPick", "button");
+const menuPrefix = "tab-menu-";
+
+const SelectOnMount = Mount.make("SelectOnMount", {}, (input: HTMLInputElement) =>
+  Effect.callback<never>(() => {
+    input.focus({ preventScroll: true });
+    input.select();
+  }),
+);
+
+/** Reveal only the selected tab without scrolling the page or moving focus. */
+const TabStrip = Mount.make("TabStrip", {}, (strip: HTMLElement) =>
+  Effect.callback<never>(() => {
+    if (typeof ResizeObserver === "undefined") {
+      return Effect.void;
+    }
+    const reveal = () => {
+      const item = strip.querySelector('[aria-selected="true"]')?.parentElement;
+      if (!item) {
+        return;
+      }
+      const bounds = strip.getBoundingClientRect();
+      const tab = item.getBoundingClientRect();
+      const inset = Number.parseFloat(getComputedStyle(strip).paddingLeft);
+      if (tab.left < bounds.left + inset) {
+        strip.scrollLeft += tab.left - bounds.left - inset;
+      } else if (tab.right > bounds.right - inset) {
+        strip.scrollLeft += tab.right - bounds.right + inset;
+      }
+    };
+    const observer = new ResizeObserver(reveal);
+    observer.observe(strip);
+    const selection = new MutationObserver(reveal);
+    selection.observe(strip, {
+      subtree: true,
+      attributeFilter: ["aria-selected"],
+      childList: true,
+    });
+    return Effect.sync(() => {
+      observer.disconnect();
+      selection.disconnect();
+    });
+  }),
+);
+
+/** A strip entry owns a panel. A split panel still has only one strip entry and list row. */
+export type ChromeTab<M, R = never> = Readonly<{
+  id: string;
+  name?: string | undefined;
+  focus: string;
+  pages: ReadonlyArray<Readonly<{ id: string; label: string; locked?: boolean | undefined }>>;
+  mark?: View.Content<M> | false | undefined;
+  panel: () => View.Content<M, R>;
+  onClose: M;
+  onListClose?: M;
+}>;
+
+export type ChromeTabsConfig<M, R = never> = Readonly<{
+  entries: ReadonlyArray<ChromeTab<M, R>>;
+  active: string;
+  leading?: ReadonlyArray<View.Content<M>>;
+  trailing?: ReadonlyArray<View.Content<M>>;
+  /** Register a size observer on the panel area. */
+  stageMount?: Mount.Issued<M, never, HTMLElement, never>;
+  labels: Readonly<{
+    tabs: string;
+    locked: string;
+    unsplit: (label: string) => string;
+    close: (label: string) => string;
+    closeNamed: (label: string) => string;
+    closeTitle: string;
+  }>;
+  onSelect: (group: string) => M;
+  onFocus: (page: string) => M;
+  onUnsplit: (group: string) => M;
+  newTab: Readonly<{
+    label: string;
+    title: string;
+    shortcut?: string;
+    message: M;
+    disabled: boolean;
+  }>;
+  list: Readonly<{
+    label: string;
+    title: string;
+    shortcut?: string;
+    open: boolean;
+    onOpen: M;
+    onClose: M;
+    onPick: (group: string) => M;
+    onMove: (from: number, key: string) => M;
+  }>;
+  menu?: Readonly<{
+    target: Readonly<{ group: string; fromKeyboard: boolean }> | null;
+    items: ReadonlyArray<
+      Readonly<{
+        value: string;
+        label: string;
+        disabled: boolean;
+        message: M | undefined;
+        shortcut?: HotkeyChord | undefined;
+        separatorBefore?: boolean;
+      }>
+    >;
+    showKeys: boolean;
+    onOpen: (group: string, fromKeyboard: boolean) => M;
+    onClose: M;
+  }>;
+  rename?: Readonly<{
+    label: string;
+    editing: Readonly<{ group: string; draft: string }> | null;
+    maxLength: number;
+    onInput: (text: string) => M;
+    onSave: (refocus: boolean) => M;
+    onCancel: M;
+  }>;
+  drag?: Readonly<{
+    types: Readonly<{ tab: string; group: string; section: string }>;
+    dragging: Readonly<{ group: string | null }> | null;
+    sectionDrop: boolean;
+    hint: Readonly<{ group: string; after: boolean }> | null;
+    onStart: (group: string, tab: string | null) => M;
+    onEnd: M;
+    onHover: (group: string, after: boolean) => M;
+    onLeave: (group: string) => M;
+    onDrop: (
+      drop: Readonly<{
+        beside: string | null;
+        after: boolean;
+        tab: string | null;
+        group: string | null;
+        section: string | null;
+      }>,
+    ) => M;
+  }>;
+}>;
+
+const tabList = <M, R>(h: Html.H<M>, { entries, active, list, labels }: ChromeTabsConfig<M, R>) =>
+  Popover(h, {
+    key: "tab-list",
+    props: { open: list.open, side: "bottom", align: "end", sideOffset: 6 },
+    onEmit: {
+      RequestedOpen: () => list.onOpen,
+      RequestedClose: () => list.onClose,
+      Settled: () => undefined,
+    },
+    view: (popover) =>
+      h.div.class("ui-contents").children(
+        popover
+          .trigger({
+            element: h.button
+              .attrs({
+                type: "button",
+                title: list.title,
+                "aria-label": list.label,
+                "aria-keyshortcuts": list.shortcut,
+              })
+              .class("ui-icon-button ui-tab-list-trigger"),
+          })
+          .children(
+            Icon(h, ArrowDown01Icon, "ui-icon-sm"),
+            h.span
+              .class("ui-tab-count")
+              .attr("aria-hidden", "true")
+              .children(String(entries.length)),
+          ),
+        popover.portal(h.div)?.children(
+          popover
+            .positioner(h.div)
+            .class("ui-tab-list-positioner")
+            .children(
+              popover
+                .popup(h.div)
+                .class("ui-tab-list")
+                .children(
+                  popover.title(h.h2).class("ui-tab-list-title").children(list.label),
+                  h.ul.class("ui-tab-list-items").children(
+                    entries.map((entry, index) => {
+                      const name = entry.name ?? entry.pages.map((page) => page.label).join(" · ");
+                      const selected = entry.id === active;
+                      return h.li
+                        .key(entry.id)
+                        .class("ui-tab-list-item")
+                        .attr("data-active", flag(selected))
+                        .children(
+                          h.button
+                            .attrs({
+                              type: "button",
+                              "aria-current": selected ? "page" : undefined,
+                              title: name,
+                            })
+                            .class("ui-tab-list-pick")
+                            .ref(TabListPick.at(entry.id))
+                            .on("click", list.onPick(entry.id))
+                            .on(
+                              "keydown",
+                              (event) =>
+                                ListNavigation.isKey(event)
+                                  ? list.onMove(index, event.key)
+                                  : undefined,
+                              { preventDefault: true },
+                            )
+                            .children(
+                              entry.pages.length > 1
+                                ? Icon(h, LayoutTwoColumnIcon, "ui-icon-sm ui-tab-list-split")
+                                : entry.mark,
+                              h.span.class("ui-tab-list-label").children(name),
+                              selected && Icon(h, Tick02Icon, "ui-icon-sm"),
+                            ),
+                          h.button
+                            .attrs({
+                              type: "button",
+                              "aria-label": labels.closeNamed(name),
+                              title: labels.closeTitle,
+                            })
+                            .class("ui-tab-list-close")
+                            .on("click", entry.onListClose ?? entry.onClose)
+                            .children(Icon(h, Cancel01Icon, "ui-icon-xs")),
+                        );
+                    }),
+                  ),
+                ),
+            ),
+        ),
+      ),
+  });
+
+/** Controlled browser tabs. The caller owns navigation, menu policy and all drag state. */
+export const ChromeTabs = <M, R = never>(h: Html.H<M>, config: ChromeTabsConfig<M, R>) => {
+  const { entries, active, labels, menu, rename, drag, newTab } = config;
+  const button = (className: string, label: string, data: IconData, message: M) =>
+    h.button
+      .class(className)
+      .attrs({ type: "button", "aria-label": label, title: label })
+      .on("click", message)
+      .children(Icon(h, data, "ui-icon-sm"));
+  const lockMark = () =>
+    h.span
+      .attrs({ role: "img", "aria-label": labels.locked, title: labels.locked })
+      .children(Icon(h, SquareLock01Icon, "ui-icon-xs"));
+  const accepts = drag ? [drag.types.tab, drag.types.group, drag.types.section] : [];
+  const drop = (beside: string | null, after: boolean, data: Readonly<Record<string, string>>) =>
+    drag?.onDrop({
+      beside,
+      after,
+      tab: data[drag.types.tab] ?? null,
+      group: data[drag.types.group] ?? null,
+      section: data[drag.types.section] ?? null,
+    });
+  const dragging = flag(Boolean(drag?.dragging));
+  const add = h.button.class("ui-icon-button ui-strip-new").attrs({
+    type: "button",
+    "aria-label": newTab.label,
+    title: newTab.title,
+    "aria-keyshortcuts": newTab.shortcut,
+    "data-section-drop": flag(drag?.sectionDrop === true),
+  });
+  return Tabs(h, {
+    props: { value: active, tabs: entries.map(({ id }) => ({ value: id })), keepMounted: true },
+    onEmit: { Selected: ({ value }) => config.onSelect(value) },
+    view: (tabs) => {
+      type Item = ReturnType<typeof h.div.key>;
+      const strip = (trigger?: (item: Item) => Item) => {
+        const list = tabs.list(h.div.class("ui-strip")).onMount(TabStrip()).attrs({
+          "aria-label": labels.tabs,
+          "data-dragging": dragging,
+        });
+        return (
+          drag
+            ? list
+                .dropTarget({ accepts, dropEffect: "move" })
+                .on("drop", ({ data }) => drop(null, true, data))
+            : list
+        ).children(
+          entries.map((entry) => {
+            const { id, pages, name } = entry;
+            const split = pages.length > 1;
+            const tab = split ? null : (pages[0]?.id ?? null);
+            const label = pages.map((page) => page.label).join(" · ");
+            const draft = rename?.editing?.group === id ? rename.editing.draft : undefined;
+            const hint =
+              drag?.hint?.group === id ? (drag.hint.after ? "after" : "before") : undefined;
+            const item = h.div.key(id).class("ui-strip-item");
+            const base = (
+              trigger ? trigger(item.attrs({ id: `${menuPrefix}${id}`, tabindex: "-1" })) : item
+            )
+              .style({
+                "--pages": String(pages.length),
+                "--strip-name": `strip-${id}`,
+                // An inactive single page shares its transition name with the pane it docks into.
+                viewTransitionName: tab === null || id === active ? `strip-${id}` : `pane-${tab}`,
+              })
+              .attrs({
+                "data-drop-position": hint,
+                "data-moving": flag(drag?.dragging?.group === id),
+              })
+              .on(
+                "mousedown",
+                ({ button }) => (button === 1 && draft === undefined ? entry.onClose : undefined),
+                { preventDefault: true },
+              );
+            return (
+              drag
+                ? base
+                    .draggable(
+                      tab === null
+                        ? { [drag.types.group]: id }
+                        : { [drag.types.group]: id, [drag.types.tab]: tab },
+                      { effectAllowed: "move" },
+                    )
+                    .attr("draggable", draft === undefined ? "true" : "false")
+                    .on("dragstart", drag.onStart(id, tab))
+                    .on("dragend", drag.onEnd)
+                    .dropTarget({ accepts, dropEffect: "move" })
+                    .on("dragover", ({ x, width }) => drag.onHover(id, x > width / 2))
+                    .on("dragleave", drag.onLeave(id))
+                    .on("drop", ({ x, width, data }) => drop(id, x > width / 2, data))
+                : base
+            ).children(
+              split &&
+                button(
+                  "ui-strip-unsplit",
+                  labels.unsplit(label),
+                  LayoutTwoColumnIcon,
+                  config.onUnsplit(id),
+                ),
+              rename && draft !== undefined
+                ? h.input
+                    .class("ui-strip-rename")
+                    .attrs({
+                      type: "text",
+                      "aria-label": rename.label,
+                      placeholder: label,
+                      maxlength: String(rename.maxLength),
+                      autocomplete: "off",
+                      spellcheck: "false",
+                    })
+                    .value(draft)
+                    .onMount(SelectOnMount())
+                    .on("input", ({ value }) => rename.onInput(value))
+                    .on(
+                      "keydown",
+                      ({ key, composing }) =>
+                        composing
+                          ? undefined
+                          : key === "Enter"
+                            ? rename.onSave(true)
+                            : key === "Escape"
+                              ? rename.onCancel
+                              : undefined,
+                      { preventDefault: true },
+                    )
+                    .on("blur", rename.onSave(false))
+                : tabs
+                    .tab({ element: h.button.class("ui-strip-tab"), value: id })
+                    .ref(StripTab.at(id))
+                    .attr("title", name === undefined ? label : `${name}\n${label}`)
+                    .on(
+                      "keydown",
+                      ({ key, shift, composing }) =>
+                        !composing && (key === "ContextMenu" || (key === "F10" && shift))
+                          ? menu?.onOpen(id, true)
+                          : undefined,
+                      { preventDefault: true },
+                    )
+                    .children(
+                      ...(name !== undefined
+                        ? [
+                            h.span
+                              .key("name")
+                              .class("ui-strip-label")
+                              .children(
+                                pages.some((page) => page.locked)
+                                  ? lockMark()
+                                  : !split && entry.mark,
+                                h.span.children(name),
+                              ),
+                          ]
+                        : pages.flatMap((page, index) => [
+                            ...(index === 0
+                              ? []
+                              : [
+                                  h.span
+                                    .key(`rule-${page.id}`)
+                                    .class("ui-strip-rule")
+                                    .attr("aria-hidden", "true"),
+                                ]),
+                            h.span
+                              .key(page.id)
+                              .class("ui-strip-label")
+                              .attr("data-focused", flag(split && page.id === entry.focus))
+                              .on("click", config.onFocus(page.id))
+                              .children(
+                                page.locked ? lockMark() : !split && entry.mark,
+                                h.span.children(page.label),
+                              ),
+                          ])),
+                    ),
+              button("ui-strip-close", labels.close(name ?? label), Cancel01Icon, entry.onClose),
+            );
+          }),
+        );
+      };
+      return tabs.root(h.div.class("ui-tabs-root")).children(
+        h.header.class("ui-strip-bar").children(
+          ...(config.leading ?? []),
+          !menu
+            ? strip()
+            : ContextMenu(h, {
+                key: "tab-menu",
+                props: {
+                  open: entries.some((entry) => entry.id === menu.target?.group),
+                  disabled: Boolean(rename?.editing),
+                  finalFocus: !rename?.editing,
+                  anchor: menu.target?.fromKeyboard
+                    ? `${menuPrefix}${menu.target.group}`
+                    : undefined,
+                  items: menu.items.map(({ value, label, disabled }) => ({
+                    value,
+                    label,
+                    disabled,
+                  })),
+                },
+                onEmit: {
+                  RequestedOpen: ({ triggerId }) =>
+                    triggerId?.startsWith(menuPrefix)
+                      ? menu.onOpen(triggerId.slice(menuPrefix.length), false)
+                      : undefined,
+                  RequestedClose: () => menu.onClose,
+                  Picked: ({ value }) => menu.items.find((entry) => entry.value === value)?.message,
+                  Highlighted: () => undefined,
+                  Settled: () => undefined,
+                },
+                view: (context) =>
+                  h.div.class("ui-contents").children(
+                    strip((item) => context.trigger(item)),
+                    context
+                      .positioner(h.div)
+                      .class("ui-menu-positioner")
+                      .children(
+                        context
+                          .popup(h.div)
+                          .class("ui-menu-popup")
+                          .children(
+                            menu.items.flatMap((item) => [
+                              item.separatorBefore &&
+                                context.separator(
+                                  h.div.key(`${item.value}-rule`).class("ui-menu-separator"),
+                                ),
+                              context
+                                .item({
+                                  element: h.div.key(item.value).class("ui-menu-option"),
+                                  value: item.value,
+                                })
+                                .attr(
+                                  "aria-keyshortcuts",
+                                  item.shortcut && resolveMod(item.shortcut),
+                                )
+                                .children(
+                                  h.span.class("ui-menu-option-label").children(item.label),
+                                  item.shortcut &&
+                                    menu.showKeys &&
+                                    ShortcutHint(h, item.shortcut, "muted"),
+                                ),
+                            ]),
+                          ),
+                      ),
+                  ),
+              }),
+          (drag
+            ? add
+                .dropTarget({ accepts: [drag.types.section], dropEffect: "move" })
+                .on("drop", ({ data }) => drop(null, true, data))
+            : add
+          )
+            .disabled(newTab.disabled)
+            .on("click", newTab.message)
+            .children(Icon(h, Add01Icon, "ui-icon-sm")),
+          tabList(h, config),
+          ...(config.trailing ?? []),
+        ),
+        (config.stageMount ? h.main.onMount(config.stageMount) : h.main)
+          .class("ui-stage")
+          .attr("data-dragging", dragging)
+          .children(
+            entries.map((entry) =>
+              tabs
+                .panel({ element: h.section.class("ui-group"), value: entry.id })
+                ?.children(entry.panel()),
+            ),
+          ),
+      );
+    },
+  });
+};

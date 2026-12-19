@@ -13,6 +13,7 @@
  */
 
 @import "@jfalava/ui-brand/tailwind.css";
+@import "./workspace.css" layer(components);
 
 /* Surfaces step up from the page by mixing toward the text colour, so they go the right way in
  * both modes: `surface` (a field, a card), `raised` (a popover, a chip), `nested` (a selection
