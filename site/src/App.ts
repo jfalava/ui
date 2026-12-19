@@ -322,8 +322,15 @@ const sidebarView = (h: Html.H<AppMessage>, model: AppModel) => {
       .on("click", AppMessage.Navigated({ href: "#top", isNewTab: false }), {
         preventDefault: true,
       })
-      .class("font-sans font-bold tracking-tight text-primary uppercase no-underline")
-      .children("Branding"),
+      .attr("aria-label", "Branding by JFA")
+      .class("font-sans font-bold tracking-tight text-primary no-underline")
+      // The byline after the name, as jfa.dev's headers draw it.
+      .children(
+        h.span.children(
+          h.span.class("uppercase").children("Branding"),
+          h.span.class("pl-0.5 text-xs tracking-tight").children("by JFA"),
+        ),
+      ),
     navLabel: "Sections",
     home: link(null, "Overview", Home01Icon),
     groups: sectionGroups.map((group) => ({
@@ -884,6 +891,15 @@ const tabsView = (h: Html.H<AppMessage>, model: AppModel) => {
   });
 };
 
+/**
+ * The page always keeps one tab, so closing the last one resets it instead: its own name goes
+ * and its panes scroll back to the top.
+ */
+const resetLastTab = (set: Tabs, group: Workspace.Group<SitePane>) => ({
+  set: Workspace.rename(set, group.id, ""),
+  scrolls: Workspace.panesOf(group).map((pane) => ScrollPaneTop.make({ pane: pane.id })),
+});
+
 /** Opens a section in a tab of its own, after the tab on screen, and puts it on screen. */
 const openTab = (set: Tabs, section: string | null) => Workspace.open(set, paneOf(section));
 
@@ -1016,12 +1032,24 @@ export const App = Html.component({
         : $.evolve({ set: next }).run(...follow($.model.set, next));
     },
     ClickedClose: ($, { pane }) => {
-      const next = Workspace.close($.model.set, pane);
-      return $.evolve({ set: next }).run(...follow($.model.set, next));
+      const { set } = $.model;
+      const group = Workspace.groupOf(set, pane);
+      if (group !== undefined && set.groups.length === 1 && !Workspace.isSplit(group)) {
+        const reset = resetLastTab(set, group);
+        return $.evolve({ set: reset.set, renaming: null }).run(...reset.scrolls);
+      }
+      const next = Workspace.close(set, pane);
+      return $.evolve({ set: next }).run(...follow(set, next));
     },
     ClickedCloseGroup: ($, { group }) => {
-      const next = Workspace.closeGroup($.model.set, group);
-      return $.evolve({ set: next }).run(...follow($.model.set, next));
+      const { set } = $.model;
+      const found = set.groups.find((each) => each.id === group);
+      if (found !== undefined && set.groups.length === 1) {
+        const reset = resetLastTab(set, found);
+        return $.evolve({ set: reset.set, renaming: null }).run(...reset.scrolls);
+      }
+      const next = Workspace.closeGroup(set, group);
+      return $.evolve({ set: next }).run(...follow(set, next));
     },
     ClickedSeparate: ($, { pane }) => {
       const next = Workspace.separate($.model.set, pane);
