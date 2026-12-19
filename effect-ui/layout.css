@@ -53,9 +53,6 @@
     display: flex;
     height: 100%;
   }
-  :where(.ui-split:has(.ui-pane[data-split])) {
-    padding: 8px;
-  }
   :where(.ui-split-column, .ui-pane) {
     flex: 1 1 0;
     min-width: 0;

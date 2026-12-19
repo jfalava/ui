@@ -319,38 +319,42 @@ export const SplitPanes = <M, T extends Item, R>(
       .children(active && h.span.class("ui-split-measure").children(measurement));
   };
 
-  return h.div
-    .class("ui-split")
-    .attr("data-group", group.id)
-    .attr("data-rows-first", flag(group.rowsFirst === true))
-    .attr("data-projecting", flag(projecting))
-    .children(
-      group.columns.flatMap((column, c) => [
-        c > 0 &&
-          dividerView({ axis: "column", column: c - 1, index: c - 1 }, `columns-${column[0].id}`),
-        h.div
-          .key(column[0].id)
-          .class("ui-split-column")
-          .style({ flexGrow: String(sizes.columns[c] ?? 1) })
-          .children(
-            column.flatMap((tab, r) => [
-              r > 0 && dividerView({ axis: "row", column: c, index: r - 1 }, `rows-${tab.id}`),
-              paneView(tab, sizes.rows[c]?.[r] ?? 1),
-            ]),
-          ),
-      ]),
-      preview &&
-        h.div
-          .class("ui-drop-hint")
-          .style(boxes?.get(preview.incoming.id) ?? {})
-          .attr("data-side", preview.side)
-          .children(
-            h.span.class("ui-dock-diagram"),
-            h.strong.children(labels.dock[preview.side](config.label(preview.incoming))),
-            preview.side === "left" || preview.side === "right"
-              ? labels.fullColumn
-              : labels.inColumn,
-          ),
-      typeof plan === "string" && h.div.class("ui-drop-error").children(plan),
-    );
+  return (
+    h.div
+      .class("ui-split")
+      // The outer gutter splitSizes counts on, set here so no stylesheet's reset can drop it.
+      .style(split ? { padding: `${gutter}px` } : {})
+      .attr("data-group", group.id)
+      .attr("data-rows-first", flag(group.rowsFirst === true))
+      .attr("data-projecting", flag(projecting))
+      .children(
+        group.columns.flatMap((column, c) => [
+          c > 0 &&
+            dividerView({ axis: "column", column: c - 1, index: c - 1 }, `columns-${column[0].id}`),
+          h.div
+            .key(column[0].id)
+            .class("ui-split-column")
+            .style({ flexGrow: String(sizes.columns[c] ?? 1) })
+            .children(
+              column.flatMap((tab, r) => [
+                r > 0 && dividerView({ axis: "row", column: c, index: r - 1 }, `rows-${tab.id}`),
+                paneView(tab, sizes.rows[c]?.[r] ?? 1),
+              ]),
+            ),
+        ]),
+        preview &&
+          h.div
+            .class("ui-drop-hint")
+            .style(boxes?.get(preview.incoming.id) ?? {})
+            .attr("data-side", preview.side)
+            .children(
+              h.span.class("ui-dock-diagram"),
+              h.strong.children(labels.dock[preview.side](config.label(preview.incoming))),
+              preview.side === "left" || preview.side === "right"
+                ? labels.fullColumn
+                : labels.inColumn,
+            ),
+        typeof plan === "string" && h.div.class("ui-drop-error").children(plan),
+      )
+  );
 };
