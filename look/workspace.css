@@ -193,6 +193,14 @@
   padding: --spacing(1) calc(var(--tab-curve) + 1px) 0;
   scrollbar-width: none;
 }
+/*
+ * With nothing before it in the bar, the strip starts over the page's rounded corner: the first
+ * tab clears that corner too, so its curve meets the page's top edge where it runs straight.
+ */
+.ui-strip-bar > .ui-strip:first-child,
+.ui-strip-bar > .ui-contents:first-child > .ui-strip:first-child {
+  padding-left: calc(var(--radius-panel, var(--radius-xl)) + var(--tab-curve) + 1px);
+}
 
 .ui-strip-item {
   position: relative;

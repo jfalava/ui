@@ -25,6 +25,9 @@
   --raised: color-mix(in oklab, var(--surface), var(--foreground) 7%);
   --nested: color-mix(in oklab, var(--surface), var(--foreground) 13%);
   --faint: color-mix(in oklab, var(--muted-foreground) 82%, var(--background));
+  /* An opaque border colour for outlines drawn in pieces, such as an open tab running into its
+   * page: where two pieces overlap, a translucent --border would paint twice, brighter. */
+  --line: color-mix(in oklab, var(--background), var(--foreground) 12%);
 }
 :root {
   --lit-top: transparent;
