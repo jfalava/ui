@@ -3,5 +3,5 @@
   "compilerOptions": {
     "types": ["bun-types", "node"]
   },
-  "include": ["*.ts", "scripts/**/*.ts", "test/**/*.ts"]
+  "include": ["*.ts", "nimbus/lib/*.ts", "scripts/**/*.ts", "test/**/*.ts"]
 }

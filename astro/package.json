@@ -1,6 +1,6 @@
 {
   "name": "@jfalava/ui-astro",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "description": "Web UI components for Astro apps. Styled with Tailwind CSS v4 on @jfalava/ui-brand's tokens.",
   "keywords": [
     "astro-component",

@@ -1,8 +1,8 @@
 // Copies Nimbus's UI components, their helpers and its theme CSS from a `templates-v*` tag of
 // cloudflare/nimbus into nimbus/, replacing what is there. Nothing in nimbus/ is edited by hand:
-// the only change is turning the starter's `@/` alias into relative imports, which a package
-// cannot resolve. jfalava's changes live outside nimbus/, so an upgrade is this script and a
-// review of the diff.
+// this script turns the starter's `@/` alias into relative imports, which a package cannot
+// resolve, and applies the `fixes` below. jfalava's changes live outside nimbus/, so an upgrade
+// is this script and a review of the diff.
 //
 // Usage: bun run sync:nimbus [templates-vX.Y.Z]   (default: the newest tag)
 
@@ -84,6 +84,32 @@ const relativeImports = (file: string, source: string): string => {
   return rewritten;
 };
 
+// Consumers type check the helpers in lib/ with their own flags, and the starter's do not pass
+// `noUncheckedIndexedAccess`, which tsconfig.json now holds them to. Each fix replaces exact
+// upstream text, so a tag that changes it fails the sync instead of dropping the fix.
+const fixes = new Map<string, [from: string, to: string][]>([
+  [
+    "lib/variants.ts",
+    [
+      [
+        `      const table = config.variants[key];
+      return table[picked[key]] ?? table[config.defaults[key] as string];`,
+        `      const table = config.variants[key] ?? {};
+      const choice = picked[key];
+      return (choice === undefined ? undefined : table[choice]) ?? table[config.defaults[key] as string];`,
+      ],
+    ],
+  ],
+]);
+
+const fixed = (file: string, source: string): string =>
+  (fixes.get(relative(destination, file)) ?? []).reduce((text, [from, to]) => {
+    if (!text.includes(from)) {
+      throw new Error(`${file} no longer has the text a fix replaces; review the fix`);
+    }
+    return text.replace(from, to);
+  }, source);
+
 const tag = process.argv[2] ?? latestTag();
 const checkout = mkdtempSync(join(tmpdir(), "nimbus-"));
 try {
@@ -111,7 +137,7 @@ try {
   cpSync(join(checkout, "LICENSE"), join(destination, "LICENSE"));
   for (const file of filesUnder(destination)) {
     if (/\.(astro|ts)$/.test(file)) {
-      writeFileSync(file, relativeImports(file, readFileSync(file, "utf8")));
+      writeFileSync(file, fixed(file, relativeImports(file, readFileSync(file, "utf8"))));
     }
   }
   writeFileSync(
