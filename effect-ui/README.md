@@ -13,6 +13,11 @@ stable class and its state as attributes, for the app to style ([Styling](#styli
 - **Workspace** (`/workspace`): pure operations on ordered groups of panes. Each pane has an
   `id` and your own data. Use `schema` with the pane schema for the live model, `snapshot` and
   `restore` for persistence. The app chooses which fields to save and when to navigate.
+- **Tab history** (`/tab-history`): a Workspace whose panes are browser tabs, each with its own
+  Back and Forward. Call `make` with how your routes print, resolve and name Home, and hold
+  `schema(route).TabSet` in the model. Each operation returns the next set and the URL to
+  navigate to, if it changed: push it when the step says `push`, otherwise replace. Pass every
+  router navigation to `follow`. `save` and `restore` keep the tabs between visits.
 - **Toasts** (`/toast`): wrap the app with `Toasts(h, { children, label, closeLabel })`. Send `RequestedAdd` to `ToastProvider`
   from `effect/ui/kit` with a stable ID to replace feedback on repeat actions. `action` gives
   chosen toasts an icon button, drawn as the close button is, whose message goes to the
