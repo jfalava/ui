@@ -5,7 +5,6 @@
 import stringWidth from "string-width";
 import { getBorderCharacters, table } from "table";
 
-// oxlint-disable-next-line anti-slop-effect/no-service-constructor-imports -- Plain renderers take an optional Ui; makeUi() is the same default Style provides.
 import { makeUi } from "./style.ts";
 import type { Ui } from "./style.ts";
 

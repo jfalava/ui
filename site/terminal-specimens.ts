@@ -8,7 +8,6 @@ import type { Plugin } from "vite";
 import type { AnsiRun, AnsiStyle, GlyphRow, TerminalSpecimen } from "virtual:terminal-specimens";
 
 import { barLine } from "../effect-cli/src/progress.ts";
-// oxlint-disable-next-line anti-slop-effect/no-service-constructor-imports -- Build-time output with no Effect runtime; makeUi() is the Style a CLI provides, with colour on.
 import { glyphSets, makeUi } from "../effect-cli/src/style.ts";
 import type { Glyphs } from "../effect-cli/src/style.ts";
 import { renderKeyValues, renderTable } from "../effect-cli/src/table.ts";

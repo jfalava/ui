@@ -11,7 +11,6 @@ import { TerminalOutput } from "./output.ts";
 import { barLine, LiveProgress, progressContext } from "./progress.ts";
 import type { ProgressOptions } from "./progress.ts";
 import { terminalText } from "./sanitize.ts";
-// oxlint-disable-next-line anti-slop-effect/no-service-constructor-imports -- listr2 callbacks pass no Style; makeUi() is the same default Style provides.
 import { makeUi } from "./style.ts";
 
 /** What a task reports, kept apart before listr2 flattens it into one output string. */

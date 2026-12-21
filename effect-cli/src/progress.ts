@@ -16,7 +16,6 @@ import type { LiveRegion } from "./output.ts";
 import { terminalText } from "./sanitize.ts";
 import { ProgramStatus } from "./status.ts";
 import type { StatusSession } from "./status.ts";
-// oxlint-disable-next-line anti-slop-effect/no-service-constructor-imports -- Promise callers pass no Style; makeUi() is the same default Style provides.
 import { makeUi, Style } from "./style.ts";
 import type { Ui } from "./style.ts";
 
