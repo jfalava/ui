@@ -1,12 +1,19 @@
+// @vitest-environment jsdom
+// checkPattern presses keys on real elements, so its tests mount in a document.
 import { Effect, Schema } from "effect";
 import { UiSchema } from "effect/ui";
-import { Html } from "effect/ui/html";
+import { BrowserHost, Html } from "effect/ui/html";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
 import { TestHost } from "effect/ui/testing";
-import { expect, it } from "vitest";
+import { afterEach, expect, it } from "vitest";
 
 import type { ChromeTabsConfig } from "../src/chrome-tabs.ts";
 import { ChromeTabs } from "../src/chrome-tabs.ts";
+import { patternProblems } from "./support/pattern.ts";
+
+afterEach(() => {
+  document.body.replaceChildren();
+});
 
 const Message = UiSchema.TaggedEnum({
   Selected: { id: Schema.String },
@@ -195,3 +202,22 @@ it("opens the menu with either keyboard command, cancels with Escape and saves w
       ),
     ),
   ).resolves.toBeUndefined());
+
+it.each([
+  { menu: "with", editable: true },
+  { menu: "without", editable: false },
+])("follows the tabs pattern $menu a context menu, but for its close buttons", ({ editable }) =>
+  Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* BrowserHost.mountEffect(Shell, { editable }, document.body);
+        const problems = yield* Effect.promise(() => patternProblems(".ui-tabs-root", "tabs"));
+        // The close buttons sit in the strip beside their tabs, which the pattern has no room for.
+        expect(problems).toEqual([
+          expect.stringContaining("is a button inside a tablist"),
+          expect.stringContaining("tab stops"),
+        ]);
+      }),
+    ),
+  ),
+);

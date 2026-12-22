@@ -6,7 +6,7 @@ import SquareLock01Icon from "@hugeicons/core-free-icons/SquareLock01Icon";
 import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
 import { Effect } from "effect";
 import { Mount } from "effect/ui";
-import type { View } from "effect/ui";
+import { View } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { ContextMenu, ListNavigation, Popover, Tabs } from "effect/ui/kit";
 import { resolveMod, ShortcutHint } from "./hotkeys.ts";
@@ -277,6 +277,14 @@ export const ChromeTabs = <M, R = never>(h: Html.H<M>, config: ChromeTabsConfig<
     props: { value: active, tabs: entries.map(({ id }) => ({ value: id })), keepMounted: true },
     onEmit: { Selected: ({ value }) => config.onSelect(value) },
     view: (tabs) => {
+      const panels = entries.map((entry) => ({
+        entry,
+        panel: tabs.panel({ element: h.section.class("ui-group"), value: entry.id }),
+      }));
+      // The kit points each tab at its panel, but can't reach the tabs inside the ContextMenu.
+      const panelIds = new Map(
+        panels.map(({ entry, panel }) => [entry.id, panel && View.build(panel, []).attrs["id"]]),
+      );
       type Item = ReturnType<typeof h.div.key>;
       const strip = (trigger?: (item: Item) => Item) => {
         const list = tabs.list(h.div.class("ui-strip")).onMount(TabStrip()).attrs({
@@ -372,7 +380,10 @@ export const ChromeTabs = <M, R = never>(h: Html.H<M>, config: ChromeTabsConfig<
                 : tabs
                     .tab({ element: h.button.class("ui-strip-tab"), value: id })
                     .ref(StripTab.at(id))
-                    .attr("title", name === undefined ? label : `${name}\n${label}`)
+                    .attrs({
+                      title: name === undefined ? label : `${name}\n${label}`,
+                      "aria-controls": panelIds.get(id),
+                    })
                     .on(
                       "keydown",
                       ({ key, shift, composing }) =>
@@ -500,13 +511,7 @@ export const ChromeTabs = <M, R = never>(h: Html.H<M>, config: ChromeTabsConfig<
         (config.stageMount ? h.main.onMount(config.stageMount) : h.main)
           .class("ui-stage")
           .attr("data-dragging", dragging)
-          .children(
-            entries.map((entry) =>
-              tabs
-                .panel({ element: h.section.class("ui-group"), value: entry.id })
-                ?.children(entry.panel()),
-            ),
-          ),
+          .children(panels.map(({ entry, panel }) => panel?.children(entry.panel()))),
       );
     },
   });

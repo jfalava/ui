@@ -162,6 +162,25 @@ export const dividerShare = (group: Group, resizing: Resizing, at: number) => {
   return Math.max(margin, Math.min(total - margin, first + at - resizing.start)) / total;
 };
 
+/** How far an arrow key moves a divider, in pixels. */
+const keyStep = 20;
+
+/** The pixels a key moves a divider along its axis, before dividerShare holds it to the minimums. */
+const keyMove = (axis: Divider["axis"], key: string) => {
+  switch (key) {
+    case axis === "column" ? "ArrowLeft" : "ArrowUp":
+      return -keyStep;
+    case axis === "column" ? "ArrowRight" : "ArrowDown":
+      return keyStep;
+    case "Home":
+      return -Infinity;
+    case "End":
+      return Infinity;
+    default:
+      return undefined;
+  }
+};
+
 export const Pane = Html.ref("Pane", "section");
 
 export const PaneHint = Schema.Struct({ target: Schema.String, side: Side, span: Schema.Boolean });
@@ -204,7 +223,8 @@ export type SplitPanesConfig<M, T extends Item, R = never> = Readonly<{
   onPress: (event: Boundary & { readonly at: number }) => M;
   onMove: (at: number) => M;
   onRelease: M;
-  onReset: (event: Boundary) => M;
+  /** From the keyboard or a double-click. Pass the share to `resize` with splitSizes' result. */
+  onResize: (event: Boundary & { readonly share: number }) => M;
 }>;
 
 /** One group, controlled by the caller. Pane.at(id) addresses a focusable drop target. */
@@ -291,6 +311,9 @@ export const SplitPanes = <M, T extends Item, R>(
     const a = Math.round(first);
     const b = Math.round(second);
     const smaller = Math.min(a, b);
+    const shareAfter = (move: number) =>
+      dividerShare(group, { group: group.id, divider, start: 0, initial: sizes }, move);
+    const percent = (move: number) => String(Math.round(shareAfter(move) * 100));
     const measurement =
       smaller === minimum[axis] ? `${smaller} px · ${labels.minimum[axis]}` : `${a} px · ${b} px`;
     return h.div
@@ -298,6 +321,10 @@ export const SplitPanes = <M, T extends Item, R>(
       .class("ui-split-divider")
       .attrs({
         role: "separator",
+        tabindex: "0",
+        "aria-valuenow": percent(0),
+        "aria-valuemin": percent(-Infinity),
+        "aria-valuemax": percent(Infinity),
         "aria-orientation": axis === "column" ? "vertical" : "horizontal",
         "aria-label": axis === "column" ? labels.resizeColumns : labels.resizePages,
         title: labels.resizeHint,
@@ -315,7 +342,17 @@ export const SplitPanes = <M, T extends Item, R>(
       .on("pointermove", (pointer) => (active ? config.onMove(along(pointer)) : undefined))
       .on("pointerup", config.onRelease)
       .on("pointercancel", config.onRelease)
-      .on("dblclick", config.onReset({ group: group.id, divider }))
+      .on(
+        "keydown",
+        ({ key, ctrl, alt, meta }) => {
+          const move = ctrl || alt || meta ? undefined : keyMove(axis, key);
+          return move === undefined
+            ? undefined
+            : config.onResize({ group: group.id, divider, share: shareAfter(move) });
+        },
+        { preventDefault: true },
+      )
+      .on("dblclick", config.onResize({ group: group.id, divider, share: 0.5 }))
       .children(active && h.span.class("ui-split-measure").children(measurement));
   };
 

@@ -167,7 +167,7 @@ export const AppMessage = UiSchema.TaggedEnum({
   PressedDivider: { group: Schema.String, divider: Divider, at: Schema.Finite },
   MovedDivider: { at: Schema.Finite },
   ReleasedDivider: {},
-  ResetSizes: { group: Schema.String, divider: Divider },
+  ResizedPanes: { group: Schema.String, divider: Divider, share: Schema.Finite },
 });
 export type AppMessage = typeof AppMessage.Type;
 
@@ -718,7 +718,7 @@ const paneContent = (h: Html.H<AppMessage>, model: AppModel, pane: SitePane) => 
 const splitLabels = {
   resizeColumns: "Resize columns",
   resizePages: "Resize panes",
-  resizeHint: "Drag to resize, double-click to even out",
+  resizeHint: "Drag or use the arrow keys to resize, double-click to even out",
   minimum: { column: "Minimum width", row: "Minimum height" },
   dock: {
     left: (label: string) => `Dock ${label} on the left`,
@@ -784,7 +784,7 @@ const tabsView = (h: Html.H<AppMessage>, model: AppModel) => {
       onPress: (event) => AppMessage.PressedDivider(event),
       onMove: (at) => AppMessage.MovedDivider({ at }),
       onRelease: AppMessage.ReleasedDivider(),
-      onReset: (event) => AppMessage.ResetSizes(event),
+      onResize: (event) => AppMessage.ResizedPanes(event),
     });
 
   // The right-click menu acts on a whole strip entry: a split tab is duplicated and closed whole.
@@ -1180,13 +1180,13 @@ export const App = Html.component({
       });
     },
     ReleasedDivider: ($) => ($.model.resizing === null ? $.model : $.evolve({ resizing: null })),
-    ResetSizes: ($, { group, divider }) =>
+    ResizedPanes: ($, { group, divider, share }) =>
       $.evolve({
         set: Workspace.resize(
           $.model.set,
           group,
           divider,
-          0.5,
+          share,
           splitSizes(Workspace.activeGroup($.model.set), $.model.space),
         ),
       }),

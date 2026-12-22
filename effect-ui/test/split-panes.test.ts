@@ -50,13 +50,18 @@ it("spans the outer edge but splits the target farther inside", () => {
 const Message = UiSchema.TaggedEnum({ Report: { text: Schema.String } });
 const report = (text: string) => Message.Report({ text });
 const noop = () => report("");
-const Page = Html.component({ name: "Page", model: Schema.String, message: Message }).make({
+const Page = Html.component({
+  name: "Page",
+  props: Schema.Struct({ rowsFirst: Schema.Boolean }),
+  model: Schema.String,
+  message: Message,
+}).make({
   init: () => "",
   update: { Report: (_, { text }) => text },
   view: (h, model) =>
     h.div.children(
       SplitPanes(h, {
-        group,
+        group: { ...group, rowsFirst: h.props.rowsFirst },
         space,
         resizing: { group: group.id, divider, start: 0, initial: splitSizes(group, space) },
         projecting: true,
@@ -94,14 +99,14 @@ const Page = Html.component({ name: "Page", model: Schema.String, message: Messa
         onPress: noop,
         onMove: noop,
         onRelease: noop(),
-        onReset: noop,
+        onResize: ({ share }) => report(`share ${share}`),
       }),
       h.p.attr("role", "status").children(model),
     ),
 });
 
 it("renders the controlled preview and the active pair's measurements", async () => {
-  const { html } = await Effect.runPromise(HtmlServer.renderToHtml(Page, {}));
+  const { html } = await Effect.runPromise(HtmlServer.renderToHtml(Page, { rowsFirst: false }));
   expect(html).toContain("Derecha: Dos");
   expect(html).toContain('class="ui-drop-hint"');
   expect(html).toContain("400 px · 400 px");
@@ -112,7 +117,7 @@ it("passes external drag data and handle actions back to the owner", () =>
   Effect.runPromise(
     Effect.scoped(
       Effect.gen(function* () {
-        const scene = yield* HtmlScene.make(Page, {});
+        const scene = yield* HtmlScene.make(Page, { rowsFirst: false });
         expect(() =>
           scene
             .drop(HtmlLocator.role("region", { name: "Uno" }), {
@@ -127,6 +132,58 @@ it("passes external drag data and handle actions back to the owner", () =>
             .click(HtmlLocator.role("button", { name: "Cerrar Dos" }))
             .expect(HtmlLocator.role("status"))
             .toHaveText("closed b"),
+        ).not.toThrow();
+      }),
+    ),
+  ));
+
+it("moves a focused divider along its own axis, from one minimum to the other", () =>
+  Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const status = HtmlLocator.role("status");
+        const columns = HtmlLocator.role("separator", { name: "Columnas" });
+        const wide = yield* HtmlScene.make(Page, { rowsFirst: false });
+        // Two panes of 400 px, neither under 320 px.
+        expect(() =>
+          wide
+            .expect(columns)
+            .toHaveAttribute("tabindex", "0")
+            .expect(columns)
+            .toHaveAttribute("aria-valuenow", "50")
+            .expect(columns)
+            .toHaveAttribute("aria-valuemin", "40")
+            .expect(columns)
+            .toHaveAttribute("aria-valuemax", "60")
+            .keydown(columns, "ArrowRight")
+            .expect(status)
+            .toHaveText("share 0.525")
+            .keydown(columns, "ArrowLeft")
+            .expect(status)
+            .toHaveText("share 0.475")
+            .keydown(columns, "Home")
+            .expect(status)
+            .toHaveText("share 0.4")
+            .keydown(columns, "End")
+            .expect(status)
+            .toHaveText("share 0.6")
+            // The other axis' arrows, and the browser's Back, are not the divider's.
+            .keydown(columns, "ArrowDown")
+            .expectIgnored()
+            .keydown(columns, "ArrowLeft", { alt: true })
+            .expectIgnored(),
+        ).not.toThrow();
+
+        const rows = HtmlLocator.role("separator", { name: "Filas" });
+        const tall = yield* HtmlScene.make(Page, { rowsFirst: true });
+        // Two panes of 300 px, so 20 px is a fifteenth of a pane.
+        expect(() =>
+          tall
+            .keydown(rows, "ArrowDown")
+            .expect(status)
+            .toHaveText(`share ${320 / 600}`)
+            .keydown(rows, "ArrowRight")
+            .expectIgnored(),
         ).not.toThrow();
       }),
     ),

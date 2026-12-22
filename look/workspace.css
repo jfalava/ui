@@ -503,7 +503,16 @@
   inset: calc(50% - 1px) --spacing(3);
 }
 .ui-split-divider:hover::after,
+.ui-split-divider:focus-visible::after,
 .ui-split-divider[data-active]::after {
+  opacity: 1;
+}
+/* Keyboard focus lights the line and the grip; an outline would run over the panes' borders. */
+.ui-split-divider:focus-visible {
+  outline: none;
+}
+.ui-split-divider:focus-visible::before {
+  background: var(--ring);
   opacity: 1;
 }
 .ui-strip-new {

@@ -9,7 +9,9 @@ stable class and its state as attributes, for the app to style ([Styling](#styli
   several page labels. Use the group's ID for selection and the page ID for focus.
 - **SplitPanes** (`/split-panes`): render one group in columns or rows. Measure its container
   with `Stage`, check `fitsSplit` before accepting a drop and supply the proposed group as the
-  preview. `dividerShare` converts pointer movement into the ratio for `resize`.
+  preview. `dividerShare` converts pointer movement into the ratio for `resize`. A focused
+  divider moves with the arrow keys, Home and End, and `onResize` gives the ratio directly, as it
+  does for a double-click.
 - **Workspace** (`/workspace`): pure operations on ordered groups of panes. Each pane has an
   `id` and your own data. Use `schema` with the pane schema for the live model, `snapshot` and
   `restore` for persistence. The app chooses which fields to save and when to navigate.

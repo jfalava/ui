@@ -1,11 +1,12 @@
-// @vitest-environment happy-dom
-// focusRequest moves real focus, so the omnibar is mounted in a document and checked there.
+// @vitest-environment jsdom
+// These move real focus, so the omnibar is mounted in a document and checked there.
 import { Effect } from "effect";
 import { BrowserHost } from "effect/ui/html";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { Omnibar } from "../src/omnibar.ts";
 import type { OmnibarProps } from "../src/omnibar.ts";
+import { patternProblems } from "./support/pattern.ts";
 
 const props = (focusRequest: number): OmnibarProps => ({
   id: "omni",
@@ -26,6 +27,31 @@ const settled = () =>
   new Promise<void>((resolve) => {
     setTimeout(resolve, 50);
   });
+
+afterEach(() => {
+  document.body.replaceChildren();
+});
+
+it("follows the combobox pattern", () =>
+  Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const row = (key: string, title: string) => ({
+          key,
+          kind: "action" as const,
+          title,
+          meta: "",
+          href: `/${key}`,
+          thumb: null,
+          pills: [],
+        });
+        const index = [row("posts/new", "New post"), row("tags/new", "New tag")];
+        yield* BrowserHost.mountEffect(Omnibar, { ...props(0), big: false, index }, document.body);
+        const problems = yield* Effect.promise(() => patternProblems(".ui-omnibar", "combobox"));
+        expect(problems).toEqual([]);
+      }),
+    ),
+  ));
 
 describe("Omnibar focusRequest", () => {
   it("focuses on mount with a non-zero value and on each new one, never for 0", () =>
