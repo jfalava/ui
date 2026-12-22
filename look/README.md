@@ -2,8 +2,7 @@
 
 jfalava's look for [@jfalava/ui-effect-ui](https://www.npmjs.com/package/@jfalava/ui-effect-ui)'s blocks, which draw none of their own,
 and for the controls around them, as one Tailwind CSS v4 stylesheet on
-[@jfalava/ui-brand](https://www.npmjs.com/package/@jfalava/ui-brand)'s theme. It replaces the copy each app kept: the manifold admin's
-`look.css` and tBC's.
+[@jfalava/ui-brand](https://www.npmjs.com/package/@jfalava/ui-brand)'s theme.
 
 ```sh
 bun add @jfalava/ui-look @jfalava/ui-effect-ui tailwindcss
@@ -20,6 +19,16 @@ bun add @jfalava/ui-look @jfalava/ui-effect-ui tailwindcss
 `layout.css` comes first so its layer comes before Tailwind's. `look.css` imports
 `@jfalava/ui-brand/tailwind.css` itself, so don't import that again. Every rule is in Tailwind's
 `components` layer, so the app's utilities win over it.
+
+If your app supplies its own theme and layout, import only the colors after your block styles:
+
+```css
+@import "@jfalava/ui-look/controls.css" layer(components);
+```
+
+The sidebar, segments, plain pills and buttons use your `--primary`, `--background` and
+`--foreground`. Custom buttons can use `--control-tint` and `--control-hover` directly.
+The full stylesheet already includes these rules.
 
 It adds to the brand's theme the surface steps the parts draw on: `bg-surface` (a field, a card),
 `bg-raised` (a popover, a chip), `bg-nested` (a selection inside either), `text-faint`,

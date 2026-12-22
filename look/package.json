@@ -1,6 +1,6 @@
 {
   "name": "@jfalava/ui-look",
-  "version": "0.2.3",
+  "version": "0.3.0",
   "description": "jfalava's CSS branding, based on @jfalava/ui-brand.",
   "keywords": [
     "effect-ui",
@@ -13,6 +13,7 @@
     "directory": "look"
   },
   "files": [
+    "controls.css",
     "look.css",
     "workspace.css"
   ],
@@ -25,6 +26,7 @@
       "style": "./look.css",
       "default": "./look.css"
     },
+    "./controls.css": "./controls.css",
     "./look.css": "./look.css",
     "./workspace.css": "./workspace.css",
     "./package.json": "./package.json"

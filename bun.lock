@@ -126,7 +126,7 @@
     },
     "look": {
       "name": "@jfalava/ui-look",
-      "version": "0.2.3",
+      "version": "0.3.0",
       "dependencies": {
         "@jfalava/ui-brand": "workspace:^",
       },

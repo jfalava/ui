@@ -1,0 +1,61 @@
+/* Resolve the mixes inside each theme, including controls in nested theme previews. */
+:root,
+:where(.ui-button, .ui-icon-button, .ui-segment, .ui-pill, .ui-side-panel, .ui-side-drawer) {
+  --control-tint: color-mix(in oklab, var(--primary) 6%, var(--background));
+  --control-hover: color-mix(in oklab, var(--primary) 12%, var(--background));
+  --control-selected: color-mix(in oklab, var(--primary) 21%, var(--background));
+  --control-ink: color-mix(in oklab, var(--primary) 68%, var(--foreground));
+}
+
+/* Keep cards and popovers on the theme's neutral surfaces. */
+:is(.ui-button, .ui-segment, .ui-icon-button) {
+  --surface: var(--control-tint);
+  --raised: var(--control-hover);
+  --nested: var(--control-selected);
+}
+
+.ui-side-panel {
+  background: color-mix(in oklab, var(--control-tint) 62%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--primary) 12%, transparent);
+}
+
+.ui-side-foot {
+  border-top: 1px solid color-mix(in oklab, var(--primary) 16%, transparent);
+}
+
+/* Both can cover page text. */
+:is(.ui-side[data-rail], :root[data-rail] .ui-side) .ui-side-panel,
+.ui-side-drawer {
+  background: var(--control-tint);
+}
+.ui-side-drawer .ui-side-panel {
+  background: transparent;
+  box-shadow: none;
+}
+
+@media (hover: hover) {
+  .ui-segment:hover {
+    background: var(--control-hover);
+    color: var(--foreground);
+  }
+}
+
+:is(.ui-side-toggle, .ui-side-close):hover,
+a.ui-side-heading:hover,
+:is(a, button):is(:hover, [data-popup-open]) > .ui-side-label {
+  background: var(--control-hover);
+  color: var(--foreground);
+}
+
+.ui-side-panel .ui-side-heading[aria-current="page"],
+.ui-side-panel [aria-current="page"] > .ui-side-label {
+  font-weight: 600;
+}
+
+.ui-segment:is([aria-pressed="true"], [aria-current="page"]),
+.ui-pill[data-tone="plain"],
+.ui-side-panel .ui-side-heading[aria-current="page"],
+.ui-side-panel [aria-current="page"] > .ui-side-label {
+  background: var(--control-selected);
+  color: var(--control-ink);
+}

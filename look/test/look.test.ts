@@ -92,6 +92,14 @@ const exempt = new Map([
 
 const hasRule = (css: string, name: string) => new RegExp(`\\.${name}(?![\\w-])`).test(css);
 
+it("exposes control colors without loading the brand or requiring Tailwind", async () => {
+  const controls = await readFile(resolve(look, "controls.css"), "utf8");
+  expect(controls).not.toMatch(/@import|@apply|--jfa-|--(?:primary|background|foreground):/);
+  for (const token of ["primary", "background", "foreground"]) {
+    expect(controls).toContain(`var(--${token})`);
+  }
+});
+
 describe("look.css", () => {
   let css = "";
   beforeAll(async () => {
@@ -101,6 +109,7 @@ describe("look.css", () => {
 
   it("compiles on Tailwind and the brand's theme", () => {
     expect(css).toContain(".ui-side-panel");
+    expect(css).toContain("--control-selected:");
     expect(css).not.toContain("@apply");
   });
 
