@@ -27,6 +27,11 @@ It adds to the brand's theme the surface steps the parts draw on: `bg-surface` (
 controls get the pointer cursor; on touch screens every field reads at 16px, so iOS Safari doesn't
 zoom into it.
 
+Buttons, segments, plain pills and sidebar links take their tints from the theme's `--primary`.
+Use `aria-current="page"` for a selected segment link and `aria-pressed="true"` for a selected
+button. The docked sidebar lets the page background show through. The rail and phone drawer
+stay opaque because they can cover text.
+
 ## What it draws
 
 Every part in effect-ui's [Parts](https://github.com/jfalava/ui/tree/main/effect-ui#parts) table, `Frame` included, and these

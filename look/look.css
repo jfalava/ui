@@ -24,6 +24,10 @@
   --surface: color-mix(in oklab, var(--background), var(--foreground) 4%);
   --raised: color-mix(in oklab, var(--surface), var(--foreground) 7%);
   --nested: color-mix(in oklab, var(--surface), var(--foreground) 13%);
+  --control-tint: color-mix(in oklab, var(--primary) 6%, var(--background));
+  --control-hover: color-mix(in oklab, var(--primary) 12%, var(--background));
+  --control-selected: color-mix(in oklab, var(--primary) 21%, var(--background));
+  --control-ink: color-mix(in oklab, var(--primary) 68%, var(--foreground));
   --faint: color-mix(in oklab, var(--muted-foreground) 82%, var(--background));
   /* An opaque border colour for outlines drawn in pieces, such as an open tab running into its
    * page: where two pieces overlap, a translucent --border would paint twice, brighter. */
@@ -104,15 +108,17 @@
   .ui-segment {
     @apply m-0 h-control-sm rounded-md border-0 bg-transparent px-3 py-0 [font-family:inherit] text-[0.8125rem] leading-[inherit] font-medium text-muted-foreground transition-colors hover:bg-raised hover:text-foreground;
   }
-  .ui-segment[aria-pressed="true"] {
-    @apply bg-nested text-foreground;
+  .ui-segment:is([aria-pressed="true"], [aria-current="page"]) {
+    background: var(--control-selected);
+    color: var(--control-ink);
   }
 
   .ui-pill {
     @apply h-5 shrink-0 rounded-[5px] px-1.5 text-xs leading-5;
   }
   .ui-pill[data-tone="plain"] {
-    @apply bg-nested text-muted-foreground;
+    background: var(--control-selected);
+    color: var(--control-ink);
   }
   .ui-pill[data-tone="red"] {
     @apply bg-[#f87171]/15 text-[#b91c1c] dark:text-[#fca5a5];
@@ -131,6 +137,13 @@
   }
 
   /* CONTROLS -------------------------------------------------------------------------------- */
+
+  /* Tint controls without changing the surfaces of cards and popovers. */
+  :is(.ui-button, .ui-segment, .ui-icon-button) {
+    --surface: var(--control-tint);
+    --raised: var(--control-hover);
+    --nested: var(--control-selected);
+  }
 
   /* A page's button, on the page. `data-variant` (`primary`, `danger`, `destructive`) and
    * `data-size="sm"` change it; inside a `.ui-card` it sits on the page's colour with an edge. */
@@ -346,9 +359,9 @@
     flex-direction: column;
     height: 100%;
     overflow: hidden;
-    background: var(--surface);
+    background: color-mix(in oklab, var(--control-tint) 62%, transparent);
     border-radius: 0.8125rem;
-    box-shadow: var(--inset-shadow-lit);
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--primary) 12%, transparent);
     color: var(--foreground);
     font-size: 0.875rem;
     line-height: 1.35;
@@ -360,7 +373,7 @@
     cursor: pointer;
     border: 0;
     padding: 0;
-    background: var(--surface);
+    background: transparent;
     font: inherit;
   }
   .ui-side-panel :focus-visible {
@@ -459,13 +472,13 @@
   :is(.ui-side-toggle, .ui-side-close):hover,
   a.ui-side-heading:hover,
   :is(a, button):is(:hover, [data-popup-open]) > .ui-side-label {
-    background: var(--raised);
+    background: var(--control-hover);
     color: var(--foreground);
   }
   .ui-side-panel .ui-side-heading[aria-current="page"],
   .ui-side-panel [aria-current="page"] > .ui-side-label {
-    background: var(--nested);
-    color: var(--foreground);
+    background: var(--control-selected);
+    color: var(--control-ink);
     font-weight: 600;
   }
   [aria-current="page"] > .ui-side-label::before {
@@ -480,7 +493,7 @@
   .ui-side-foot {
     flex: none;
     margin: 0 0.5625rem;
-    border-top: 1px solid var(--nested);
+    border-top: 1px solid color-mix(in oklab, var(--primary) 16%, transparent);
     padding: 0.375rem 0;
   }
 
@@ -538,6 +551,8 @@
     & .ui-side-panel {
       position: absolute;
       inset: 0.5rem auto 0.5rem 0.5rem;
+      /* The rail can expand over page text. */
+      background: var(--control-tint);
       height: auto;
       width: 3.625rem;
     }
@@ -580,7 +595,7 @@
   .ui-side-drawer {
     width: min(18.5rem, 88vw);
     padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
-    background: var(--background);
+    background: var(--control-tint);
     border-radius: 0 1rem 1rem 0;
     box-shadow: 0 1rem 2.5rem var(--overlay-shadow);
     outline: none;
@@ -589,9 +604,6 @@
     background: transparent;
     box-shadow: none;
     font-size: 0.9375rem;
-  }
-  .ui-side-drawer button {
-    background: var(--background);
   }
   .ui-side-drawer :is(.ui-side-label, a.ui-side-heading, .ui-side-close) {
     min-height: 2.75rem;
