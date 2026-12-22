@@ -1,3 +1,4 @@
+import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 
 import { createShareCards } from "../src/index.ts";
@@ -6,11 +7,12 @@ const draw = await createShareCards({ url: "https://clanka.jfa.dev", name: "CLAN
 const page = { path: "/souls/traits/", title: "Traits and persona changes", section: "Souls" };
 
 describe("createShareCards", () => {
-  it("draws a 1200 × 630 PNG", async () => {
-    const png = await draw(page);
-    const header = new DataView(png.buffer, png.byteOffset);
-    // IHDR's width and height follow the 8-byte signature and the chunk's length and type.
-    expect([header.getUint32(16), header.getUint32(20)]).toEqual([1200, 630]);
+  // WhatsApp asks for images under 600 KB, and may show a heavier one small or not at all.
+  it("draws a 1200 × 630 JPEG of under 600 KB", async () => {
+    const card = await draw(page);
+    const { format, width, height } = await sharp(card).metadata();
+    expect([format, width, height]).toEqual(["jpeg", 1200, 630]);
+    expect(card.byteLength).toBeLessThan(600_000);
   });
 
   // Social sites cache a card on first share, so a rebuild has to draw the same one.

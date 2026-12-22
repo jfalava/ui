@@ -11,7 +11,7 @@ import type { OpenSection } from "./parts.ts";
 /** What the brand draws outside web pages: share cards, terminal output, and where it ships. */
 
 const cards = [
-  { path: "/", label: "This site's card, og/index.png, titled with its name" },
+  { path: "/", label: "This site's card, og/index.jpg, titled with its name" },
   ...cardSpecimens.pages.map((card) => ({ path: card.path, label: card.description })),
 ];
 
@@ -21,7 +21,7 @@ export const cardsSection = <M>(h: Html.H<M>, open: OpenSection<M>) =>
     id: "cards",
     title: "Cards",
     description:
-      "Share cards from @jfalava/ui-og, drawn when the site builds and served as files at og/<path>.png. The title sits on white paper; the mesh behind the sine edge takes its colours from the brand and its shape from the page's path, so each page differs and rebuilds match byte for byte. The dev server draws none.",
+      "Share cards from @jfalava/ui-og, drawn when the site builds and served as files at og/<path>.jpg. The title sits on white paper; the mesh behind the sine edge takes its colours from the brand and its shape from the page's path, so each page differs and rebuilds match byte for byte. The dev server draws none.",
     content: h.div.class("grid gap-6 lg:grid-cols-2").children(
       cards.map((card) =>
         h.div.key(card.path).children(

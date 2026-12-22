@@ -42,9 +42,9 @@ describe("shareCards", () => {
     const draw = await createShareCards({ ...site, url: "https://jfa.dev/docs/" });
     const expected = await draw({ path: "/docs/keweke/lists/", title: "Lists" });
     expect([...assets.keys()].filter((name) => name.startsWith("og/")).toSorted()).toEqual([
-      "og/index.png",
-      "og/keweke/lists.png",
+      "og/index.jpg",
+      "og/keweke/lists.jpg",
     ]);
-    expect(Buffer.compare(Buffer.from(assets.get("og/keweke/lists.png") ?? ""), expected)).toBe(0);
+    expect(Buffer.compare(Buffer.from(assets.get("og/keweke/lists.jpg") ?? ""), expected)).toBe(0);
   });
 });

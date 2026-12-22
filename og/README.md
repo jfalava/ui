@@ -1,6 +1,6 @@
 # @jfalava/ui-og
 
-jfalava's share cards (OG images): 1200 × 630 PNGs in the brand, for any site, whatever framework
+jfalava's share cards (OG images): 1200 × 630 JPEGs in the brand, for any site, whatever framework
 renders its pages. The page's section, title and description sit on paper on the left; a panel of
 blurred brand colours sits on the right, behind a wave edge, with the site's name.
 
@@ -8,8 +8,8 @@ The panel is seeded from the page's address, so every page gets its own card and
 the same one: social sites cache a card when it is first shared.
 
 Crawlers don't run JavaScript, so a card is a file a build script writes or a server route returns,
-never a component. The package uses no UI framework; Satori lays the card out and resvg rasterizes
-it. resvg here is the native Node addon, so cards are drawn on Node or Bun, at build time or in a
+never a component. The package uses no UI framework; Satori lays the card out, resvg rasterizes
+it and sharp encodes it. Both of those are native Node addons, so cards are drawn on Node or Bun, at build time or in a
 Node server, not inside a Cloudflare Worker.
 
 ```ts
@@ -17,7 +17,7 @@ import { createShareCards } from "@jfalava/ui-og";
 
 const draw = await createShareCards({ url: "https://clanka.jfa.dev", name: "CLANKA" });
 
-const png = await draw({
+const card = await draw({
   path: "/souls/traits/",
   title: "Traits and persona changes",
   section: "Souls",
@@ -25,8 +25,8 @@ const png = await draw({
 });
 ```
 
-`draw` returns the PNG's bytes: write them to a file, or return `new Response(png, { headers:
-{ "Content-Type": "image/png" } })` from a route. The panel shows the site's name followed by
+`draw` returns the JPEG's bytes: write them to a file, or return `new Response(card, { headers:
+{ "Content-Type": "image/jpeg" } })` from a route. The panel shows the site's name followed by
 "by JFA"; pass `byline` to change that text, or `byline: false` for the name alone.
 
 A site that is one part of a larger one, such as an app on jfa.dev, sets `home: "JFA.dev"`. Its own
@@ -37,7 +37,7 @@ stand on their own, such as the Nimbus docs sites, leave it unset.
 ## In a Vite app
 
 `@jfalava/ui-og/vite` draws the cards during `vite build` and emits them with the client's assets,
-at `<base>og/<path>.png`, so any Vite app (React, Solid, TanStack Start and so on) serves them as
+at `<base>og/<path>.jpg`, so any Vite app (React, Solid, TanStack Start and so on) serves them as
 static files. The app lists its pages, with paths relative to `base` as its router sees them;
 `cardFile(path)`, from the dependency-free `@jfalava/ui-og/paths`, gives the file to put in each page's `og:image`. The dev server draws no cards.
 
@@ -57,7 +57,7 @@ export default defineConfig({
 ```
 
 ```ts
-// a route's head: /docs/og/index.png
+// a route's head: /docs/og/index.jpg
 import { cardFile } from "@jfalava/ui-og/paths";
 
 const ogImage = `https://jfa.dev/docs/${cardFile("/")}`;
@@ -82,8 +82,9 @@ import { drawCard } from "./_card";
 export const prerender = true;
 
 export const getStaticPaths = (async () =>
+  // Nimbus names each card `.png`.
   Object.entries(await getOgImagePages()).map(([slug, page]) => ({
-    params: { slug },
+    params: { slug: slug.replace(/\.png$/, ".jpg") },
     props: { page },
   }))) satisfies GetStaticPaths;
 
@@ -97,6 +98,6 @@ export const GET: APIRoute<{ page: Page }> = async ({ props: { page } }) =>
       section: await getPageSection(page),
       description: page.description,
     }),
-    { headers: { "Content-Type": "image/png" } },
+    { headers: { "Content-Type": "image/jpeg" } },
   );
 ```

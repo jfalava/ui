@@ -141,11 +141,12 @@
     },
     "og": {
       "name": "@jfalava/ui-og",
-      "version": "0.3.2",
+      "version": "0.4.0",
       "dependencies": {
         "@jfalava/ui-brand": "workspace:^",
         "@resvg/resvg-js": "2.6.2",
         "satori": "0.64.3",
+        "sharp": "0.35.6",
       },
       "devDependencies": {
         "@oxlint/plugins": "catalog:build",

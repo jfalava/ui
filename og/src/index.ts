@@ -1,4 +1,4 @@
-// Share cards (OG images) for any site, whatever framework renders its pages: 1200 × 630 PNGs a
+// Share cards (OG images) for any site, whatever framework renders its pages: 1200 × 630 JPEGs a
 // build script or server route writes, laid out by Satori and rasterized by resvg. The page's
 // section, title and description sit on white paper on the left; a 440px panel of blurred brand
 // colours sits on the right, behind a sine edge, with the site's name. The panel is seeded from
@@ -12,6 +12,7 @@ import tokens from "@jfalava/ui-brand/tokens.json" with { type: "json" };
 import { Resvg } from "@resvg/resvg-js";
 import satori from "satori";
 import type { Font } from "satori";
+import sharp from "sharp";
 
 export { cardFile } from "./paths.ts";
 
@@ -163,7 +164,7 @@ export interface ShareCard {
   description?: string | undefined;
 }
 
-/** Loads the fonts once and returns a function that draws a page's card as a PNG. */
+/** Loads the fonts once and returns a function that draws a page's card as a JPEG. */
 export async function createShareCards(
   site: ShareCardSite,
 ): Promise<(card: ShareCard) => Promise<Uint8Array<ArrayBuffer>>> {
@@ -299,6 +300,12 @@ export async function createShareCards(
       ],
     );
     const svg = await satori(card, { width: WIDTH, height: HEIGHT, fonts });
-    return new Uint8Array(new Resvg(svg, { font: { loadSystemFonts: false } }).render().asPng());
+    const { pixels, width, height } = new Resvg(svg, { font: { loadSystemFonts: false } }).render();
+    // JPEG, because the grain makes a PNG of over 800 KB and WhatsApp asks for under 600 KB.
+    // Full chroma keeps the wave edge between the paper and the panel clean.
+    const jpeg = await sharp(pixels, { raw: { width, height, channels: 4 } })
+      .jpeg({ quality: 90, chromaSubsampling: "4:4:4" })
+      .toBuffer();
+    return new Uint8Array(jpeg);
   };
 }

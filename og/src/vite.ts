@@ -1,5 +1,5 @@
 // A Vite plugin that draws a site's share cards during `vite build` and emits them with the
-// client's assets, at `<base>og/<path>.png`, so the host serves them as static files. Which pages
+// client's assets, at `<base>og/<path>.jpg`, so the host serves them as static files. Which pages
 // exist is the site's business: it passes them in, so the plugin works with any router or content
 // source. Cards are drawn only in builds; the dev server serves none.
 
