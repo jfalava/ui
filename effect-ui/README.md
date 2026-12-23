@@ -229,12 +229,23 @@ The page owns the Markdown, so its undo history, drafts and saving stay the page
 comes in and every edit goes out as `Changed`. Vellum owns only which block is open, and a
 `markdown` that no longer matches it (an undo, a reload) closes it.
 
+`Changed` carries `typing` when the edit was typed, and leaves it out for a move, a new or removed
+block, a kind or a mark. Pass it to `History.record` as it comes, with the field's name before its
+key when the draft has other fields: typing is then one undo step per word in any block, and every
+other edit a step of its own.
+
 ```ts
 import { Vellum, allKinds } from "@jfalava/ui-effect-ui/vellum";
 
 Vellum(h, {
   props: { id: "body", label: "Body", markdown: model.body, kinds: allKinds, error: null },
-  onEmit: { Changed: ({ markdown }) => Message.ChangedBody({ markdown }) },
+  onEmit: {
+    Changed: ({ markdown, typing }) =>
+      Message.ChangedBody({
+        markdown,
+        typing: typing && { ...typing, key: `body:${typing.key}` },
+      }),
+  },
 });
 ```
 
@@ -255,6 +266,9 @@ item static, as `@jfalava/ui-look` does with a container query:
 
 Set `--ui-vellum-top` to the height of anything that sticks above it in the same scroller, such as
 Folio's bar; `ui-look` sets it for Folio.
+
+Under the blocks, an empty body offers a button per kind to start with, and any other one "Add
+block" button with the kinds in a menu, which adds after the last block.
 
 `kinds` limits the block kinds offered (`text`, `heading`, `list`, `quote`, `code`, `image`), for
 a page whose public rendering keeps fewer. Blocks are cut with `marked`'s lexer, which reports

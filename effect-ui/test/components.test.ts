@@ -1,11 +1,12 @@
-import { Effect, Schema } from "effect";
+import { Effect, Option, Schema } from "effect";
 import type { Scope } from "effect";
 import { UiSchema } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
-import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
-import { Locator, Story } from "effect/ui/testing";
+import { HtmlLocator, HtmlPlay, HtmlScene } from "effect/ui/html/testing";
+import { Locator, Story, TestHost } from "effect/ui/testing";
 import { describe, expect, it } from "vitest";
 
+import * as History from "../src/history.ts";
 import { Omnibar, OmnibarEvents, OmnibarMessage } from "../src/omnibar.ts";
 import type { OmnibarProps, PageSearch, Result } from "../src/omnibar.ts";
 import { CommandPalette, CommandPaletteEvents, CommandPaletteMessage } from "../src/palette.ts";
@@ -363,6 +364,47 @@ describe("CommandPalette", () => {
     ));
 });
 
+const BodyMessage = UiSchema.TaggedEnum({
+  Changed: { markdown: Schema.String, typing: Schema.optional(History.Typing) },
+  PressedUndo: {},
+});
+
+/** A page that owns a Markdown body and its undo history. */
+const BodyPage = Html.component({
+  name: "BodyPage",
+  props: Schema.Struct({ markdown: Schema.String }),
+  model: Schema.Struct({ markdown: Schema.String, history: History.History(Schema.String) }),
+  message: BodyMessage,
+}).make({
+  init: ({ props }) => ({ markdown: props.markdown, history: History.empty }),
+  update: {
+    Changed: ($, { markdown, typing }) => ({
+      markdown,
+      history: History.record($.model.history, $.model.markdown, true, typing),
+    }),
+    PressedUndo: ($) =>
+      Option.match(History.travel($.model.history, $.model.markdown, "back"), {
+        onNone: () => $.model,
+        onSome: ({ history, target }) => ({ markdown: target, history }),
+      }),
+  },
+  view: (h, model) =>
+    h.div.children(
+      h.button.on("click", BodyMessage.PressedUndo()).children("Undo"),
+      h.output.children(JSON.stringify(model.markdown)),
+      Vellum(h, {
+        props: {
+          id: "body",
+          label: "Body",
+          markdown: model.markdown,
+          kinds: allKinds,
+          error: null,
+        },
+        onEmit: { Changed: (event) => BodyMessage.Changed(event) },
+      }),
+    ),
+});
+
 describe("Vellum", () => {
   const props = {
     id: "body",
@@ -426,6 +468,67 @@ describe("Vellum", () => {
         expect(s.model.selection).toEqual({ start: 8, end: 14 });
       }),
     ));
+
+  it("gives a page's undo one step per word typed in any block, and one per other edit", () =>
+    expect(
+      run(
+        Effect.gen(function* () {
+          const play = yield* HtmlPlay.make(BodyPage, { markdown: "one\n\ntwo\n\nthree" });
+          const button = (name: string) => HtmlLocator.role("button", { name });
+          const open = (text: string) =>
+            play.click(Locator.and(Locator.tag("p"), Locator.text(text)));
+          const type = (value: string) =>
+            play.fire(Locator.tag("textarea"), "input", {
+              value,
+              composing: false,
+              inputType: "insertText",
+              selectionStart: value.length,
+              selectionEnd: value.length,
+            });
+          const undo = Effect.fnUntraced(function* (expected: string) {
+            yield* play.click(button("Undo"));
+            yield* play.expect(Locator.tag("output")).toHaveText(JSON.stringify(expected));
+          });
+
+          yield* open("two");
+          yield* type("two x");
+          yield* type("two x ");
+          yield* type("two x y");
+          yield* play.click(button("Move up"));
+          yield* undo("one\n\ntwo x y\n\nthree");
+          yield* undo("one\n\ntwo x \n\nthree");
+          yield* undo("one\n\ntwo\n\nthree");
+
+          // Another block is another step, in the middle of a word too.
+          yield* open("two");
+          yield* type("two!");
+          yield* open("three");
+          yield* type("three!");
+          yield* undo("one\n\ntwo!\n\nthree");
+        }).pipe(Effect.provide(TestHost.layer()), Effect.orDie),
+      ),
+    ).resolves.toBeUndefined());
+
+  it("offers every kind on an empty body, and one Add block menu on any other", () =>
+    expect(
+      run(
+        Effect.gen(function* () {
+          const play = yield* HtmlPlay.make(BodyPage, { markdown: "" });
+          const button = (name: string) => HtmlLocator.role("button", { name });
+          const body = (expected: string) =>
+            play.expect(Locator.tag("output")).toHaveText(JSON.stringify(expected));
+
+          yield* play.expect(button("Add block")).toBeAbsent();
+          yield* play.click(button("Heading"));
+          yield* body("## ");
+          yield* play.expect(button("Heading")).toBeAbsent();
+          yield* play.click(button("Add block"));
+          yield* play.click(HtmlLocator.role("menuitem", { name: "Quote" }));
+          yield* body("##\n\n> ");
+          yield* play.expect(button("Add block")).toHaveAttribute("aria-expanded", "false");
+        }).pipe(Effect.provide(TestHost.layer()), Effect.orDie),
+      ),
+    ).resolves.toBeUndefined());
 
   // The list refuses two rows with one id, and a block's id comes from its text.
   it("draws equal blocks on both sides of an open one, with the controls the page picks", () =>

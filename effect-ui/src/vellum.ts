@@ -20,6 +20,7 @@ import { Html, HtmlCommand, Markdown, MarkdownParser } from "effect/ui/html";
 import { Menu, SortableList, Toolbar } from "effect/ui/kit";
 
 import * as Blocks from "./blocks.ts";
+import * as History from "./history.ts";
 import { Icon, visuallyHidden } from "./parts.ts";
 import type { IconData } from "./parts.ts";
 
@@ -36,7 +37,9 @@ export { BlockKind, kindLabels } from "./blocks.ts";
  * with bold, italic and link. `labelled` is a bar of icons with words in the open block, and Move
  * and Add on a closed block under the pointer.
  *
- * The page owns the Markdown: it comes in as `markdown` and every edit goes out as `Changed`.
+ * The page owns the Markdown: it comes in as `markdown` and every edit goes out as `Changed`, with
+ * `typing` when it was typed, for the page's `History.record`; any other edit is an undo step of
+ * its own.
  * Vellum owns only which block is open. A `markdown` that no longer matches the open block, such
  * as an undo in the page, closes it.
  *
@@ -55,8 +58,10 @@ export { BlockKind, kindLabels } from "./blocks.ts";
  * (`aria-pressed`), each of `button.ui-segment`, then `p.ui-vellum-hint`. A closed block has
  * `.ui-vellum-edge` with the handle and `.ui-vellum-insert`.
  *
- * Under them: `p.ui-vellum-error`, and `.ui-vellum-add` with `.ui-vellum-add-label`, a
- * `button.ui-vellum-add-kind` per kind and `button.ui-vellum-toggle` (`aria-pressed`).
+ * Under them: `p.ui-vellum-error`, and `.ui-vellum-add` with `button.ui-vellum-toggle`
+ * (`aria-pressed`). An empty body has `.ui-vellum-add-label` and a `button.ui-vellum-add-kind` per
+ * kind there; any other has one `button.ui-vellum-add-kind` (`data-popup-open`), whose
+ * `.ui-vellum-menu` lists the kinds.
  */
 
 /** Every block kind, for `kinds`. */
@@ -77,10 +82,12 @@ export const VellumProps = Schema.Struct({
 });
 export type VellumProps = typeof VellumProps.Type;
 
-export const VellumEvents = UiSchema.TaggedEnum({ Changed: { markdown: Schema.String } });
+export const VellumEvents = UiSchema.TaggedEnum({
+  Changed: { markdown: Schema.String, typing: Schema.optional(History.Typing) },
+});
 export type VellumEvents = typeof VellumEvents.Type;
 
-const MenuName = Schema.Literals(["kind", "add", "more"]);
+const MenuName = Schema.Literals(["kind", "add", "more", "append"]);
 type MenuName = typeof MenuName.Type;
 
 const Selection = Schema.Struct({ start: Schema.Int, end: Schema.Int });
@@ -90,7 +97,7 @@ export const VellumModel = Schema.Struct({
   open: Schema.NullOr(Blocks.OpenBlock),
   /** The last selection in the open block, which a kind applies to. */
   selection: Selection,
-  /** The floating bar's open menu, if any. */
+  /** The open menu, if any: one of the floating bar's, or `append` under the blocks. */
   menu: Schema.NullOr(MenuName),
   /** Whether the open block was last moved with Up or Down, which its place is read out after. */
   isMoved: Schema.Boolean,
@@ -112,7 +119,7 @@ export const VellumMessage = UiSchema.TaggedEnum({
   ClickedMove: { by: Schema.Literals([-1, 1]) },
   RequestedMenu: { menu: Schema.NullOr(MenuName) },
   Reordered: { from: Schema.Int, to: Schema.Int },
-  UpdatedSource: { markdown: Schema.String },
+  UpdatedSource: { markdown: Schema.String, start: Schema.Int },
   ClickedSource: {},
 });
 export type VellumMessage = typeof VellumMessage.Type;
@@ -132,8 +139,10 @@ const closedMarkdown = (open: Blocks.OpenBlock | null, markdown: string) =>
   open === null ? markdown : open.text.trim() ? Blocks.joined(open) : Blocks.withoutBlock(open);
 
 /** `Changed` when `next` differs from what the page has. */
-const changes = (props: VellumProps, next: string) =>
-  next === props.markdown ? [] : [VellumEvents.Changed({ markdown: next })];
+const changes = (props: VellumProps, next: string, typing?: History.Typing) =>
+  next === props.markdown
+    ? []
+    : [VellumEvents.Changed({ markdown: next, ...(typing !== undefined && { typing }) })];
 
 const noSelection = { start: 0, end: 0 };
 
@@ -264,7 +273,7 @@ type MenuEntry = Readonly<{
   message: VellumMessage;
 }>;
 
-/** One of the floating bar's menus; `trigger` puts its button in the toolbar. */
+/** One of Vellum's menus; `trigger` draws its button, such as in the floating bar's toolbar. */
 const menuView = VellumDef.fragment(
   (
     h,
@@ -637,7 +646,12 @@ export const Vellum = VellumDef.make({
       }
       const next = { ...open, text };
       return $.evolve({ open: next, selection: { start, end } }).emit(
-        ...changes($.props, Blocks.joined(next)),
+        // Where the block starts names it: that holds while it is typed in. The text up to the
+        // caret ends in a space when a word does, wherever in the body the block is.
+        ...changes($.props, Blocks.joined(next), {
+          key: `block:${open.before.length}`,
+          value: text.slice(0, start),
+        }),
       );
     },
     UpdatedSelection: ($, { start, end }) => $.evolve({ selection: { start, end } }),
@@ -726,7 +740,8 @@ export const Vellum = VellumDef.make({
         ...changes($.props, Blocks.joined(next)),
       );
     },
-    UpdatedSource: ($, { markdown }) => $.emit(...changes($.props, markdown)),
+    UpdatedSource: ($, { markdown, start }) =>
+      $.emit(...changes($.props, markdown, { key: "source", value: markdown.slice(0, start) })),
     ClickedSource: ($) =>
       $.evolve({ open: null, ...settled, source: !$.model.source }).emit(
         ...changes($.props, closedMarkdown(openIn($.model, $.props.markdown), $.props.markdown)),
@@ -755,7 +770,12 @@ export const Vellum = VellumDef.make({
             .class("ui-vellum-source")
             .attrs({ id: `${id}-markdown`, placeholder: "Write in Markdown…" })
             .value(markdown)
-            .on("input", ({ value }) => VellumMessage.UpdatedSource({ markdown: value })),
+            .on("input", ({ value, selectionStart }) =>
+              VellumMessage.UpdatedSource({
+                markdown: value,
+                start: selectionStart ?? value.length,
+              }),
+            ),
           errorLine,
           h.div.class("ui-vellum-source-actions").children(sourceToggle),
         );
@@ -767,19 +787,36 @@ export const Vellum = VellumDef.make({
       .children(
         blocksView(h, model, open, rowsOf(markdown, open)),
         errorLine,
-        h.div
-          .class("ui-vellum-add")
-          .children(
-            h.span.class("ui-vellum-add-label").children(isEmpty ? "Start with" : "Add"),
-            ...kinds.map((kind) =>
-              h.button
-                .class("ui-vellum-add-kind")
-                .attr("type", "button")
-                .on("click", VellumMessage.ClickedAdd({ kind }))
-                .children(Icon(h, kindIcons[kind]), Blocks.kindLabels[kind]),
-            ),
-            sourceToggle,
-          ),
+        h.div.class("ui-vellum-add").children(
+          isEmpty
+            ? [
+                h.span.class("ui-vellum-add-label").children("Start with"),
+                ...kinds.map((kind) =>
+                  h.button
+                    .class("ui-vellum-add-kind")
+                    .attr("type", "button")
+                    .on("click", VellumMessage.ClickedAdd({ kind }))
+                    .children(Icon(h, kindIcons[kind]), Blocks.kindLabels[kind]),
+                ),
+              ]
+            : menuView(h, {
+                name: "append",
+                title: "Add at the end",
+                isOpen: model.menu === "append",
+                entries: kinds.map((kind) => ({
+                  value: kind,
+                  label: Blocks.kindLabels[kind],
+                  icon: kindIcons[kind],
+                  message: VellumMessage.ClickedAdd({ kind }),
+                })),
+                trigger: (element) =>
+                  element
+                    .class("ui-vellum-add-kind")
+                    .attr("type", "button")
+                    .children(Icon(h, Add01Icon), "Add block"),
+              }),
+          sourceToggle,
+        ),
       );
   },
 });

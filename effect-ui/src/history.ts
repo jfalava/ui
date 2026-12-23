@@ -22,8 +22,9 @@ export const empty = { past: [], future: [], group: "" } as const;
 
 const limit = 200;
 
-/** Typing into a field: its key, and the value it now holds. */
-export type Typing = Readonly<{ key: string; value: string }>;
+/** Typing into a field: its key, and the value it now holds, or that value up to the caret. */
+export const Typing = Schema.Struct({ key: Schema.String, value: Schema.String });
+export type Typing = typeof Typing.Type;
 
 /**
  * The history after one Message. `before` is the snapshot from before it, `isEdit` whether it
