@@ -192,7 +192,7 @@
     "build": {
       "@cloudflare/oxlint-config": "0.3.0",
       "@effect/tsgo": "0.79.0",
-      "@jfalava/ts-standard": "0.7.0",
+      "@jfalava/ts-standard": "0.7.1",
       "@oxlint/plugins": "1.98.0",
       "bun-types": "1.4.5",
       "happy-dom": "21.0.4",
@@ -435,7 +435,7 @@
 
     "@img/sharp-win32-x64": ["@img/sharp-win32-x64@0.35.6", "", { "os": "win32", "cpu": "x64" }, "sha512-EUgDbmorr4LYwGXHxhioVad3HkCu3kFVuuDzIQqEKrk6XwOCxXEIgqQchMdZpzfb1rnWLa/jDlC2ZLU5hz6zNQ=="],
 
-    "@jfalava/ts-standard": ["@jfalava/ts-standard@0.7.0", "", { "peerDependencies": { "@oxlint/plugins": "^1.95.0" }, "bin": { "ts-standard": "src/cli.ts" } }, "sha512-la4HJducEiD/lMWMkwVejWyrfct/mSuIetwsr0C0H0XHIfy2iEO6KaQ4J03HNZWqO9n6Pq1UygwN+0VUV7icnQ=="],
+    "@jfalava/ts-standard": ["@jfalava/ts-standard@0.7.1", "", { "peerDependencies": { "@oxlint/plugins": "^1.95.0" }, "bin": { "ts-standard": "src/cli.ts" } }, "sha512-j4gCN3hiu27Q/kAKV914i9lsr9CuVgAhutmWetEOUiG0rdyxBNGxjseexu7lDOT2br9reGXiZQhLn24VRsAQ9A=="],
 
     "@jfalava/ui-astro": ["@jfalava/ui-astro@workspace:astro"],
 
