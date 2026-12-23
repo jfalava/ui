@@ -425,6 +425,13 @@
     width: 100%;
     box-sizing: border-box;
   }
+  /* A gap between rows, so a hovered row does not touch the current one. Children only: the
+   * footer's menu holds buttons of its own. */
+  :is(.ui-side-nav, .ui-side-group, .ui-side-foot)
+    > :is(a, button, .ui-menu)
+    + :is(a, button, .ui-menu) {
+    margin-top: 0.1875rem;
+  }
   .ui-side-label {
     width: 100%;
     box-sizing: border-box;
