@@ -134,10 +134,6 @@ const ClosedBlock = Html.ref("VellumClosedBlock", "div");
 const openIn = (model: VellumModel, markdown: string) =>
   model.open !== null && Blocks.joined(model.open) === markdown ? model.open : null;
 
-/** The Markdown with the open block closed: an emptied block goes away. */
-const closedMarkdown = (open: Blocks.OpenBlock | null, markdown: string) =>
-  open === null ? markdown : open.text.trim() ? Blocks.joined(open) : Blocks.withoutBlock(open);
-
 /** `Changed` when `next` differs from what the page has. */
 const changes = (props: VellumProps, next: string, typing?: History.Typing) =>
   next === props.markdown
@@ -187,8 +183,7 @@ const rowsOf = (markdown: string, open: Blocks.OpenBlock | null): ReadonlyArray<
   if (open === null) {
     return blocksOf(markdown, 0, seen);
   }
-  const start = open.before.length;
-  const end = start + open.text.length;
+  const { start, end } = Blocks.rangeOf(open);
   return [
     ...blocksOf(open.before, 0, seen),
     { id: openId, source: open.text, start, end },
@@ -334,8 +329,7 @@ const menuView = VellumDef.fragment(
 const floatingView = VellumDef.fragment((h, { open, handle, menu }: Tools) => {
   const kind = Blocks.kindOf(open.text);
   const place = Blocks.placeOf(open);
-  const start = open.before.length;
-  const end = start + open.text.length;
+  const { start, end } = Blocks.rangeOf(open);
   // Neither a fence nor an image's text renders bold, italic or a link.
   const hasMarks = kind !== "code" && kind !== "image";
   return h.div.class("ui-vellum-float").children(
@@ -490,7 +484,7 @@ const labelledView = VellumDef.fragment((h, { open, handle }: Tools) => {
               .on(
                 "click",
                 VellumMessage.ClickedInsert({
-                  offset: open.before.length + open.text.length,
+                  offset: Blocks.rangeOf(open).end,
                   kind: "text",
                 }),
               ),
@@ -634,22 +628,25 @@ const settled = { selection: noSelection, menu: null, isMoved: false };
 export const Vellum = VellumDef.make({
   init: () => ({ open: null, ...settled, source: false }),
   update: {
-    // Offsets are into the whole body with the open block in place, which is the page's
-    // Markdown; so the clicked block opens before the last one closes, and an emptied last
-    // block stays as blank lines until the next edit around it.
-    RequestedOpenBlock: ($, { start, end }) =>
-      $.evolve({ open: Blocks.open($.props.markdown, { start, end }), ...settled }).run(focusBlock),
+    // Offsets are into the page's Markdown, which has the open block in place, or nothing where a
+    // blank one is.
+    RequestedOpenBlock: ($, { start, end }) => {
+      const next = Blocks.open($.props.markdown, { start, end });
+      return $.evolve({ open: next, ...settled })
+        .emit(...changes($.props, Blocks.joined(next)))
+        .run(focusBlock);
+    },
     UpdatedBlock: ($, { text, start, end }) => {
       const open = openIn($.model, $.props.markdown);
       if (open === null) {
         return $.model;
       }
-      const next = { ...open, text };
+      const next = Blocks.withText(open, text);
       return $.evolve({ open: next, selection: { start, end } }).emit(
-        // Where the block starts names it: that holds while it is typed in. The text up to the
+        // What is around the block names it: that holds while it is typed in. The text up to the
         // caret ends in a space when a word does, wherever in the body the block is.
         ...changes($.props, Blocks.joined(next), {
-          key: `block:${open.before.length}`,
+          key: `block:${next.before.length}:${next.after.length}`,
           value: text.slice(0, start),
         }),
       );
@@ -671,7 +668,7 @@ export const Vellum = VellumDef.make({
         return $.model;
       }
       const { text, selection } = Blocks.withMark(open.text, $.model.selection, mark);
-      const next = { ...open, text };
+      const next = Blocks.withText(open, text);
       return $.evolve({ open: next, ...settled, selection })
         .emit(...changes($.props, Blocks.joined(next)))
         .run(focusBlock)
@@ -682,33 +679,34 @@ export const Vellum = VellumDef.make({
       const next = $.evolve({ open: null, ...settled });
       return open === null
         ? next
-        : next
-            .emit(...changes($.props, closedMarkdown(open, $.props.markdown)))
-            .run(
-              HtmlCommand.focus(
-                ClosedBlock.at(`${Blocks.placeOf(open).index}`),
-                () => Component.noop,
-              ),
-            );
+        : next.run(
+            HtmlCommand.focus(
+              ClosedBlock.at(`${Blocks.placeOf(open).index}`),
+              () => Component.noop,
+            ),
+          );
     },
     ClickedRemove: ($) => {
       const open = openIn($.model, $.props.markdown);
       return $.evolve({ open: null, ...settled }).emit(
-        ...(open === null ? [] : changes($.props, Blocks.withoutBlock(open))),
+        ...(open === null ? [] : changes($.props, Blocks.joined(Blocks.withText(open, "")))),
       );
     },
     ClickedAdd: ($, { kind }) => {
-      const markdown = closedMarkdown(openIn($.model, $.props.markdown), $.props.markdown);
-      const next = Blocks.appended(markdown, Blocks.templates[kind]);
+      const { markdown } = $.props;
+      const next = Blocks.withText(
+        Blocks.insertedAt(markdown, markdown.length),
+        Blocks.templates[kind],
+      );
       return $.evolve({ open: next, ...settled, source: false })
         .emit(...changes($.props, Blocks.joined(next)))
         .run(focusBlock);
     },
     ClickedInsert: ($, { offset, kind }) => {
-      const next = {
-        ...Blocks.insertedAt($.props.markdown, offset),
-        text: Blocks.templates[kind],
-      };
+      const next = Blocks.withText(
+        Blocks.insertedAt($.props.markdown, offset),
+        Blocks.templates[kind],
+      );
       return $.evolve({ open: next, ...settled })
         .emit(...changes($.props, Blocks.joined(next)))
         .run(focusBlock);
@@ -742,10 +740,7 @@ export const Vellum = VellumDef.make({
     },
     UpdatedSource: ($, { markdown, start }) =>
       $.emit(...changes($.props, markdown, { key: "source", value: markdown.slice(0, start) })),
-    ClickedSource: ($) =>
-      $.evolve({ open: null, ...settled, source: !$.model.source }).emit(
-        ...changes($.props, closedMarkdown(openIn($.model, $.props.markdown), $.props.markdown)),
-      ),
+    ClickedSource: ($) => $.evolve({ open: null, ...settled, source: !$.model.source }),
   },
   view: (h, model) => {
     const { id, label, markdown, error, kinds, controls = "floating" } = h.props;

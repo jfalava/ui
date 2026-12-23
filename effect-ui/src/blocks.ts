@@ -66,33 +66,50 @@ export const blockRanges = (source: string): ReadonlyArray<BlockRange> => {
 const following = (text: string) =>
   text.trim() === "" ? "" : text.replace(/^(?:[^\S\n]*\n)+/u, "");
 
-export const open = (source: string, range: BlockRange): OpenBlock => ({
-  before: source.slice(0, range.start),
-  text: source.slice(range.start, range.end),
-  after: source.slice(range.end),
+/** A block with nothing in it to show: no text, or a heading or an image as its template has it. */
+const isBlank = (text: string) =>
+  /^(?:#{1,6}|!\[\s*\]\(\s*(?:https?:\/\/)?\s*\))?$/u.test(text.trim());
+
+/** The open block's text as the document has it: a blank block is not written. */
+const written = ({ text }: OpenBlock) => (isBlank(text) ? "" : text);
+
+export const joined = (block: OpenBlock) => `${block.before}${written(block)}${block.after}`;
+
+/** Where the open block's text is in `joined`. A blank block is an empty range at its place. */
+export const rangeOf = (block: OpenBlock): BlockRange => ({
+  start: block.before.length,
+  end: block.before.length + written(block).length,
 });
 
-export const joined = (block: OpenBlock) => `${block.before}${block.text}${block.after}`;
-
-/** The document without the open block, its neighbours separated by one blank line. */
-export const withoutBlock = (block: OpenBlock) => {
+/**
+ * The open block holding `text`. The blank lines that set it apart come with its first text and go
+ * with its last, so a blank block changes nothing in the document wherever it is opened, moved or
+ * closed.
+ */
+export const withText = (block: OpenBlock, text: string): OpenBlock => {
+  if (isBlank(text) === isBlank(block.text)) {
+    return { ...block, text };
+  }
   const before = block.before.trimEnd();
   const after = following(block.after);
-  return before && after ? `${before}\n\n${after}` : `${before}${after}`;
+  return isBlank(text)
+    ? { before: before && after ? `${before}\n\n` : before, text, after }
+    : { before: before ? `${before}\n\n` : "", text, after: after ? `\n\n${after}` : "" };
 };
 
-/** Opens an empty block at `offset`, a block boundary of `source`. */
-export const insertedAt = (source: string, offset: number): OpenBlock => {
-  const before = source.slice(0, offset).trimEnd();
-  const after = following(source.slice(offset));
-  return { before: before ? `${before}\n\n` : "", text: "", after: after ? `\n\n${after}` : "" };
+/** Opens the block at `range`. A blank one that `source` has written leaves it, as an emptied one. */
+export const open = (source: string, range: BlockRange): OpenBlock => {
+  const around = { before: source.slice(0, range.start), after: source.slice(range.end) };
+  const text = source.slice(range.start, range.end);
+  return isBlank(text) ? withText({ ...around, text: "written" }, text) : { ...around, text };
 };
 
-/** Opens a new block holding `text` at the end of `source`. */
-export const appended = (source: string, text: string): OpenBlock => {
-  const before = source.trimEnd();
-  return { before: before ? `${before}\n\n` : "", text, after: "" };
-};
+/** Opens a blank block at `offset`, a block boundary of `source`. */
+export const insertedAt = (source: string, offset: number): OpenBlock => ({
+  before: source.slice(0, offset),
+  text: "",
+  after: source.slice(offset),
+});
 
 const blankLine = /\n[^\S\n]*\n/u;
 
@@ -147,24 +164,49 @@ export const placeOf = (block: OpenBlock) => {
 };
 
 /**
- * `moved` while a block is open. The open block counts as one block whatever is typed in it, an
- * empty one included, and stays open wherever the move leaves it.
+ * `movedAround` for a blank block, at index `blank` among `ranges`, which hold the others: they
+ * move as if it were not there, and it opens again at its place among them.
+ */
+const movedAroundBlank = (
+  source: string,
+  ranges: ReadonlyArray<BlockRange>,
+  blank: number,
+  from: number,
+  to: number,
+): OpenBlock => {
+  const passed = from < blank && to >= blank ? -1 : from > blank && to <= blank ? 1 : 0;
+  const place = from === blank ? to : blank + passed;
+  const blocks =
+    from === blank
+      ? rearranged(source, ranges, 0, 0)
+      : rearranged(source, ranges, from > blank ? from - 1 : from, to > place ? to - 1 : to);
+  const textOf = (some: typeof blocks) => some.map(({ text }) => text).join("");
+  const lead = source.slice(0, ranges[0]?.start);
+  return insertedAt(
+    lead + textOf(blocks) + source.slice(ranges.at(-1)?.end),
+    lead.length + textOf(blocks.slice(0, place)).length,
+  );
+};
+
+/**
+ * `moved` while a block is open. The open block counts as one block whatever is typed in it, a
+ * blank one included, and stays open wherever the move leaves it.
  */
 export const movedAround = (block: OpenBlock, from: number, to: number): OpenBlock => {
   const source = joined(block);
-  const start = block.before.length;
-  const end = start + block.text.length;
+  const { start, end } = rangeOf(block);
   const before = blockRanges(block.before);
-  const ranges = [
-    ...before,
-    { start, end },
-    ...blockRanges(block.after).map((range) => ({
-      start: end + range.start,
-      end: end + range.end,
-    })),
-  ];
-  if (ranges[from] === undefined) {
+  const after = blockRanges(block.after).map((range) => ({
+    start: end + range.start,
+    end: end + range.end,
+  }));
+  const ranges = [...before, { start, end }, ...after];
+  if (ranges[from] === undefined || ranges.length === 1) {
     return block;
+  }
+  if (start === end) {
+    const moved = movedAroundBlank(source, [...before, ...after], before.length, from, to);
+    return { ...moved, text: block.text };
   }
   const blocks = rearranged(source, ranges, from, to);
   const place = blocks.findIndex((each) => each.block === before.length);
@@ -182,7 +224,9 @@ export const BlockKind = Schema.Literals(["text", "heading", "list", "quote", "c
 export type BlockKind = typeof BlockKind.Type;
 
 const fence = /^(`{3,}|~{3,})[^\n]*\n([\s\S]*?)\n?\1[ \t]*$/u;
-const listMarker = /^\s*(?:[-*+]|\d+[.)])\s+/u;
+// A marker alone on its line is an empty heading or item.
+const headingMarker = /^#{1,6}(?:\s+|$)/u;
+const listMarker = /^\s*(?:[-*+]|\d+[.)])(?:\s+|$)/u;
 const image = /^!\[([^\]]*)\]\(([^)]*)\)$/u;
 
 export const kindOf = (text: string): BlockKind => {
@@ -193,7 +237,7 @@ export const kindOf = (text: string): BlockKind => {
   if (image.test(trimmed)) {
     return "image";
   }
-  if (/^#{1,6}\s/u.test(trimmed)) {
+  if (headingMarker.test(trimmed)) {
     return "heading";
   }
   const lines = trimmed.split("\n");
@@ -219,12 +263,7 @@ const wordsOf = (text: string) => {
   }
   return trimmed
     .split("\n")
-    .map((line) =>
-      line
-        .replace(/^#{1,6}\s+/u, "")
-        .replace(/^>\s?/u, "")
-        .replace(listMarker, ""),
-    )
+    .map((line) => line.replace(headingMarker, "").replace(/^>\s?/u, "").replace(listMarker, ""))
     .join("\n");
 };
 
@@ -263,7 +302,7 @@ export const withKindAt = (block: OpenBlock, selection: BlockRange, kind: BlockK
   if (current === kind) {
     return block;
   }
-  const whole = { ...block, text: asKind(text, kind) };
+  const whole = withText(block, asKind(text, kind));
   if (selection.start === selection.end || current === "code") {
     return whole;
   }

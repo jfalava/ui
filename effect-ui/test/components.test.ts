@@ -509,6 +509,64 @@ describe("Vellum", () => {
       ),
     ).resolves.toBeUndefined());
 
+  it("leaves an empty Text block out of the page's Markdown and undo until it has text", () =>
+    expect(
+      run(
+        Effect.gen(function* () {
+          // Saved bodies can end in a line end or have wide gaps, which a blank block keeps.
+          const markdown = "one\n\n\ntwo\n";
+          const play = yield* HtmlPlay.make(BodyPage, { markdown });
+          const button = (name: string) => HtmlLocator.role("button", { name });
+          const input = Locator.tag("textarea");
+          const steps = (expected: string, past: number) =>
+            Effect.gen(function* () {
+              yield* play.expect(Locator.tag("output")).toHaveText(JSON.stringify(expected));
+              expect(play.root.model()?.history.past).toHaveLength(past);
+            });
+          const add = Effect.gen(function* () {
+            yield* play.click(button("Add block"));
+            yield* play.click(HtmlLocator.role("menuitem", { name: "Text" }));
+            yield* play.expect(input).toHaveValue("");
+          });
+          const type = (value: string) =>
+            play.fire(input, "input", {
+              value,
+              composing: false,
+              inputType: "insertText",
+              selectionStart: value.length,
+              selectionEnd: value.length,
+            });
+
+          yield* add;
+          yield* play.click(button("Move up"));
+          yield* play.expect(input).toHaveValue("");
+          yield* play.click(button("Done"));
+          yield* play.expect(input).toBeAbsent();
+          yield* steps(markdown, 0);
+
+          // Opening another block from a blank one opens the one clicked.
+          yield* add;
+          yield* play.click(button("Move up"));
+          yield* play.click(Locator.and(Locator.tag("p"), Locator.text("two")));
+          yield* play.expect(input).toHaveValue("two");
+          yield* steps(markdown, 0);
+
+          yield* add;
+          yield* type("t");
+          yield* type("three");
+          yield* steps("one\n\n\ntwo\n\nthree", 1);
+          // Emptied is one step, and closing what is left is none.
+          yield* type("");
+          yield* play.click(button("Done"));
+          yield* steps("one\n\n\ntwo", 2);
+          yield* play.click(button("Undo"));
+          yield* steps("one\n\n\ntwo\n\nthree", 1);
+          yield* play.click(button("Undo"));
+          yield* steps(markdown, 0);
+        }).pipe(Effect.provide(TestHost.layer()), Effect.orDie),
+      ),
+    ).resolves.toBeUndefined());
+
   it("offers every kind on an empty body, and one Add block menu on any other", () =>
     expect(
       run(
@@ -520,11 +578,12 @@ describe("Vellum", () => {
 
           yield* play.expect(button("Add block")).toBeAbsent();
           yield* play.click(button("Heading"));
-          yield* body("## ");
+          yield* body("");
+          yield* play.expect(button("Block kind: Heading")).toExist();
           yield* play.expect(button("Heading")).toBeAbsent();
           yield* play.click(button("Add block"));
           yield* play.click(HtmlLocator.role("menuitem", { name: "Quote" }));
-          yield* body("##\n\n> ");
+          yield* body("> ");
           yield* play.expect(button("Add block")).toHaveAttribute("aria-expanded", "false");
         }).pipe(Effect.provide(TestHost.layer()), Effect.orDie),
       ),

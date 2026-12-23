@@ -232,7 +232,8 @@ comes in and every edit goes out as `Changed`. Vellum owns only which block is o
 `Changed` carries `typing` when the edit was typed, and leaves it out for a move, a new or removed
 block, a kind or a mark. Pass it to `History.record` as it comes, with the field's name before its
 key when the draft has other fields: typing is then one undo step per word in any block, and every
-other edit a step of its own.
+other edit a step of its own. A Text, Heading or Image block with nothing in it yet is not in the
+Markdown, so adding, moving or closing one changes nothing for the page.
 
 ```ts
 import { Vellum, allKinds } from "@jfalava/ui-effect-ui/vellum";

@@ -19,18 +19,58 @@ describe("blockRanges", () => {
   });
 });
 
-describe("insertedAt and withoutBlock", () => {
+describe("a blank open block", () => {
   // Four spaces of indent make the next block code; trimming them would make it a paragraph.
-  const source = "intro\n\n    const a = 1;\n";
+  const source = "intro\n\n\n    const a = 1;\n";
 
-  it("leave the next block's indent alone", () => {
-    const inserted = Blocks.insertedAt(source, 5);
-    expect(inserted).toEqual({ before: "intro\n\n", text: "", after: "\n\n    const a = 1;\n" });
-    expect(Blocks.withoutBlock(inserted)).toBe(source);
+  it("is not in the document until it has text, which one blank line sets apart", () => {
+    const blank = Blocks.insertedAt(source, 5);
+    expect(Blocks.joined(blank)).toBe(source);
+    const spaced = Blocks.withText(blank, "  ");
+    expect([spaced.text, Blocks.joined(spaced)]).toEqual(["  ", source]);
+    const typed = Blocks.withText(spaced, "new");
+    expect(typed).toEqual({ before: "intro\n\n", text: "new", after: "\n\n    const a = 1;\n" });
+    expect(Blocks.joined(Blocks.withText(typed, ""))).toBe("intro\n\n    const a = 1;\n");
   });
 
-  it("drop the blank lines an emptied last block left", () => {
-    expect(Blocks.withoutBlock({ before: "intro\n\n", text: "", after: "\n  \n" })).toBe("intro");
+  it("can be a heading or an image with nothing in it, new or already in the document", () => {
+    for (const text of ["## ", "###", "![](https://)", "![]()"]) {
+      expect(Blocks.joined(Blocks.withText(Blocks.insertedAt(source, 5), text))).toBe(source);
+      const written = `one\n\n${text.trim()}\n\ntwo`;
+      const open = Blocks.open(written, { start: 5, end: 5 + text.trim().length });
+      expect([open.text, Blocks.joined(open)]).toEqual([text.trim(), "one\n\ntwo"]);
+      expect(Blocks.joined(Blocks.withText(open, "new"))).toBe("one\n\nnew\n\ntwo");
+    }
+    for (const text of [
+      "## a",
+      "#tag",
+      "![alt](https://)",
+      "![](https://a.test/b.png)",
+      "- ",
+      "> ",
+    ]) {
+      expect(Blocks.joined(Blocks.withText(Blocks.insertedAt("", 0), text))).toBe(text);
+    }
+  });
+
+  it("takes its blank lines along when the last block is emptied", () => {
+    const last = { before: "intro\n\n", text: "x", after: "\n  \n" };
+    expect(Blocks.joined(Blocks.withText(last, ""))).toBe("intro");
+  });
+
+  it("moves, and lets others past it, without a trace in the document", () => {
+    const document = "# Title\nintro\n\n\nend\n";
+    const blank = Blocks.insertedAt(document, 7);
+    const last = Blocks.movedAround(blank, 1, 3);
+    expect(Blocks.joined(last)).toBe(document);
+    expect(Blocks.placeOf(last)).toEqual({ index: 3, count: 4 });
+    // "intro" steps over it: the blocks around it keep their order.
+    const over = Blocks.movedAround(blank, 2, 1);
+    expect(Blocks.joined(over)).toBe(document);
+    expect(Blocks.placeOf(over)).toEqual({ index: 2, count: 4 });
+    const past = Blocks.movedAround(blank, 3, 0);
+    expect(Blocks.joined(past)).toBe("end\n\n# Title\n\n\nintro\n");
+    expect(Blocks.placeOf(past)).toEqual({ index: 2, count: 4 });
   });
 });
 
@@ -79,12 +119,14 @@ describe("movedAround", () => {
       after: "\n",
     });
   });
+});
 
-  it("moves an empty open block without joining its neighbours", () => {
-    const empty = Blocks.insertedAt("one\n\ntwo", 3);
-    const next = Blocks.movedAround(empty, 1, 2);
-    expect(next).toEqual({ before: "one\n\ntwo\n\n", text: "", after: "" });
-    expect(Blocks.withoutBlock(next)).toBe("one\n\ntwo");
+describe("templates", () => {
+  it("are the kind they are named after, with no words to keep in another kind", () => {
+    for (const kind of Blocks.BlockKind.literals) {
+      expect(Blocks.kindOf(Blocks.templates[kind])).toBe(kind);
+      expect(Blocks.asKind(Blocks.templates[kind], "text")).toBe("");
+    }
   });
 });
 
