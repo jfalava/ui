@@ -122,7 +122,7 @@ need no stylesheet.
 | CommandPalette | `.ui-palette`, `.ui-palette-backdrop`, `.ui-palette-viewport`, `.ui-palette-popup`, `.ui-palette-hint`, and the big Omnibar | `.ui-omnibar[data-big]`; the kit's dialog attributes |
 | SettingsWindow | `.ui-settings`, `.ui-settings-backdrop`, `.ui-settings-viewport`, `.ui-settings-popup`, `.ui-settings-head`, `.ui-settings-title`, `.ui-settings-close`, `.ui-settings-body`, `.ui-settings-nav`, `.ui-settings-rule`, `.ui-settings-tab`, `.ui-settings-section`, `.ui-settings-heading`; `SettingRow`'s `.ui-setting-row`, `.ui-setting-text`, `.ui-setting-label`, `.ui-setting-hint` | `aria-current` on the open tab |
 | SidebarMenu | `.ui-menu`, `.ui-menu-trigger` (holding `.ui-side-label`), `.ui-menu-positioner`, `.ui-menu-popup`, `.ui-menu-label`, `.ui-menu-separator`, `.ui-menu-note`, `.ui-menu-segments` (with `.ui-segment` buttons), `.ui-menu-row`, `.ui-menu-row-label`, `.ui-menu-row-control`, `.ui-menu-select`, `.ui-menu-check` | the kit's `aria-expanded` and `data-popup-open` on the trigger, `data-side` on the positioner; `aria-pressed` on segments |
-| Ledger | `.ui-ledger` (with `className`), `.ui-ledger-table`, `.ui-ledger-heading`, `.ui-ledger-sort`, `.ui-ledger-sort-icon`, `.ui-ledger-row` (with `rowClass`), `.ui-ledger-cell`, `.ui-ledger-empty`, `.ui-ledger-handle-heading`, `.ui-ledger-handle-cell`, `.ui-ledger-handle` | `aria-sort` and `data-align` on headings, `data-align` on cells; the kit's `data-moving` and `data-drop-position` on rows, `data-moving` and `data-disabled` on handles |
+| Ledger | `.ui-ledger` (with `className`), `.ui-ledger-table`, `.ui-ledger-heading`, `.ui-ledger-sort`, `.ui-ledger-sort-icon`, `.ui-ledger-row` (with `rowClass`), `.ui-ledger-cell`, `.ui-ledger-empty`, `.ui-ledger-handle-heading`, `.ui-ledger-handle-cell`, `.ui-ledger-handle`, `.ui-ledger-column-handle` | `aria-sort` and `data-align` on headings, `data-align` on cells; the kit's `data-moving` and `data-drop-position` on rows and on headings that move, `data-moving` and `data-disabled` on handles |
 | Folio | `.ui-folio` (the form), `.ui-folio-body`, `.ui-folio-bar`, `.ui-folio-back`, `.ui-folio-tool` (`ToolButton`, `ToolLink` and Save), `.ui-folio-tool-icon`, `.ui-folio-tool-text`, `.ui-folio-save`, `.ui-folio-edited`, `.ui-folio-tray`, `.ui-folio-spacer`, `.ui-folio-segmented`, `.ui-folio-phone-bar`, `.ui-folio-phone-actions`, `.ui-folio-cancel`, `.ui-folio-phone-save`, `.ui-folio-document`, `.ui-folio-title`, `.ui-folio-title-input`, `.ui-folio-lead`, `.ui-folio-lead-input`, `.ui-folio-fields`, `.ui-folio-fields-title`, `.ui-folio-field`, `.ui-folio-label`, `.ui-folio-input`, `.ui-folio-description`, `.ui-folio-error`, `.ui-folio-settings` (with `-settings-head`, `-settings-title`, `-settings-close`, `-settings-panel`), `.ui-folio-discard` (with `-backdrop`, `-viewport`, `-popup`, `-title`, `-description`, `-actions`, `-keep`, `-confirm`) | `data-writing` on the form; `data-settings` on the body; `aria-pressed` and `disabled` on tools; `data-saving` on Save; `aria-invalid` and `data-mono` on inputs |
 | Vellum | `.ui-vellum`, `.ui-vellum-blocks`, `.ui-vellum-item`, `.ui-vellum-block`, `.ui-vellum-rendered`, `.ui-vellum-editor`, `.ui-vellum-input`, `.ui-vellum-toolbar`, `.ui-vellum-handle`, `.ui-vellum-error`, `.ui-vellum-source`, `.ui-vellum-source-actions`, `.ui-vellum-add`, `.ui-vellum-add-label`, `.ui-vellum-add-kind`, `.ui-vellum-toggle`; floating: `.ui-vellum-float`, `.ui-vellum-tools`, `.ui-vellum-tool`, `.ui-vellum-caret`, `.ui-vellum-menu` with the shared `.ui-menu-*` parts; labelled: `.ui-vellum-actions`, `.ui-vellum-toolbar-spacer`, `.ui-vellum-remove`, `.ui-vellum-done`, `.ui-vellum-kinds`, `.ui-vellum-hint`, `.ui-vellum-edge`, `.ui-vellum-insert` | `data-controls` (`floating`, `labelled`) and `data-source` on `.ui-vellum`; `data-open` on the open item; `aria-pressed` on kinds and the toggle; the kit's `data-moving` and `data-drop-position` on items, `data-disabled` and `data-popup-open` on tools |
 | Shared | `Kbd`'s `.ui-kbd` and `.ui-kbd-key`, `ShortcutHint`'s `.ui-shortcut-hint`, segmented controls' `.ui-segment` (the omnibar's groups, `Segmented`, Vellum's kinds) | `data-tone` (`muted`, `onFill`) on `.ui-kbd`; `data-key` (the cap's label, such as `⌃`) on `.ui-kbd-key`; `aria-pressed` on segments |
@@ -469,6 +469,8 @@ Ledger(h, {
     onReorder: (from, to) => Message.Reordered({ from, to }),
     labelOf: (row) => row.name,
   },
+  // Optional: columns that move, by dragging a heading or with its handle.
+  onReorderColumns: (from, to) => Message.ReorderedColumns({ from, to }),
   empty: "No downloads match.",
 });
 ```
@@ -476,3 +478,13 @@ Ledger(h, {
 Headings carry `aria-sort`, and the column marked `isRowHeader` names each row for screen
 readers. Give `.ui-ledger` `overflow-x: auto` for a table that scrolls sideways in its own box.
 The handles announce each move in English unless `reorder.announce` writes the sentence.
+
+With `onReorderColumns`, dragging a heading moves its column, and so does its handle: press it,
+move with the arrow keys and press it again, or press another column's handle to drop it there.
+Sorting does not switch it off. The page keeps the order, and `from` and `to` index into `columns`
+as passed, so splice the column out at `from` and back in at `to`. A page that stores the order
+should store column ids and add the columns it finds no id for, or a column added later never
+shows. `labels.reorderColumn` names the handles and `labels.announce` says the moves.
+
+Two Ledgers in one view that have `reorder` or `onReorderColumns` need different `label`s, since
+the label also keys their lists.

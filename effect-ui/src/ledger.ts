@@ -1,6 +1,7 @@
 import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
 import ArrowUp01Icon from "@hugeicons/core-free-icons/ArrowUp01Icon";
 import ArrowUpDownIcon from "@hugeicons/core-free-icons/ArrowUpDownIcon";
+import DragDropVerticalIcon from "@hugeicons/core-free-icons/DragDropVerticalIcon";
 import { Predicate } from "effect";
 import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
@@ -13,10 +14,11 @@ import { Icon, visuallyHidden } from "./parts.ts";
  * Ledger: a table of records. A sortable column's heading sorts by it, as a link when the sort
  * lives in the address or as a Message when it lives in the page's Model. Rows can also be
  * reordered by a handle, by pointer or keyboard through the kit's `SortableList`, while no
- * column sort hides their own order.
+ * column sort hides their own order. Columns can be reordered the same way, by dragging a heading
+ * or by its handle, whatever the sort.
  *
  * Every view is a plain function of what the page passes in: the page owns the rows, the sort
- * and the order, sorts on the server or with `sortRows`, and applies what a drop reports.
+ * and both orders, sorts on the server or with `sortRows`, and applies what a drop reports.
  *
  * Parts: `.ui-ledger` (the box around the table, with `className`), `table.ui-ledger-table`,
  * `th.ui-ledger-heading` (`aria-sort` on the sorted column) with `a` or `button.ui-ledger-sort`
@@ -24,7 +26,9 @@ import { Icon, visuallyHidden } from "./parts.ts";
  * kit's `data-moving` and `data-drop-position` of `before` or `after`), `.ui-ledger-cell` (a `td`,
  * or a `th` for `isRowHeader`), `td.ui-ledger-empty`, and for reordering
  * `th.ui-ledger-handle-heading`, `td.ui-ledger-handle-cell` and `button.ui-ledger-handle` (the
- * kit's `data-moving` and `data-disabled`). Headings and cells carry `data-align` (`start` or
+ * kit's `data-moving` and `data-disabled`), and for reordering columns
+ * `button.ui-ledger-column-handle` in each heading, with the kit's `data-moving` and
+ * `data-drop-position` on the heading itself. Headings and cells carry `data-align` (`start` or
  * `end`) and the column's `className`.
  */
 
@@ -92,7 +96,7 @@ export const sortRows = <Row, Id extends string>(
 // COLUMNS
 
 export type LedgerColumn<Row, M, Id extends string = string> = Readonly<{
-  /** Keys the column's cells. */
+  /** Keys the column's cells, and is its item when columns are reordered. */
   id: string;
   /** The heading; with `isHeadingHidden`, only screen readers hear it, as for a column of buttons. */
   heading: string;
@@ -129,7 +133,10 @@ export type LedgerReorder<Row, M> = Readonly<{
 }>;
 
 export type LedgerConfig<Row, M, Id extends string> = Readonly<{
-  /** The table's accessible name. */
+  /**
+   * The table's accessible name. It also keys the lists behind `reorder` and `onReorderColumns`, so
+   * give each such table in a view its own, and one that stays the same.
+   */
   label: string;
   columns: ReadonlyArray<LedgerColumn<Row, M, Id>>;
   rows: ReadonlyArray<Row>;
@@ -141,6 +148,11 @@ export type LedgerConfig<Row, M, Id extends string> = Readonly<{
   sortTo?: LedgerSortTo<M, Id>;
   /** Handles that reorder the rows. They are switched off while a column sort is applied. */
   reorder?: LedgerReorder<Row, M>;
+  /**
+   * Lets the columns be reordered, and says what a move sends: indexes into `columns` as passed.
+   * The page keeps the order and passes `columns` in it.
+   */
+  onReorderColumns?: (from: number, to: number) => M;
   /** What the table says with no rows, `labels.empty` unless set; the headings stay. */
   empty?: View.Input<M>;
   /** The table's words; any left out are `ledgerLabels`' English. */
@@ -162,47 +174,59 @@ const sortIcons = {
 /** The column's place in `data-align`, `end` for numbers so their digits line up. */
 const alignOf = (align: "start" | "end" | undefined) => align ?? "start";
 
-const heading = <Row, M, Id extends string>(
+/** A column's `<th>`, without what is in it. */
+const headingCell = <Row, M, Id extends string>(
   h: Html.H<M>,
   column: LedgerColumn<Row, M, Id>,
   config: LedgerConfig<Row, M, Id>,
-) => {
-  const sort = config.sort ?? null;
-  const state =
-    sort !== null && column.sortKey !== undefined && sort.column === column.sortKey
-      ? sort.descending
-        ? ("descending" as const)
-        : ("ascending" as const)
-      : undefined;
-  const cell = h.th
-    .key(column.id)
-    .class("ui-ledger-heading", column.className)
-    .attrs({ scope: "col", "aria-sort": state, "data-align": alignOf(column.align) });
+) =>
+  h.th.class("ui-ledger-heading", column.className).attrs({
+    scope: "col",
+    "aria-sort": sortState(column, config.sort ?? null),
+    "data-align": alignOf(column.align),
+  });
+
+/** The direction the rows are sorted in by this column, as `aria-sort` says it. */
+const sortState = <Row, M, Id extends string>(
+  column: LedgerColumn<Row, M, Id>,
+  sort: LedgerSort<Id> | null,
+) =>
+  sort !== null && column.sortKey !== undefined && sort.column === column.sortKey
+    ? sort.descending
+      ? ("descending" as const)
+      : ("ascending" as const)
+    : undefined;
+
+/** What a heading says: its text, as a control when the column sorts. */
+const headingText = <Row, M, Id extends string>(
+  h: Html.H<M>,
+  column: LedgerColumn<Row, M, Id>,
+  config: LedgerConfig<Row, M, Id>,
+): View.Input<M> => {
   if (column.isHeadingHidden === true) {
-    return cell.children(h.span.attr("style", visuallyHidden).children(column.heading));
+    return h.span.attr("style", visuallyHidden).children(column.heading);
   }
   const to = config.sortTo;
   if (column.sortKey === undefined || to === undefined) {
-    return cell.children(column.heading);
+    return column.heading;
   }
+  const sort = config.sort ?? null;
   const next = nextSort(sort, column.sortKey, column);
   // The arrow shows the direction the column is sorted, or both while it is not.
   const content = [
     column.heading,
-    Icon(h, sortIcons[state ?? "none"], "ui-ledger-sort-icon"),
+    Icon(h, sortIcons[sortState(column, sort) ?? "none"], "ui-ledger-sort-icon"),
   ] as const;
-  return cell.children(
-    "href" in to
-      ? h.a
-          .class("ui-ledger-sort")
-          .attr("href", to.href(next))
-          .children(...content)
-      : h.button
-          .class("ui-ledger-sort")
-          .attr("type", "button")
-          .on("click", to.message(next))
-          .children(...content),
-  );
+  return "href" in to
+    ? h.a
+        .class("ui-ledger-sort")
+        .attr("href", to.href(next))
+        .children(...content)
+    : h.button
+        .class("ui-ledger-sort")
+        .attr("type", "button")
+        .on("click", to.message(next))
+        .children(...content);
 };
 
 const cells = <Row, M, Id extends string>(
@@ -236,6 +260,8 @@ export const ledgerLabels = {
   order: "Order",
   /** A handle's name, for screen readers. */
   reorder: (label: string) => `Reorder ${label}`,
+  /** A column handle's name, for screen readers. */
+  reorderColumn: (label: string) => `Reorder the ${label} column`,
   /** A handle's tooltip while a column sort switches it off. */
   clearSortToReorder: "Clear the sort to reorder",
   /** What the live region says after a move. */
@@ -257,28 +283,78 @@ const emptyRow = <Row, M, Id extends string>(
       .children(config.empty ?? labels.empty),
   );
 
-/** The table: headings that sort, the rows, and handles when the rows can be reordered. */
+/** The table: headings that sort, the rows, and handles for the rows and columns that move. */
 export const Ledger = <Row, M, Id extends string>(
   h: Html.H<M>,
   config: LedgerConfig<Row, M, Id>,
 ) => {
-  const headings = config.columns.map((column) => heading(h, column, config));
-  const table = (head: ReadonlyArray<View.Input<M>>, body: View.Input<M>) =>
+  const labels = { ...ledgerLabels, ...config.labels };
+  const { columns, onReorderColumns, reorder } = config;
+  const rowHandles = reorder !== undefined && handleHeading(h, reorder, labels);
+  if (onReorderColumns === undefined) {
+    const headings = columns.map((column) =>
+      headingCell(h, column, config)
+        .key(column.id)
+        .children(headingText(h, column, config)),
+    );
+    return ledgerBox(h, config, labels, h.tr.children(rowHandles, ...headings));
+  }
+  return SortableList(h, {
+    // A view can have several tables, and two lists in one view need keys of their own.
+    key: `${config.label} columns`,
+    props: { items: columns.map((column) => column.id), orientation: "horizontal" },
+    onEmit: ({ from, to }) => onReorderColumns(from, to),
+    view: (sortable) => {
+      const { announcement } = sortable;
+      const headings = columns.map((column) => {
+        const { id } = column;
+        const handle = sortable
+          .handle({ element: h.button, id })
+          .attr("aria-label", labels.reorderColumn(column.heading))
+          .class("ui-ledger-column-handle")
+          .children(Icon(h, DragDropVerticalIcon));
+        return sortable
+          .item({ element: headingCell(h, column, config), id })
+          .children(headingText(h, column, config), handle);
+      });
+      const moved = columns.find((column) => column.id === announcement?.id);
+      return ledgerBox(
+        h,
+        config,
+        labels,
+        sortable.list(h.tr).children(rowHandles, ...headings),
+        sortable
+          .status(h.div.attr("style", visuallyHidden))
+          .children(
+            announcement === undefined || moved === undefined
+              ? ""
+              : labels.announce(announcement, moved.heading),
+          ),
+      );
+    },
+  });
+};
+
+/** The box, with the table under its row of headings and what the columns' moves announce. */
+const ledgerBox = <Row, M, Id extends string>(
+  h: Html.H<M>,
+  config: LedgerConfig<Row, M, Id>,
+  labels: LedgerLabels,
+  headings: View.Input<M>,
+  columnStatus?: View.Input<M>,
+) => {
+  const table = (body: View.Input<M>) =>
     h.table
       .class("ui-ledger-table")
       .attr("aria-label", config.label)
-      .children(h.thead.children(h.tr.children(...head)), body);
+      .children(h.thead.children(headings), body);
   const box = h.div.class("ui-ledger", config.className);
   const reorder = config.reorder;
-  const labels = { ...ledgerLabels, ...config.labels };
 
   if (reorder === undefined || config.rows.length === 0) {
     const span = config.columns.length + (reorder === undefined ? 0 : 1);
-    const head =
-      reorder === undefined ? headings : [handleHeading(h, reorder, labels), ...headings];
     return box.children(
       table(
-        head,
         h.tbody.children(
           ...(config.rows.length === 0
             ? [emptyRow(h, config, labels, span)]
@@ -290,6 +366,7 @@ export const Ledger = <Row, M, Id extends string>(
               )),
         ),
       ),
+      columnStatus,
     );
   }
 
@@ -299,13 +376,13 @@ export const Ledger = <Row, M, Id extends string>(
     return row === undefined ? id : reorder.labelOf(row);
   };
   return SortableList(h, {
+    key: `${config.label} rows`,
     props: { items: config.rows.map(config.rowId), disabled: isSorted },
     onEmit: ({ from, to }) => reorder.onReorder(from, to),
     view: (sortable) => {
       const { announcement } = sortable;
       return box.children(
         table(
-          [handleHeading(h, reorder, labels), ...headings],
           sortable.list(h.tbody).children(
             config.rows.map((row) => {
               const id = config.rowId(row);
@@ -338,6 +415,7 @@ export const Ledger = <Row, M, Id extends string>(
               ? ""
               : (reorder.announce ?? labels.announce)(announcement, labelOf(announcement.id)),
           ),
+        columnStatus,
       );
     },
   });

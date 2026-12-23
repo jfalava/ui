@@ -114,6 +114,12 @@ describe("Ledger as links", () => {
   });
 });
 
+// Three, so a move from one end to the other differs from a swap.
+const threeColumns: ReadonlyArray<LedgerColumn<File, never, Id>> = [
+  ...columns,
+  { id: "key", heading: "Key", cell: (file) => `#${file.id}` },
+];
+
 const Message = UiSchema.TaggedEnum({
   Sorted: {
     sort: Schema.NullOr(
@@ -121,6 +127,7 @@ const Message = UiSchema.TaggedEnum({
     ),
   },
   Reordered: { from: Schema.Finite, to: Schema.Finite },
+  ReorderedColumns: { from: Schema.Finite, to: Schema.Finite },
 });
 
 const Sorting = Html.component({
@@ -130,10 +137,15 @@ const Sorting = Html.component({
       Schema.Struct({ column: Schema.Literals(["name", "size"]), descending: Schema.Boolean }),
     ),
     order: Schema.Array(Schema.String),
+    columns: Schema.Array(Schema.String),
   }),
   message: Message,
 }).make({
-  init: () => ({ sort: null, order: files.map((file) => file.id) }),
+  init: () => ({
+    sort: null,
+    order: files.map((file) => file.id),
+    columns: threeColumns.map((column) => column.id),
+  }),
   update: {
     Sorted: ($, { sort }) => $.evolve({ sort }),
     Reordered: ($, { from, to }) => {
@@ -141,13 +153,18 @@ const Sorting = Html.component({
       order.splice(to, 0, ...order.splice(from, 1));
       return $.evolve({ order });
     },
+    ReorderedColumns: ($, { from, to }) => {
+      const next = [...$.model.columns];
+      next.splice(to, 0, ...next.splice(from, 1));
+      return $.evolve({ columns: next });
+    },
   },
   view: (h, model) => {
     const rows = model.order.flatMap((id) => files.filter((file) => file.id === id));
     const sort: LedgerSort<Id> | null = model.sort;
     return Ledger(h, {
       label: "Files",
-      columns,
+      columns: model.columns.flatMap((id) => threeColumns.filter((column) => column.id === id)),
       rows: sortRows(rows, sort, keys),
       rowId: (file) => file.id,
       sort,
@@ -156,6 +173,7 @@ const Sorting = Html.component({
         onReorder: (from, to) => Message.Reordered({ from, to }),
         labelOf: (file) => file.name,
       },
+      onReorderColumns: (from, to) => Message.ReorderedColumns({ from, to }),
     });
   },
 });
@@ -200,10 +218,70 @@ describe("Ledger with Messages and handles", () => {
         const s = yield* HtmlScene.make(Sorting, {});
         expect(() =>
           s
-            .childEmit(SortableList, SortableListEvents.Reordered({ from: 3, to: 0 }))
+            .childEmit(SortableList, "Files rows", SortableListEvents.Reordered({ from: 3, to: 0 }))
             .expect(firstRowHeader)
             .toHaveText("zeta"),
         ).not.toThrow();
       }),
     ));
+
+  it("moves a column with its cells, whatever the sort", () =>
+    run(
+      Effect.gen(function* () {
+        const s = yield* HtmlScene.make(Sorting, {});
+        const nth = (role: "columnheader" | "cell", index: number) =>
+          Locator.make(`${role} ${index}`, (root) =>
+            Locator.all(root, HtmlLocator.role(role)).slice(index, index + 1),
+          );
+        const move = SortableListEvents.Reordered({ from: 2, to: 0 });
+        expect(() =>
+          s
+            .click(heading("Size"))
+            .childEmit(SortableList, "Files columns", move)
+            // After the row handles' own column: Key, Name, Size.
+            .expect(nth("columnheader", 1))
+            .toHaveText(/^Key/u)
+            .expect(nth("columnheader", 2))
+            .toHaveText(/^Name/u)
+            .expect(nth("cell", 1))
+            .toHaveText("#a"),
+        ).not.toThrow();
+      }),
+    ));
+});
+
+describe("Ledgers side by side", () => {
+  const Pair = Html.component({
+    name: "Pair",
+    model: Schema.Struct({}),
+    message: Message,
+  }).make({
+    init: () => ({}),
+    update: {
+      Sorted: ($) => $.model,
+      Reordered: ($) => $.model,
+      ReorderedColumns: ($) => $.model,
+    },
+    view: (h) =>
+      h.div.children(
+        ...["Drafts", "Published"].map((label) =>
+          Ledger(h, {
+            label,
+            columns,
+            rows: files,
+            rowId: (file) => file.id,
+            reorder: {
+              onReorder: (from, to) => Message.Reordered({ from, to }),
+              labelOf: (file) => file.name,
+            },
+          }),
+        ),
+      ),
+  });
+
+  it("draws two tables with row handles in one view", async () => {
+    const { html } = await Effect.runPromise(HtmlServer.renderToHtml(Pair, {}));
+    expect(html).toContain('aria-label="Drafts"');
+    expect(html).toContain('aria-label="Published"');
+  });
 });

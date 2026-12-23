@@ -879,6 +879,26 @@
   .ui-ledger-row {
     @apply border-b border-border last:border-b-0 data-moving:opacity-60 data-[drop-position=after]:*:shadow-[inset_0_-2px_0_var(--color-ring)] data-[drop-position=before]:*:shadow-[inset_0_2px_0_var(--color-ring)];
   }
+  /* While a column moves, a line down the side of the heading it would land by. */
+  .ui-ledger-heading {
+    @apply data-moving:opacity-60 data-[drop-position=after]:shadow-[inset_-2px_0_0_var(--color-ring)] data-[drop-position=before]:shadow-[inset_2px_0_0_var(--color-ring)];
+  }
+  /* The handle has a gutter at the end of its column, which the cells leave too, so numbers still
+     line up with their heading. */
+  .ui-ledger-table:has(.ui-ledger-column-handle) :is(.ui-ledger-heading, .ui-ledger-cell) {
+    @apply pr-5 pl-2;
+  }
+  .ui-ledger-heading:has(.ui-ledger-column-handle) {
+    @apply relative cursor-grab select-none active:cursor-grabbing;
+  }
+  .ui-ledger-column-handle {
+    @apply absolute inset-y-0 right-0 flex w-5 cursor-grab touch-none items-center justify-center rounded-md border-0 bg-transparent p-0 text-base text-muted-foreground opacity-50 outline-none focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-inset active:cursor-grabbing data-moving:text-ring data-moving:opacity-100;
+  }
+  @media (hover: hover) {
+    .ui-ledger-heading:hover .ui-ledger-column-handle {
+      @apply opacity-100;
+    }
+  }
   .ui-ledger-empty {
     @apply px-3 py-6 text-sm text-muted-foreground;
   }
