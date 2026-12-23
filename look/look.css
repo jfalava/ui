@@ -881,7 +881,19 @@
   }
   /* While a column moves, a line down the side of the heading it would land by. */
   .ui-ledger-heading {
-    @apply data-moving:opacity-60 data-[drop-position=after]:shadow-[inset_-2px_0_0_var(--color-ring)] data-[drop-position=before]:shadow-[inset_2px_0_0_var(--color-ring)];
+    @apply data-[drop-position=after]:shadow-[inset_-2px_0_0_var(--color-ring)] data-[drop-position=before]:shadow-[inset_2px_0_0_var(--color-ring)];
+  }
+  /* The moving heading fades what it says and an app's icon beside it, but not its background: in
+     a table whose headings are sticky, the rows would show through. */
+  .ui-ledger-heading[data-moving] {
+    @apply text-muted-foreground/60;
+  }
+  .ui-ledger-heading[data-moving] .ui-ledger-sort {
+    @apply text-inherit;
+  }
+  .ui-ledger-heading[data-moving]::before,
+  .ui-ledger-heading[data-moving]::after {
+    opacity: 0.6;
   }
   /* The handle has a gutter at the end of its column, which the cells leave too, so numbers still
      line up with their heading. */
