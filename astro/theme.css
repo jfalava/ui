@@ -3,7 +3,7 @@
  * src/styles/globals.css and prose.css: it brings in Tailwind, Nimbus's theme and prose styles
  * (vendored unchanged in nimbus/styles/), and @jfalava/ui-brand's fonts and tokens, then points
  * Nimbus's --nb-* tokens at the brand's --jfa-* ones. Tokens the brand has no counterpart for
- * (info, border-strong, selected, shadows, layout sizes) keep Nimbus's values.
+ * (info, shadows, layout sizes) keep Nimbus's values.
  *
  * jfa.dev is the canon: headings follow its type-page-title (h1) and type-section-title (h2).
  */
@@ -35,13 +35,16 @@
 
   --nb-primary: var(--jfa-primary);
   --nb-primary-foreground: var(--jfa-primary-foreground);
-  /* jfa.dev's buttons hover at bg-primary/80. */
   --nb-primary-hover: color-mix(in oklch, var(--jfa-primary) 80%, transparent);
   /* Wayfinding (current page, section, tab, focus) uses the brand's purple. */
   --nb-brand: var(--jfa-primary);
   --nb-brand-wash: color-mix(in oklch, var(--jfa-primary) 8%, transparent);
 
   --nb-border: var(--jfa-border);
+  /* Hovered outlines and link underlines: gold, a step up from the border in both modes. */
+  --nb-border-strong: color-mix(in oklab, var(--jfa-ring) 55%, var(--jfa-background));
+  /* The chosen tab in a card's header, as ui-look's --control-selected. */
+  --nb-selected: color-mix(in oklab, var(--jfa-primary) 21%, var(--jfa-background));
   --nb-ring: var(--jfa-ring);
 
   /* Nimbus's status foregrounds are coloured text on the muted tint, unlike the brand's, which
@@ -85,8 +88,36 @@ html {
   font-feature-settings: normal;
 }
 
-/* Nimbus's documented hook for restyling a part without editing it is its data-slot attribute;
-   the page title is the h1 in the page-header slot. */
+/* Nimbus's documented hook for restyling a part without editing it is its data-slot attribute. */
+
+/* Gold is what you press. --nb-primary stays purple because sites also use it for text, which gold
+   is too light for in light mode. */
+[data-slot="button"][data-variant="primary"] {
+  --color-primary: var(--jfa-action);
+  --color-primary-foreground: var(--jfa-action-foreground);
+  --color-primary-hover: color-mix(in oklch, var(--jfa-action) 90%, transparent);
+}
+
+/* Nimbus writes the switch's greys and blues into its classes rather than reading tokens. */
+[data-slot="switch"] {
+  outline-color: var(--nb-ring);
+}
+[data-slot="switch"] > [aria-hidden="true"] {
+  --tw-ring-color: var(--nb-border-strong);
+  background-color: var(--nb-muted);
+}
+[data-slot="switch"] > [aria-hidden="true"] > span {
+  background-color: var(--nb-muted-foreground);
+}
+[data-slot="switch"][aria-checked="true"] > [aria-hidden="true"] {
+  --tw-ring-color: var(--nb-primary);
+  background-color: var(--nb-primary);
+}
+[data-slot="switch"][aria-checked="true"] > [aria-hidden="true"] > span {
+  background-color: var(--nb-primary-foreground);
+}
+
+/* The page title is the h1 in the page-header slot. */
 [data-slot="page-header"] h1,
 .docs-content :where(h1:not([class]), h2:not([class])) {
   text-transform: uppercase;
