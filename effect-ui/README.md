@@ -34,10 +34,11 @@ stable class and its state as attributes, for the app to style ([Styling](#styli
   whole app: pages and actions as you type, records on Enter. `/` focuses it anywhere, unless
   the app turns that off. An app can choose what an empty bar lists, as a picker does.
 - **Vellum** (`/vellum`): a Markdown body edited one block at a time. Each block renders until it
-  is clicked, then its Markdown is edited in place; a bar turns the block, or only its selected
-  lines, into another kind. Handles reorder blocks (pointer or keyboard, through the kit's
-  `SortableList`), a + under each inserts one, and a toggle swaps in one textarea for the whole
-  body.
+  is clicked, then its Markdown is edited in place, with its controls on top of it: a bar of
+  icons floating over the block, or icons with words inside it. They move the block (drag, Up and
+  Down, or the handle from the keyboard, through the kit's `SortableList`), add one beside it, turn
+  it or only its selected lines into another kind, and remove it. A toggle swaps in one textarea
+  for the whole body.
 - **Folio** (`/folio`): a full-window writer for one record, with its own undo history. A bar
   (back, Undo and Redo, a tray slot, page tools, Details, Save), the document column with title,
   lead and field cards, a settings panel, a phone bar, and the dialog that asks before unsaved
@@ -123,7 +124,7 @@ need no stylesheet.
 | SidebarMenu | `.ui-menu`, `.ui-menu-trigger` (holding `.ui-side-label`), `.ui-menu-positioner`, `.ui-menu-popup`, `.ui-menu-label`, `.ui-menu-separator`, `.ui-menu-note`, `.ui-menu-segments` (with `.ui-segment` buttons), `.ui-menu-row`, `.ui-menu-row-label`, `.ui-menu-row-control`, `.ui-menu-select`, `.ui-menu-check` | the kit's `aria-expanded` and `data-popup-open` on the trigger, `data-side` on the positioner; `aria-pressed` on segments |
 | Ledger | `.ui-ledger` (with `className`), `.ui-ledger-table`, `.ui-ledger-heading`, `.ui-ledger-sort`, `.ui-ledger-sort-icon`, `.ui-ledger-row` (with `rowClass`), `.ui-ledger-cell`, `.ui-ledger-empty`, `.ui-ledger-handle-heading`, `.ui-ledger-handle-cell`, `.ui-ledger-handle` | `aria-sort` and `data-align` on headings, `data-align` on cells; the kit's `data-moving` and `data-drop-position` on rows, `data-moving` and `data-disabled` on handles |
 | Folio | `.ui-folio` (the form), `.ui-folio-body`, `.ui-folio-bar`, `.ui-folio-back`, `.ui-folio-tool` (`ToolButton`, `ToolLink` and Save), `.ui-folio-tool-icon`, `.ui-folio-tool-text`, `.ui-folio-save`, `.ui-folio-edited`, `.ui-folio-tray`, `.ui-folio-spacer`, `.ui-folio-segmented`, `.ui-folio-phone-bar`, `.ui-folio-phone-actions`, `.ui-folio-cancel`, `.ui-folio-phone-save`, `.ui-folio-document`, `.ui-folio-title`, `.ui-folio-title-input`, `.ui-folio-lead`, `.ui-folio-lead-input`, `.ui-folio-fields`, `.ui-folio-fields-title`, `.ui-folio-field`, `.ui-folio-label`, `.ui-folio-input`, `.ui-folio-description`, `.ui-folio-error`, `.ui-folio-settings` (with `-settings-head`, `-settings-title`, `-settings-close`, `-settings-panel`), `.ui-folio-discard` (with `-backdrop`, `-viewport`, `-popup`, `-title`, `-description`, `-actions`, `-keep`, `-confirm`) | `data-writing` on the form; `data-settings` on the body; `aria-pressed` and `disabled` on tools; `data-saving` on Save; `aria-invalid` and `data-mono` on inputs |
-| Vellum | `.ui-vellum`, `.ui-vellum-blocks`, `.ui-vellum-item`, `.ui-vellum-gutter`, `.ui-vellum-handle`, `.ui-vellum-insert`, `.ui-vellum-block`, `.ui-vellum-rendered`, `.ui-vellum-editor`, `.ui-vellum-toolbar`, `.ui-vellum-kinds`, `.ui-vellum-toolbar-spacer`, `.ui-vellum-remove`, `.ui-vellum-done`, `.ui-vellum-input`, `.ui-vellum-hint`, `.ui-vellum-error`, `.ui-vellum-source`, `.ui-vellum-source-actions`, `.ui-vellum-add`, `.ui-vellum-add-label`, `.ui-vellum-add-kind`, `.ui-vellum-toggle` | `data-source` on `.ui-vellum`; `aria-pressed` on kinds and the toggle; the kit's `data-moving` and `data-drop-position` on items |
+| Vellum | `.ui-vellum`, `.ui-vellum-blocks`, `.ui-vellum-item`, `.ui-vellum-block`, `.ui-vellum-rendered`, `.ui-vellum-editor`, `.ui-vellum-input`, `.ui-vellum-toolbar`, `.ui-vellum-handle`, `.ui-vellum-error`, `.ui-vellum-source`, `.ui-vellum-source-actions`, `.ui-vellum-add`, `.ui-vellum-add-label`, `.ui-vellum-add-kind`, `.ui-vellum-toggle`; floating: `.ui-vellum-float`, `.ui-vellum-tools`, `.ui-vellum-tool`, `.ui-vellum-caret`, `.ui-vellum-menu` with the shared `.ui-menu-*` parts; labelled: `.ui-vellum-actions`, `.ui-vellum-toolbar-spacer`, `.ui-vellum-remove`, `.ui-vellum-done`, `.ui-vellum-kinds`, `.ui-vellum-hint`, `.ui-vellum-edge`, `.ui-vellum-insert` | `data-controls` (`floating`, `labelled`) and `data-source` on `.ui-vellum`; `data-open` on the open item; `aria-pressed` on kinds and the toggle; the kit's `data-moving` and `data-drop-position` on items, `data-disabled` and `data-popup-open` on tools |
 | Shared | `Kbd`'s `.ui-kbd` and `.ui-kbd-key`, `ShortcutHint`'s `.ui-shortcut-hint`, segmented controls' `.ui-segment` (the omnibar's groups, `Segmented`, Vellum's kinds) | `data-tone` (`muted`, `onFill`) on `.ui-kbd`; `data-key` (the cap's label, such as `⌃`) on `.ui-kbd-key`; `aria-pressed` on segments |
 
 ### What an app has to style
@@ -143,8 +144,8 @@ app gives:
   (`[aria-invalid]`) and a moving row or block (`[data-moving]`, `[data-drop-position]`).
 - **What depends on the viewport**: the rail (`.ui-side[data-rail]` narrows nothing by itself),
   hiding `.ui-side` where the drawer takes over, the drawer's width, the toast viewport's width,
-  Folio's phone bar against the bar's Save, the settings panel and window on phones, Vellum's
-  gutter, and where key caps and shortcut hints show.
+  Folio's phone bar against the bar's Save, the settings panel and window on phones, whether
+  Vellum's floating bar docks (see [Vellum](#vellum)), and where key caps and shortcut hints show.
 
 [@jfalava/ui-look](https://www.npmjs.com/package/@jfalava/ui-look) draws all of it on `@jfalava/ui-brand`'s Tailwind theme, the look
 ui.jfa.dev shows; an app on Tailwind imports it after `layout.css`, and one in plain CSS can read
@@ -236,6 +237,24 @@ Vellum(h, {
   onEmit: { Changed: ({ markdown }) => Message.ChangedBody({ markdown }) },
 });
 ```
+
+`controls` picks how the open block's controls look. `"floating"`, the default, is a bar of icons
+over the block, with bold, italic and link: it covers what is above the block and takes no room
+in the page. `"labelled"` is a bar of icons with words inside the block, which pushes the page
+down and covers nothing, and a closed block under the pointer shows Move and Add on its edge.
+
+`layout.css` lays the floating bar over the block and keeps it in view while a long block
+scrolls. In a narrow container, such as a phone, dock it at the top of Vellum by making the open
+item static, as `@jfalava/ui-look` does with a container query:
+
+```css
+.ui-vellum-item[data-open]:has(> .ui-vellum-float) {
+  position: static;
+}
+```
+
+Set `--ui-vellum-top` to the height of anything that sticks above it in the same scroller, such as
+Folio's bar; `ui-look` sets it for Folio.
 
 `kinds` limits the block kinds offered (`text`, `heading`, `list`, `quote`, `code`, `image`), for
 a page whose public rendering keeps fewer. Blocks are cut with `marked`'s lexer, which reports

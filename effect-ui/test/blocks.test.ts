@@ -54,6 +54,84 @@ describe("moved", () => {
   });
 });
 
+describe("movedAround", () => {
+  const block = { before: "# Title\nintro\n\n", text: "open\n\nstill open", after: "\n\nend\n" };
+
+  it("moves the open block as one, whatever is typed in it, and keeps it open", () => {
+    const up = Blocks.movedAround(block, 2, 1);
+    expect(up).toEqual({
+      before: "# Title\n\n",
+      text: block.text,
+      after: "\n\nintro\n\nend\n",
+    });
+    expect(Blocks.placeOf(up)).toEqual({ index: 1, count: 4 });
+    expect(Blocks.movedAround(block, 2, 3)).toEqual({
+      before: "# Title\nintro\n\nend\n\n",
+      text: block.text,
+      after: "\n",
+    });
+  });
+
+  it("moves another block past the open one", () => {
+    expect(Blocks.movedAround(block, 3, 0)).toEqual({
+      before: "end\n\n# Title\n\nintro\n\n",
+      text: block.text,
+      after: "\n",
+    });
+  });
+
+  it("moves an empty open block without joining its neighbours", () => {
+    const empty = Blocks.insertedAt("one\n\ntwo", 3);
+    const next = Blocks.movedAround(empty, 1, 2);
+    expect(next).toEqual({ before: "one\n\ntwo\n\n", text: "", after: "" });
+    expect(Blocks.withoutBlock(next)).toBe("one\n\ntwo");
+  });
+});
+
+describe("withMark", () => {
+  /** Applies a mark to the text between `[` and `]`, and shows the new selection the same way. */
+  const mark = (written: string, kind: Blocks.Mark) => {
+    const start = written.indexOf("[");
+    const end = written.indexOf("]") - 1;
+    const { text, selection } = Blocks.withMark(
+      written.replace("[", "").replace("]", ""),
+      { start, end },
+      kind,
+    );
+    return `${text.slice(0, selection.start)}[${text.slice(selection.start, selection.end)}]${text.slice(selection.end)}`;
+  };
+
+  it("marks the word at the caret, and unmarks it the second time", () => {
+    expect(mark("two ba[]gs", "bold")).toBe("two **[bags]**");
+    expect(mark("two **ba[]gs**", "bold")).toBe("two [bags]");
+    expect(mark("two  [] bags", "italic")).toBe("two  *[]* bags");
+  });
+
+  it("tells bold from italic in the same words", () => {
+    expect(mark("**[bags]**", "italic")).toBe("***[bags]***");
+    expect(mark("***[bags]***", "bold")).toBe("*[bags]*");
+    expect(mark("***[bags]***", "italic")).toBe("**[bags]**");
+  });
+
+  it("leaves out the space a double-click takes, and takes in stars that were selected", () => {
+    expect(mark("two [bags ]of", "bold")).toBe("two **[bags]** of");
+    expect(mark("two [**bags**] of", "bold")).toBe("two [bags] of");
+    expect(mark("[a **b** c]", "bold")).toBe("**[a b c]**");
+  });
+
+  it("marks each selected line's words, not its list marker", () => {
+    expect(mark("- [one\n  2. two\n\n> thr]ee", "bold")).toBe(
+      "- **[one**\n  2. **two**\n\n> **thr]**ee",
+    );
+    expect(mark("- **[one**\n- two]", "bold")).toBe("- **[one**\n- **two]**");
+    expect(mark("- **[one**\n- **two]**", "bold")).toBe("- [one\n- two]");
+  });
+
+  it("makes a link and selects its address", () => {
+    expect(mark("see [the docs ]now", "link")).toBe("see [the docs]([https://]) now");
+  });
+});
+
 describe("withKindAt", () => {
   const block = { before: "intro\n\n", text: "first\nsecond\nthird", after: "\n\nend" };
 

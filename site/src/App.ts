@@ -632,7 +632,7 @@ const sectionView = (
         open,
         title: "Vellum",
         description:
-          "A Markdown body edited one block at a time. Click a block to edit its Markdown in place, turn it into another kind from its bar, drag a handle to reorder, or switch to the whole source.",
+          "A Markdown body edited one block at a time. Click a block to edit its Markdown in place and get its controls on top of it: move it, add beside it, turn it into another kind. They float as icons or, with controls set to labelled, sit in the block with words.",
         content: VellumDemo(h, { key: `${scope}-vellum-demo`, props: { scope } }),
       });
     case "folio":

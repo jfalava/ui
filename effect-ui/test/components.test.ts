@@ -397,6 +397,75 @@ describe("Vellum", () => {
       }),
     ));
 
+  it("moves the open block with Up and Down, keeping it open and focus on the button", () =>
+    run(
+      Effect.gen(function* () {
+        const s = yield* Story.make(Vellum, props);
+        s.send(VellumMessage.RequestedOpenBlock({ start: 7, end: 19 }));
+        s.resolve(HtmlCommand.Focus, { found: true });
+        // It is last already: nothing to emit or focus.
+        s.send(VellumMessage.ClickedMove({ by: 1 }));
+        s.send(VellumMessage.ClickedMove({ by: -1 }));
+        s.emitted(VellumEvents.Changed({ markdown: "first\nsecond\n\nintro" }));
+        s.resolve(HtmlCommand.Focus, { found: true });
+        expect(s.model.open).toEqual({ before: "", text: "first\nsecond", after: "\n\nintro" });
+      }),
+    ));
+
+  it("marks the selection in the open block and selects the same words again", () =>
+    run(
+      Effect.gen(function* () {
+        const s = yield* Story.make(Vellum, props);
+        s.send(VellumMessage.RequestedOpenBlock({ start: 7, end: 19 }));
+        s.resolve(HtmlCommand.Focus, { found: true });
+        s.send(VellumMessage.UpdatedSelection({ start: 6, end: 12 }));
+        s.send(VellumMessage.ClickedMark({ mark: "bold" }));
+        s.emitted(VellumEvents.Changed({ markdown: "intro\n\nfirst\n**second**" }));
+        s.resolve(HtmlCommand.Focus, { found: true });
+        s.resolve(HtmlCommand.Select, { found: true });
+        expect(s.model.selection).toEqual({ start: 8, end: 14 });
+      }),
+    ));
+
+  // The list refuses two rows with one id, and a block's id comes from its text.
+  it("draws equal blocks on both sides of an open one, with the controls the page picks", () =>
+    run(
+      Effect.gen(function* () {
+        const markdown = "same\n\nmiddle\n\nsame";
+        const toolbar = HtmlLocator.role("toolbar", { name: "Block" });
+        const button = (name: string) => HtmlLocator.role("button", { name });
+        const middle = Locator.and(Locator.tag("p"), Locator.text("middle"));
+        const floating = yield* HtmlScene.make(Vellum, { ...props, markdown });
+        expect(() =>
+          floating
+            .expect(toolbar)
+            .toBeAbsent()
+            .click(middle)
+            .resolve(HtmlCommand.Focus, { found: true })
+            .expect(toolbar)
+            .toExist()
+            .expect(button("Bold"))
+            .toExist()
+            .expect(button("Move up"))
+            .toExist(),
+        ).not.toThrow();
+        const labelled = yield* HtmlScene.make(Vellum, {
+          ...props,
+          markdown,
+          controls: "labelled",
+        });
+        expect(() =>
+          labelled
+            .click(middle)
+            .resolve(HtmlCommand.Focus, { found: true })
+            .expect(toolbar)
+            .toHaveText(/MoveUpDownAddRemoveDoneTextHeading/u)
+            .expect(button("Bold"))
+            .toBeAbsent(),
+        ).not.toThrow();
+      }),
+    ));
+
   it("opens a block when its link is clicked, instead of following the link", () =>
     run(
       Effect.gen(function* () {

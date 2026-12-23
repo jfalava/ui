@@ -1072,30 +1072,135 @@
 
   /* VELLUM ---------------------------------------------------------------------------------- */
 
+  /* Its own width, not the window's, decides whether the floating bar docks: a narrow pane on a
+   * wide screen is as short of room as a phone. */
+  .ui-vellum {
+    container: vellum / inline-size;
+  }
+  /* What sticks above Vellum's bar in a Folio: its own bar. */
+  .ui-folio {
+    --ui-vellum-top: 3.5rem;
+  }
   .ui-vellum-blocks {
     @apply m-0 list-none p-0;
   }
-  /* Reach left over the gutter, so dragging straight down the handles stays inside the list. */
-  .ui-vellum-blocks:has(> li > .ui-vellum-gutter > .ui-vellum-handle) {
-    @apply md:-ml-24 md:pl-24;
-  }
   .ui-vellum-item {
-    @apply relative list-none data-drop-position:ring-2 data-drop-position:ring-ring/50 data-moving:opacity-50;
+    @apply list-none;
   }
-  /* The handle and the + sit in the margin left of the block, shown on hover or focus. */
-  .ui-vellum-gutter {
-    @apply absolute top-1 right-full mr-5 hidden gap-1 opacity-0 transition-opacity focus-within:opacity-100 pointer-coarse:opacity-100 md:flex;
+  /* Where a moving block would land: a line above or below the block it is over. */
+  .ui-vellum-item[data-drop-position]::after {
+    @apply absolute -inset-x-3 h-0.75 rounded-full bg-primary content-[""];
   }
-  .ui-vellum-item:hover > .ui-vellum-gutter {
-    @apply opacity-100;
+  .ui-vellum-item[data-drop-position="before"]::after {
+    @apply -top-0.5;
   }
-  .ui-vellum-handle,
-  .ui-vellum-insert {
-    @apply grid size-control place-items-center rounded-md bg-surface font-sans text-sm text-muted-foreground hover:bg-raised hover:text-foreground;
+  .ui-vellum-item[data-drop-position="after"]::after {
+    @apply -bottom-0.5;
+  }
+  .ui-vellum-item[data-moving] > :not(.ui-vellum-float) {
+    @apply opacity-50;
   }
   .ui-vellum-handle {
-    @apply cursor-grab data-moving:bg-raised;
+    @apply cursor-grab;
   }
+
+  /* The floating bar, above the block's top edge, over whatever is there. */
+  .ui-vellum-float {
+    inset: -2.75rem -0.75rem 0;
+  }
+  .ui-vellum-float > .ui-vellum-toolbar {
+    @apply flex gap-1.5 font-sans;
+    top: calc(var(--ui-vellum-top, 0px) + 0.5rem);
+  }
+  /* While its block is dragged the bar would hide where it can go. A move by the keyboard keeps
+   * it, with the focused handle. */
+  .ui-vellum-item[data-moving]
+    > .ui-vellum-float:not(:has(.ui-vellum-handle[aria-pressed="true"])) {
+    @apply opacity-0;
+  }
+  .ui-vellum-tools {
+    @apply flex h-9.5 items-center bg-popover px-0.75 inset-ring inset-ring-foreground/20;
+  }
+  .ui-vellum-tools:first-child {
+    @apply rounded-lg;
+  }
+  .ui-vellum-tools:nth-child(2) {
+    @apply rounded-l-lg;
+  }
+  .ui-vellum-tools:last-child {
+    @apply rounded-r-lg;
+  }
+  /* The groups after the first read as one bar, sharing their edges. */
+  .ui-vellum-tools:nth-child(n + 3) {
+    @apply -ml-1.75;
+  }
+  .ui-vellum-tool {
+    @apply flex h-control min-w-8 items-center justify-center rounded-md text-foreground transition-colors outline-none hover:bg-(--control-hover) focus-visible:ring-2 focus-visible:ring-ring/60 data-disabled:cursor-default data-disabled:text-faint data-disabled:opacity-50 data-disabled:hover:bg-transparent data-popup-open:bg-(--control-selected) data-popup-open:text-(--control-ink);
+  }
+  .ui-vellum-tool svg {
+    @apply size-4.5;
+  }
+  .ui-vellum-tool:has(.ui-vellum-caret) {
+    @apply gap-0.5 px-1.5;
+  }
+  .ui-vellum-tool .ui-vellum-caret {
+    @apply size-3;
+  }
+  .ui-vellum-menu {
+    @apply w-44;
+  }
+  .ui-vellum-menu .ui-menu-option {
+    @apply text-foreground;
+  }
+  .ui-vellum-menu .ui-menu-option[aria-checked="true"] {
+    @apply bg-(--control-selected) text-(--control-ink);
+  }
+  .ui-vellum-menu .ui-menu-option svg {
+    @apply size-4 shrink-0;
+  }
+
+  /* Docked: one bar across Vellum, at the top of the page or pane it scrolls in. */
+  @container vellum (width < 30rem) {
+    .ui-vellum-item[data-open]:has(> .ui-vellum-float) {
+      @apply static;
+    }
+    .ui-vellum-float {
+      top: -3.25rem;
+    }
+    .ui-vellum-float > .ui-vellum-toolbar {
+      @apply w-full gap-0;
+      top: var(--ui-vellum-top, 0px);
+    }
+    .ui-vellum-tools {
+      @apply h-11.5 flex-auto px-0;
+    }
+    .ui-vellum-tools:nth-child(n) {
+      @apply -ml-px rounded-none first:ml-0 first:rounded-l-lg last:rounded-r-lg;
+    }
+    .ui-vellum-tool {
+      @apply h-full min-w-0 flex-1;
+    }
+    .ui-vellum-editor {
+      scroll-margin-top: calc(var(--ui-vellum-top, 0px) + 3.5rem);
+    }
+  }
+  /* Labelled: Move and Add on the edge of a closed block, shown on hover or focus. */
+  .ui-vellum-edge {
+    @apply absolute -top-4 -right-1 z-5 flex gap-0.5 rounded-lg bg-popover p-0.5 font-sans opacity-0 inset-ring inset-ring-foreground/20 transition-opacity focus-within:opacity-100;
+  }
+  .ui-vellum-edge :is(.ui-vellum-handle, .ui-vellum-insert) {
+    @apply text-foreground;
+  }
+  .ui-vellum-item:hover > .ui-vellum-edge {
+    @apply opacity-100;
+  }
+  /* A press opens the block, whose bar has them; hidden buttons there would only catch it. */
+  @media (hover: none) {
+    .ui-vellum-edge {
+      @apply hidden;
+    }
+  }
+
   /* A rendered block, in the page's prose. */
   .ui-vellum-block {
     @apply -mx-3 cursor-text rounded-lg px-3 py-1 font-serif text-[1.125rem] leading-[1.7] text-foreground transition-colors [overflow-wrap:anywhere] outline-none hover:bg-surface focus-visible:bg-surface focus-visible:ring-2 focus-visible:ring-ring/60;
@@ -1115,26 +1220,53 @@
   .ui-vellum-editor {
     @apply -mx-3 my-2 overflow-hidden rounded-lg bg-surface font-sans ring-1 ring-nested;
   }
-  .ui-vellum-toolbar {
-    @apply flex items-center gap-1 overflow-x-auto bg-raised p-1.5 [scrollbar-width:none];
+  /* The labelled bar, on top of the block's text: what to do with the block, then its kind. */
+  .ui-vellum-editor > .ui-vellum-toolbar {
+    @apply space-y-1 bg-raised p-1.5;
+  }
+  .ui-vellum-actions {
+    @apply flex flex-wrap gap-1;
   }
   .ui-vellum-kinds {
-    @apply flex gap-1;
+    @apply flex gap-1 overflow-x-auto [scrollbar-width:none];
   }
-  .ui-vellum-kinds .ui-segment {
-    @apply whitespace-nowrap;
+  .ui-vellum :is(.ui-vellum-edge, .ui-vellum-toolbar) .ui-segment {
+    @apply inline-flex shrink-0 items-center gap-1.5 px-2 whitespace-nowrap data-disabled:opacity-50;
+  }
+  .ui-vellum :is(.ui-vellum-edge, .ui-vellum-toolbar) .ui-segment svg {
+    @apply size-4 shrink-0;
+  }
+  .ui-vellum-actions .ui-segment {
+    @apply text-foreground;
   }
   .ui-vellum-toolbar-spacer {
     @apply ml-auto;
   }
-  .ui-vellum-remove {
-    @apply h-control-sm rounded-md bg-destructive/25 px-2 text-xs font-medium text-destructive hover:bg-destructive/35;
+  .ui-vellum-actions .ui-vellum-remove {
+    @apply bg-destructive/15 text-destructive hover:bg-destructive/25 hover:text-destructive;
   }
-  .ui-vellum-done {
-    @apply h-control-sm rounded-md bg-nested px-2 text-xs font-medium hover:bg-surface;
+  .ui-vellum-actions .ui-vellum-done {
+    @apply bg-foreground/10;
+  }
+  @container vellum (width < 30rem) {
+    .ui-vellum-toolbar .ui-segment {
+      @apply h-11;
+    }
+    .ui-vellum-actions {
+      @apply gap-0.5;
+    }
+    .ui-vellum .ui-vellum-actions .ui-segment {
+      @apply gap-1 px-1.25;
+    }
+  }
+  /* A finger moves a block with Up and Down: it can't start a browser drag. */
+  @media (pointer: coarse) {
+    .ui-vellum .ui-vellum-toolbar .ui-vellum-handle {
+      @apply hidden;
+    }
   }
   .ui-vellum-input {
-    @apply field-sizing-content block min-h-20 w-full resize-none bg-transparent p-3.5 font-mono text-sm leading-6 outline-none placeholder:text-faint;
+    @apply field-sizing-content block w-full resize-none bg-transparent p-3.5 font-mono text-sm leading-6 outline-none placeholder:text-faint;
   }
   .ui-vellum-hint {
     @apply px-3.5 pb-2.5 text-xs text-faint;
@@ -1160,10 +1292,14 @@
   /* Page buttons, as `.ui-button` draws them. */
   .ui-vellum-add-kind,
   .ui-vellum-toggle {
-    @apply inline-flex h-control items-center rounded-lg bg-surface px-control-inset font-sans text-[0.8125rem] font-medium text-foreground transition-colors hover:bg-raised;
+    @apply inline-flex h-control items-center gap-control-gap rounded-lg bg-surface px-control-inset font-sans text-[0.8125rem] font-medium text-foreground transition-colors hover:bg-raised;
   }
   .ui-vellum-toggle {
     @apply ml-auto aria-pressed:bg-nested;
+  }
+  .ui-vellum-add-kind svg,
+  .ui-vellum-toggle svg {
+    @apply size-4 shrink-0;
   }
 }
 

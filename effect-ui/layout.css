@@ -1,7 +1,8 @@
 /*
  * The layout the blocks need to work at all, and nothing else: wrappers that must not box their
  * content, the layers dialogs and the sidebar drawer open in, the toast viewport's place, the
- * omnibar's dropdown and its press-outside catcher, and the movement of a swipe. No colours,
+ * omnibar's dropdown and its press-outside catcher, Vellum's bar over the open block, and the
+ * movement of a swipe. No colours,
  * fonts or sizes. Every rule is in the `ui-effect-ui` cascade layer and inside `:where()`, so the
  * app's own rules win: unlayered rules beat every layer, and layered ones beat it when their layer
  * comes later. So the layer must come first: import this file before anything that declares
@@ -178,5 +179,28 @@
   }
   :where(.ui-omnibar-picker) {
     right: 0;
+  }
+
+  /*
+   * Vellum's floating bar lies over the open block, out of the flow, and stays in view while a
+   * long block scrolls: it sticks inside `.ui-vellum-float`, which covers the block. To dock it at
+   * the top instead, make the open item `position: static`: the float then covers all of Vellum,
+   * and the bar sticks for as long as any of it shows. `--ui-vellum-top` is the height of
+   * whatever sticks above it.
+   */
+  :where(.ui-vellum, .ui-vellum-item) {
+    position: relative;
+  }
+  :where(.ui-vellum-float) {
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    pointer-events: none;
+  }
+  :where(.ui-vellum-float > .ui-vellum-toolbar) {
+    position: sticky;
+    top: var(--ui-vellum-top, 0px);
+    width: max-content;
+    pointer-events: auto;
   }
 }
