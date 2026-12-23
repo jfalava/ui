@@ -16,7 +16,7 @@
     },
     "astro": {
       "name": "@jfalava/ui-astro",
-      "version": "0.5.2",
+      "version": "0.6.0",
       "dependencies": {
         "@jfalava/ui-brand": "workspace:^",
         "clsx": "2.1.1",
@@ -40,7 +40,7 @@
     },
     "brand": {
       "name": "@jfalava/ui-brand",
-      "version": "0.4.2",
+      "version": "0.5.0",
       "devDependencies": {
         "@oxlint/plugins": "catalog:build",
         "@types/node": "catalog:types",
@@ -126,7 +126,7 @@
     },
     "look": {
       "name": "@jfalava/ui-look",
-      "version": "0.3.0",
+      "version": "0.4.0",
       "dependencies": {
         "@jfalava/ui-brand": "workspace:^",
       },
@@ -143,7 +143,7 @@
     },
     "og": {
       "name": "@jfalava/ui-og",
-      "version": "0.4.0",
+      "version": "0.5.0",
       "dependencies": {
         "@jfalava/ui-brand": "workspace:^",
         "@resvg/resvg-js": "2.6.2",

@@ -12,7 +12,7 @@ pub enum Tone {
     Neutral,
     /// A quiet fill with no border.
     Subtle,
-    /// The brand's violet.
+    /// The brand's purple.
     Accent,
     Success,
     Warning,

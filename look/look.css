@@ -142,7 +142,7 @@
   }
   /* A card's main action. */
   .ui-button[data-variant="primary"] {
-    @apply bg-primary text-primary-foreground inset-ring-0 hover:bg-primary/90 disabled:hover:bg-primary;
+    @apply bg-action text-action-foreground inset-ring-0 hover:bg-action/90 disabled:hover:bg-action;
   }
   /* A button that leads to what can't be undone, or takes something away, such as a connection. */
   .ui-button[data-variant="danger"] {
@@ -150,7 +150,7 @@
   }
   /* A button that does what can't be undone. */
   .ui-button[data-variant="destructive"] {
-    @apply bg-destructive text-white inset-ring-0 hover:bg-destructive/90 disabled:hover:bg-destructive;
+    @apply bg-destructive text-destructive-foreground inset-ring-0 hover:bg-destructive/90 disabled:hover:bg-destructive;
   }
   /* A smaller button, for a row's actions. */
   .ui-button[data-size="sm"] {
@@ -1056,7 +1056,7 @@
   }
   /* Discarding can't be undone: filled, as `.ui-button[data-variant="destructive"]`. */
   .ui-folio-discard-confirm {
-    @apply h-control bg-destructive px-control-inset text-white hover:bg-destructive/90;
+    @apply h-control bg-destructive px-control-inset text-destructive-foreground hover:bg-destructive/90;
   }
 
   /* VELLUM ---------------------------------------------------------------------------------- */

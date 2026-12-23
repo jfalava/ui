@@ -37,7 +37,7 @@
   --nb-primary-foreground: var(--jfa-primary-foreground);
   /* jfa.dev's buttons hover at bg-primary/80. */
   --nb-primary-hover: color-mix(in oklch, var(--jfa-primary) 80%, transparent);
-  /* Wayfinding (current page, section, tab, focus) uses the brand's violet. */
+  /* Wayfinding (current page, section, tab, focus) uses the brand's purple. */
   --nb-brand: var(--jfa-primary);
   --nb-brand-wash: color-mix(in oklch, var(--jfa-primary) 8%, transparent);
 

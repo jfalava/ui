@@ -82,7 +82,7 @@ has alpha); `color.dark` is the full dark set. Fonts give the family and the CSS
 ```ts
 import tokens from "@jfalava/ui-brand/tokens.json" with { type: "json" };
 
-tokens.color.light.primary.hex; // "#4f39f6", for a manifest's theme_color
+tokens.color.light.primary.hex; // "#772c94", for a manifest's theme_color
 ```
 
 `ttf/` holds IBM Plex Sans Regular, SemiBold and Bold as static TTF, from IBM's

@@ -26,14 +26,9 @@ const COLUMN = 620;
 const { light, dark } = tokens.color;
 const FAMILY = tokens.font.sans.family;
 
-// Blob colours, all brand tokens. The dark background among them gives the mesh its depth.
-const PALETTE = [
-  light.primary.hex,
-  dark.primary.hex,
-  light["chart-4"].hex,
-  light["chart-3"].hex,
-  dark.background.hex,
-];
+// Blob colours, all brand tokens: its purples, its bronze, and the dark background for depth. Any
+// can land behind the site's name, so none is as light as dark mode's primary or the action gold.
+const PALETTE = [light.primary.hex, light.ring.hex, dark.accent.hex, dark.background.hex];
 
 /** FNV-1a over the seed, then mulberry32: the same seed gives the same numbers on any runtime. */
 const random = (seed: string): (() => number) => {
@@ -294,7 +289,10 @@ export async function createShareCards(
             el({ fontWeight: 600, color: dark.foreground.hex }, home ?? site.name),
             home !== undefined || byline === false
               ? undefined
-              : el({ fontWeight: 400, color: "rgb(250 250 250 / 0.7)", marginLeft: 8 }, byline),
+              : el(
+                  { fontWeight: 400, color: dark.foreground.hex, opacity: 0.8, marginLeft: 8 },
+                  byline,
+                ),
           ],
         ),
       ],

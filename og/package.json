@@ -1,6 +1,6 @@
 {
   "name": "@jfalava/ui-og",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "jfalava's OpenGraph image generator for any site or framework, powered by Satori.",
   "keywords": [
     "og-image",

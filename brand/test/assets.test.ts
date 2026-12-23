@@ -86,19 +86,18 @@ describe("plain CSS", () => {
 });
 
 describe("tokens.json", () => {
-  // Expected hexes come from outside this package: Tailwind's palette publishes the same oklch
-  // values with these sRGB hexes (indigo-600, indigo-400, neutral-900), and the docs sites' web
-  // manifests carry #4f39f6 as the brand's theme colour.
-  it("converts oklch to the sRGB hex other tools publish for it", () => {
-    expect(tokens.color.light.primary.hex).toBe("#4f39f6");
-    expect(tokens.color.dark.primary.hex).toBe("#7c86ff");
-    expect(tokens.color.light.foreground.hex).toBe("#171717");
-    expect(tokens.color.light.background.hex).toBe("#ffffff");
+  // Expected hexes come from outside this package: they are the pixels sampled from the reference
+  // screenshots, which tokens.css holds as oklch.
+  it("converts oklch to the sRGB hex it was sampled from", () => {
+    expect(tokens.color.dark.primary.hex).toBe("#eda9f6");
+    expect(tokens.color.dark.action.hex).toBe("#c1985f");
+    expect(tokens.color.dark.foreground.hex).toBe("#eed7a9");
+    expect(tokens.color.dark.background.hex).toBe("#1d1d27");
   });
 
   it("keeps alpha as a fourth byte and hex values as they are", () => {
-    expect(tokens.color.dark.border).toEqual({ css: "oklch(1 0 0 / 12%)", hex: "#ffffff1f" });
-    expect(tokens.color.dark.stage.hex).toBe("#0e1116");
+    expect(tokens.color.dark.border.hex).toBe("#c1985f42");
+    expect(tokens.color.dark.stage.hex).toBe("#131217");
   });
 
   it("gives dark mode every colour light mode has", () => {

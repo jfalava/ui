@@ -48,7 +48,7 @@ controls of the app's own:
 
 | Class | What it is | Attributes |
 | --- | --- | --- |
-| `.ui-button` | A page button, on `surface`; inside `.ui-card`, on the page's colour with an edge | `data-variant`: `primary` (a card's main action), `danger` (red text, for what can't be undone or takes something away), `destructive` (filled red, for doing it); `data-size="sm"` for a row's actions; `disabled` |
+| `.ui-button` | A page button, on `surface`; inside `.ui-card`, on the page's colour with an edge | `data-variant`: `primary` (a card's main action, in the brand's `action` gold), `danger` (red text, for what can't be undone or takes something away), `destructive` (filled red, for doing it); `data-size="sm"` for a row's actions; `disabled` |
 | `.ui-card` | A card on the page: `surface`, the lit edge and `p-card` |  |
 | `.ui-field` | A label around its caption and an `input`, `select` or `textarea` | `data-changed` once it differs from what is stored; `data-invalid` on the label, or `aria-invalid="true"` on the control, once it is refused |
 | `.ui-tone-select` | A `select` tinted like a pill, for a status that changes on pick | `data-tone`: `plain`, `red`, `orange`, `green`, `blue`, `purple`; `disabled` while it saves |

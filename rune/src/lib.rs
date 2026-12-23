@@ -63,7 +63,7 @@ pub fn kit(dark: bool) -> &'static Kit {
         .get_or_init(|| rune::theme::with_blend(srgb, || build(dark, color(dark, "primary"))))
 }
 
-/// [`kit`] with `primary` in place of the tokens' violet: the accents, selection and contrast
+/// [`kit`] with `primary` in place of the tokens' purple: the accents, selection and contrast
 /// buttons in another colour, such as an app that tints its accent over time. Built on every
 /// call, for the blend mode of the window building the view, so cache what you keep.
 pub fn kit_with_primary(dark: bool, primary: Color) -> Kit {
@@ -146,7 +146,7 @@ fn build(dark: bool, primary: Color) -> Kit {
     c.icon_faint = faint;
     c.icon_weaker = faint;
 
-    // The violet: accents, selection, and the contrast buttons (Update, Relaunch, confirms),
+    // The purple: accents, selection, and the contrast buttons (Update, Relaunch, confirms),
     // as jfa.dev's ui-button is.
     let on_primary = t("primary-foreground");
     c.bg_accent = primary;
@@ -159,7 +159,7 @@ fn build(dark: bool, primary: Color) -> Kit {
     c.icon_contrast = on_primary;
     c.submit_fg = on_primary;
     c.submit_icon = on_primary;
-    // Switch knobs: white on light's violet track rather than the ink from_palette gives them.
+    // Switch knobs: white on light's purple track rather than the ink from_palette gives them.
     let knob = if dark { t("foreground") } else { background };
     c.knob = knob;
     c.knob_on = knob;
@@ -293,9 +293,9 @@ mod tests {
             assert_eq!(k.c.danger.fg, color(dark, "destructive"));
             assert_eq!(k.c.border_focus, color(dark, "ring"));
         }
-        // From tokens.json, not this crate: the violet, and dark's lighter one.
-        assert_eq!(kit(false).c.bg_accent.hex(), "#4f39f6ff");
-        assert_eq!(kit(true).c.bg_accent.hex(), "#7c86ffff");
+        // From tokens.json, not this crate: the purple, and dark's lighter one.
+        assert_eq!(kit(false).c.bg_accent.hex(), "#772c94ff");
+        assert_eq!(kit(true).c.bg_accent.hex(), "#eda9f6ff");
         assert_eq!(kit(false).radius.lg, 6.4, "--jfa-radius is 0.4rem");
     }
 
