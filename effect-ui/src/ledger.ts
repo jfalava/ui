@@ -112,6 +112,11 @@ export type LedgerColumn<Row, M, Id extends string = string> = Readonly<{
   align?: "start" | "end";
   /** The cell names its row for screen readers (`<th scope="row">`), usually the first column. */
   isRowHeader?: boolean;
+  /**
+   * Keeps the column in its place while `onReorderColumns` lets the others move: it has no handle,
+   * and no other column can be dropped past it. For the first columns, the last ones, or both.
+   */
+  isPinned?: boolean;
   /** Classes for the column's heading and cells, such as a width or `max-sm:hidden`. */
   className?: string;
 }>;
@@ -217,14 +222,18 @@ const headingText = <Row, M, Id extends string>(
     column.heading,
     Icon(h, sortIcons[sortState(column, sort) ?? "none"], "ui-ledger-sort-icon"),
   ] as const;
+  // The kit starts no drag from a button or a link unless it is marked as a handle. A press that
+  // does not move is still a click, so the title sorts and drags its column.
+  const drags = config.onReorderColumns !== undefined && column.isPinned !== true;
+  const mark = { "data-sortable-handle": drags ? "" : undefined };
   return "href" in to
     ? h.a
         .class("ui-ledger-sort")
-        .attr("href", to.href(next))
+        .attrs({ ...mark, href: to.href(next) })
         .children(...content)
     : h.button
         .class("ui-ledger-sort")
-        .attr("type", "button")
+        .attrs({ ...mark, type: "button" })
         .on("click", to.message(next))
         .children(...content);
 };
@@ -290,23 +299,28 @@ export const Ledger = <Row, M, Id extends string>(
 ) => {
   const labels = { ...ledgerLabels, ...config.labels };
   const { columns, onReorderColumns, reorder } = config;
+  const movable = columns.filter((column) => column.isPinned !== true);
   const rowHandles = reorder !== undefined && handleHeading(h, reorder, labels);
+  const still = (column: LedgerColumn<Row, M, Id>) =>
+    headingCell(h, column, config)
+      .key(column.id)
+      .children(headingText(h, column, config));
   if (onReorderColumns === undefined) {
-    const headings = columns.map((column) =>
-      headingCell(h, column, config)
-        .key(column.id)
-        .children(headingText(h, column, config)),
-    );
-    return ledgerBox(h, config, labels, h.tr.children(rowHandles, ...headings));
+    return ledgerBox(h, config, labels, h.tr.children(rowHandles, ...columns.map(still)));
   }
+  // The list counts only the columns that move, and the page all of them.
+  const indexOf = (at: number) => columns.findIndex((column) => column.id === movable[at]?.id);
   return SortableList(h, {
     // A view can have several tables, and two lists in one view need keys of their own.
     key: `${config.label} columns`,
-    props: { items: columns.map((column) => column.id), orientation: "horizontal" },
-    onEmit: ({ from, to }) => onReorderColumns(from, to),
+    props: { items: movable.map((column) => column.id), orientation: "horizontal" },
+    onEmit: ({ from, to }) => onReorderColumns(indexOf(from), indexOf(to)),
     view: (sortable) => {
       const { announcement } = sortable;
       const headings = columns.map((column) => {
+        if (column.isPinned === true) {
+          return still(column);
+        }
         const { id } = column;
         const handle = sortable
           .handle({ element: h.button, id })

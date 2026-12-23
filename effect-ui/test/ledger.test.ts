@@ -285,3 +285,57 @@ describe("Ledgers side by side", () => {
     expect(html).toContain('aria-label="Published"');
   });
 });
+
+describe("Ledger with pinned columns", () => {
+  const PinnedMessage = UiSchema.TaggedEnum({
+    Moved: { from: Schema.Finite, to: Schema.Finite },
+  });
+  const ids = ["first", "a", "b", "c", "last"];
+  const Pinned = Html.component({
+    name: "Pinned",
+    model: Schema.Struct({ move: Schema.String }),
+    message: PinnedMessage,
+  }).make({
+    init: () => ({ move: "" }),
+    update: { Moved: ($, { from, to }) => $.evolve({ move: `${from} to ${to}` }) },
+    view: (h, model) =>
+      h.div.children(
+        h.p.attr("role", "note").children(model.move),
+        Ledger(h, {
+          label: "Files",
+          columns: ids.map((id) => ({
+            id,
+            heading: id,
+            cell: (file: File) => file.name,
+            isPinned: id === "first" || id === "last",
+          })),
+          rows: files,
+          rowId: (file) => file.id,
+          onReorderColumns: (from, to) => PinnedMessage.Moved({ from, to }),
+        }),
+      ),
+  });
+
+  it("gives handles only to the columns that move, and reports their place among all", () =>
+    run(
+      Effect.gen(function* () {
+        const s = yield* HtmlScene.make(Pinned, {});
+        const handles = Locator.make("the handles' names", (root) =>
+          Locator.all(root, HtmlLocator.role("button", { name: /^Reorder the/u })),
+        );
+        expect(() =>
+          s
+            .expect(handles)
+            .toHaveCount(3)
+            // a to the end of the three that move, which is before the last column.
+            .childEmit(
+              SortableList,
+              "Files columns",
+              SortableListEvents.Reordered({ from: 0, to: 2 }),
+            )
+            .expect(HtmlLocator.role("note"))
+            .toHaveText("1 to 3"),
+        ).not.toThrow();
+      }),
+    ));
+});

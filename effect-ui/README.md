@@ -486,5 +486,9 @@ as passed, so splice the column out at `from` and back in at `to`. A page that s
 should store column ids and add the columns it finds no id for, or a column added later never
 shows. `labels.reorderColumn` names the handles and `labels.announce` says the moves.
 
+A column with `isPinned` stays where it is and has no handle, for the first columns, the last ones
+or both. Nothing can be dropped outside the ones that move, and `from` and `to` still index into
+all of `columns`.
+
 Two Ledgers in one view that have `reorder` or `onReorderColumns` need different `label`s, since
 the label also keys their lists.
