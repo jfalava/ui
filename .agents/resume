@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Checks that what .agents/setup installs is still there. It installs nothing.
+set -euo pipefail
+
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+bin="$HOME/.local/bin"
+
+fail() {
+  echo "$1. Run .agents/setup." >&2
+  exit 1
+}
+
+bun_version="$(jq -r '.packageManager | ltrimstr("bun@")' package.json)"
+[[ "$("$bin/bun" --version 2>/dev/null)" == "$bun_version" ]] || fail "Bun $bun_version is missing"
+[[ -x node_modules/.bin/ts-standard ]] || fail "The locked dependencies are missing"
+
+# `rustup run` fails on a missing toolchain, where a bare `cargo` could install it.
+rust_version="$(sed -n 's/^rust-version = "\(.*\)"/\1/p' clap/Cargo.toml)"
+for tool in cargo-clippy rustfmt; do
+  "$bin/rustup" run "$rust_version" "$tool" --version >/dev/null 2>&1 || fail "Rust $rust_version's $tool is missing"
+done
+[[ -x "$bin/cargo-gc" ]] || fail "cargo-gc is missing"
+
+echo "Orb resume check complete (Bun $bun_version, Rust $rust_version)."
