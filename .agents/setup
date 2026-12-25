@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# Prepares an Amp orb: the Bun that package.json pins, the locked dependencies, and the Rust
+# toolchain and cargo-gc that ci.yml's `rust` job checks clap/ with.
+# Amp can run it again on a restored snapshot, so every step skips work already done.
+set -euo pipefail
+
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+step() { printf '[setup +%ss] %s\n' "$SECONDS" "$1"; }
+
+# ~/.local/bin comes before the base image's /usr/local/bin/bun on every orb PATH.
+bin="$HOME/.local/bin"
+cargo_bin="$HOME/.cargo/bin"
+export PATH="$bin:$PATH"
+mkdir -p "$bin"
+
+bun_version="$(jq -r '.packageManager | ltrimstr("bun@")' package.json)"
+if [[ "$("$bin/bun" --version 2>/dev/null)" != "$bun_version" ]]; then
+  step "Installing Bun $bun_version"
+  # SHELL=sh keeps the installer from adding lines to a shell profile.
+  curl -fsSL --compressed https://bun.sh/install | SHELL=sh BUN_INSTALL="$HOME/.local" bash -s "bun-v$bun_version"
+  ln -sf bun "$bin/bunx"
+fi
+
+step "Installing dependencies with Bun $(bun --version)"
+bun install --frozen-lockfile
+
+# The crate's rust-version, as in ci.yml.
+rust_version="$(sed -n 's/^rust-version = "\(.*\)"/\1/p' clap/Cargo.toml)"
+if [[ ! -x "$cargo_bin/rustup" ]]; then
+  step "Installing rustup"
+  curl -fsSL --compressed https://sh.rustup.rs | sh -s -- -y --no-modify-path --profile minimal --default-toolchain none
+fi
+if ! "$cargo_bin/rustup" run "$rust_version" cargo-clippy --version >/dev/null 2>&1 ||
+  ! "$cargo_bin/rustup" run "$rust_version" rustfmt --version >/dev/null 2>&1; then
+  step "Installing Rust $rust_version"
+  "$cargo_bin/rustup" toolchain install "$rust_version" --profile minimal --component rustfmt,clippy
+fi
+"$cargo_bin/rustup" default "$rust_version"
+
+# The release ci.yml pins its cargo-gc action to.
+gc_version="$(sed -n 's/.*leostera\/cargo-gc@.* # v//p' .github/workflows/ci.yml)"
+if [[ "$("$cargo_bin/cargo-gc" --version 2>/dev/null)" != "cargo-gc $gc_version" ]]; then
+  step "Installing cargo-gc $gc_version"
+  archive="cargo-gc-v$gc_version-x86_64-unknown-linux-gnu.tar.gz"
+  release="https://github.com/leostera/cargo-gc/releases/download/v$gc_version"
+  tmp="$(mktemp -d)"
+  trap 'rm -rf "$tmp"' EXIT
+  curl -fsSL "$release/$archive" -o "$tmp/$archive"
+  curl -fsSL "$release/SHA256SUMS" -o "$tmp/SHA256SUMS"
+  (cd "$tmp" && sha256sum --check --ignore-missing --strict SHA256SUMS)
+  tar -xzf "$tmp/$archive" -C "$cargo_bin" ./cargo-gc
+fi
+# ~/.cargo/bin is not on an orb's PATH.
+ln -sf "$cargo_bin"/* "$bin/"
+
+step "Fetching the locked crates"
+cargo fetch --locked
+
+step "Done"
