@@ -19,42 +19,39 @@
   --jfa-text-label: 0.6875rem;
   --jfa-text-kbd: 0.6875rem;
   --jfa-text-kbd-xs: 0.625rem;
-  /*
-   * Purple and gold, on slate at night and on sand by day. Purple (primary) marks where you are:
-   * the open page, a selection. Gold (action) is what you press, and the text, lines and focus
-   * rings around it are its tints.
-   */
-  --jfa-background: oklch(0.975 0.012 84);
-  --jfa-foreground: oklch(0.25 0.035 70);
-  --jfa-card: oklch(0.99 0.007 84);
-  --jfa-card-foreground: oklch(0.25 0.035 70);
-  --jfa-popover: oklch(0.99 0.007 84);
-  --jfa-popover-foreground: oklch(0.25 0.035 70);
-  --jfa-primary: oklch(0.45 0.17 315);
-  --jfa-primary-foreground: oklch(0.98 0.012 84);
-  --jfa-action: oklch(0.7053 0.0891 74.63);
-  --jfa-action-foreground: oklch(0.1331 0.0211 59.19);
-  --jfa-secondary: oklch(0.94 0.022 84);
-  --jfa-secondary-foreground: oklch(0.25 0.035 70);
-  --jfa-muted: oklch(0.94 0.022 84);
-  --jfa-muted-foreground: oklch(0.45 0.055 74);
-  --jfa-accent: oklch(0.92 0.035 318);
-  --jfa-accent-foreground: oklch(0.36 0.14 315);
-  --jfa-destructive: oklch(0.48 0.2 27.325);
+  /* Imperial: purple marks selections, bronze marks actions. */
+  --jfa-background: #faf2e2;
+  --jfa-foreground: #382132;
+  --jfa-heading: #361448;
+  --jfa-selection: #f1e6f4;
+  --jfa-card: #fffaf0;
+  --jfa-card-foreground: #382132;
+  --jfa-popover: #fffaf0;
+  --jfa-popover-foreground: #382132;
+  --jfa-primary: #762092;
+  --jfa-primary-foreground: #fff3ff;
+  --jfa-action: #f4d4a9;
+  --jfa-action-foreground: #642e0c;
+  --jfa-secondary: #f3e3d0;
+  --jfa-secondary-foreground: #382132;
+  --jfa-muted: #f3e3d0;
+  --jfa-muted-foreground: #894019;
+  --jfa-accent: #f1def8;
+  --jfa-accent-foreground: #762092;
+  --jfa-destructive: #ac2136;
   --jfa-destructive-foreground: oklch(0.985 0 0);
-  --jfa-success: oklch(0.49 0.135 163.225);
+  --jfa-success: #11654b;
   --jfa-success-foreground: oklch(0.985 0 0);
-  /* Orange enough to stand apart from the gold text beside it. */
-  --jfa-warning: oklch(0.52 0.145 47);
+  --jfa-warning: #883f00;
   /* Fixed dark surfaces for artwork and editor chrome. Stage never changes with the theme. */
   --jfa-stage: #131217;
   --jfa-rail: #22242f;
   --jfa-rail-border: oklch(0.353 0.0455 76.03);
   --jfa-rail-foreground: oklch(0.7165 0.0784 72.55);
   --jfa-rail-swatch: oklch(0.4073 0.022 58.97);
-  --jfa-border: oklch(0.87 0.035 82);
-  --jfa-input: oklch(0.87 0.035 82);
-  --jfa-ring: oklch(0.56 0.09 75);
+  --jfa-border: #d9b68f;
+  --jfa-input: #d9b68f;
+  --jfa-ring: #963e09;
   --jfa-chart-1: oklch(0.65 0.2 30);
   --jfa-chart-2: oklch(0.65 0.18 150);
   --jfa-chart-3: oklch(0.65 0.18 250);
@@ -82,47 +79,70 @@
   --jfa-spacing-item-y: 0.25rem;
   --jfa-spacing-cell: 0.5rem;
   --jfa-spacing-row: 2.5rem;
-  --jfa-sidebar: oklch(0.955 0.018 84);
-  --jfa-sidebar-foreground: oklch(0.25 0.035 70);
-  --jfa-sidebar-primary: oklch(0.45 0.17 315);
-  --jfa-sidebar-primary-foreground: oklch(0.98 0.012 84);
-  --jfa-sidebar-accent: oklch(0.92 0.035 318);
-  --jfa-sidebar-accent-foreground: oklch(0.36 0.14 315);
-  --jfa-sidebar-border: oklch(0.87 0.035 82);
-  --jfa-sidebar-ring: oklch(0.56 0.09 75);
+  --jfa-sidebar: #fff5e2;
+  --jfa-sidebar-foreground: #382132;
+  --jfa-sidebar-primary: #762092;
+  --jfa-sidebar-primary-foreground: #fff3ff;
+  --jfa-sidebar-accent: #f1def8;
+  --jfa-sidebar-accent-foreground: #762092;
+  --jfa-sidebar-border: #d9b68f;
+  --jfa-sidebar-ring: #963e09;
 }
 
 .dark,
 [data-mode="dark"] {
-  --jfa-background: oklch(0.2353 0.0191 284.84);
-  --jfa-foreground: oklch(0.8869 0.0652 84.44);
-  --jfa-card: oklch(0.2689 0.0093 53.08);
-  --jfa-card-foreground: oklch(0.8869 0.0652 84.44);
-  --jfa-popover: oklch(0.2689 0.0093 53.08);
-  --jfa-popover-foreground: oklch(0.8869 0.0652 84.44);
-  --jfa-primary: oklch(0.8243 0.1277 322.58);
-  --jfa-primary-foreground: oklch(0.1625 0.0341 313.75);
-  --jfa-secondary: oklch(0.3161 0.0145 54.04);
-  --jfa-secondary-foreground: oklch(0.8869 0.0652 84.44);
-  --jfa-muted: oklch(0.3161 0.0145 54.04);
-  --jfa-muted-foreground: oklch(0.7165 0.0784 72.55);
-  --jfa-accent: oklch(0.29 0.0839 313.84);
-  --jfa-accent-foreground: oklch(0.8243 0.1277 322.58);
-  --jfa-destructive: oklch(0.715 0.182 22.216);
-  --jfa-destructive-foreground: oklch(0.15 0 0);
-  --jfa-success: oklch(0.696 0.17 162.48);
+  --jfa-background: oklch(0.2209 0.0214 292.9);
+  --jfa-foreground: oklch(0.8892 0.0902 83.8);
+  --jfa-heading: #ffedb6;
+  --jfa-selection: #3c2b49;
+  --jfa-card: #231f2c;
+  --jfa-card-foreground: #f7d695;
+  --jfa-popover: #231f2c;
+  --jfa-popover-foreground: #f7d695;
+  --jfa-primary: oklch(0.8717 0.1113 323.47);
+  --jfa-primary-foreground: #331044;
+  --jfa-action: oklch(0.7322 0.1518 54.56);
+  --jfa-action-foreground: #1d0d03;
+  --jfa-secondary: #302836;
+  --jfa-secondary-foreground: #f7d695;
+  --jfa-muted: #302836;
+  --jfa-muted-foreground: #f4a35e;
+  --jfa-accent: #391551;
+  --jfa-accent-foreground: #f9bcff;
+  --jfa-destructive: #ff8185;
+  --jfa-destructive-foreground: #310713;
+  --jfa-success: #77dfb9;
   --jfa-success-foreground: oklch(0.32 0.095 152.535);
-  --jfa-warning: oklch(0.76 0.15 50);
+  --jfa-warning: #ffc455;
   --jfa-rail: #131217;
-  --jfa-border: oklch(0.7053 0.0891 74.63 / 26%);
-  --jfa-input: oklch(0.7053 0.0891 74.63 / 34%);
-  --jfa-ring: oklch(0.7053 0.0891 74.63);
-  --jfa-sidebar: oklch(0.1857 0.0102 294.56);
-  --jfa-sidebar-foreground: oklch(0.8869 0.0652 84.44);
-  --jfa-sidebar-primary: oklch(0.8243 0.1277 322.58);
-  --jfa-sidebar-primary-foreground: oklch(0.1625 0.0341 313.75);
-  --jfa-sidebar-accent: oklch(0.29 0.0839 313.84);
-  --jfa-sidebar-accent-foreground: oklch(0.8243 0.1277 322.58);
-  --jfa-sidebar-border: oklch(0.7053 0.0891 74.63 / 26%);
-  --jfa-sidebar-ring: oklch(0.7053 0.0891 74.63);
+  --jfa-border: #724329;
+  --jfa-input: #724329;
+  --jfa-ring: #ff903e;
+  --jfa-sidebar: #0e0a13;
+  --jfa-sidebar-foreground: #f7d695;
+  --jfa-sidebar-primary: #f9bcff;
+  --jfa-sidebar-primary-foreground: #331044;
+  --jfa-sidebar-accent: #391551;
+  --jfa-sidebar-accent-foreground: #f9bcff;
+  --jfa-sidebar-border: oklch(0.7596 0.1629 53.39 / 26%);
+  --jfa-sidebar-ring: #ff903e;
+}
+
+/* CSS paint shared by Look and Nimbus. Native consumers use the solid action colour above. */
+:root {
+  --jfa-action-fill: var(--jfa-action);
+  --jfa-action-hover: #efc48d;
+  --jfa-action-shadow: inset 0 0 0 1px #c78e55;
+  --jfa-action-weight: 550;
+  --jfa-header-fill: linear-gradient(105deg, #f0def8, var(--jfa-sidebar) 65%, #ffdfb5);
+  --jfa-field-fill: linear-gradient(170deg, #fffcf7, #fcf0db);
+}
+.dark,
+[data-mode="dark"] {
+  --jfa-action-fill: linear-gradient(165deg, #ffc370 -30%, var(--jfa-action) 58%, #bd5621 140%);
+  --jfa-action-hover: linear-gradient(165deg, #ffd178 -30%, #ff9542 58%, #ca5c23 140%);
+  --jfa-action-shadow: inset 0 1px #ffc370, inset 0 -1px #bd5621;
+  --jfa-action-weight: 600;
+  --jfa-header-fill: linear-gradient(110deg, #1a0f26, var(--jfa-sidebar) 55%, #28150e);
+  --jfa-field-fill: linear-gradient(170deg, #35231f, #211b20);
 }

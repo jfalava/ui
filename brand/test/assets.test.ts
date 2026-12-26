@@ -86,17 +86,15 @@ describe("plain CSS", () => {
 });
 
 describe("tokens.json", () => {
-  // Expected hexes come from outside this package: they are the pixels sampled from the reference
-  // screenshots, which tokens.css holds as oklch.
-  it("converts oklch to the sRGB hex it was sampled from", () => {
-    expect(tokens.color.dark.primary.hex).toBe("#eda9f6");
-    expect(tokens.color.dark.action.hex).toBe("#c1985f");
-    expect(tokens.color.dark.foreground.hex).toBe("#eed7a9");
-    expect(tokens.color.dark.background.hex).toBe("#1d1d27");
+  it("converts oklch back to the Imperial gallery's sRGB colours", () => {
+    expect(tokens.color.dark.primary.hex).toBe("#f9bcff");
+    expect(tokens.color.dark.action.hex).toBe("#f08b3e");
+    expect(tokens.color.dark.foreground.hex).toBe("#f7d695");
+    expect(tokens.color.dark.background.hex).toBe("#1b1924");
   });
 
   it("keeps alpha as a fourth byte and hex values as they are", () => {
-    expect(tokens.color.dark.border.hex).toBe("#c1985f42");
+    expect(tokens.color.dark["sidebar-border"].hex).toBe("#ff903e42");
     expect(tokens.color.dark.stage.hex).toBe("#131217");
   });
 

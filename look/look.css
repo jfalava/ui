@@ -16,13 +16,11 @@
 @import "./workspace.css" layer(components);
 @import "./controls.css" layer(components);
 
-/* Surfaces step up from the page by mixing toward the text colour, so they go the right way in
- * both modes: `surface` (a field, a card), `raised` (a popover, a chip), `nested` (a selection
- * inside either). `faint` is text quieter than muted. On dark, panels get a lit edge. */
+/* Cards use the brand surface. Chips and nested controls step toward the text colour. */
 :root,
 .dark,
 [data-mode="dark"] {
-  --surface: color-mix(in oklab, var(--background), var(--foreground) 4%);
+  --surface: var(--card);
   --raised: color-mix(in oklab, var(--surface), var(--foreground) 7%);
   --nested: color-mix(in oklab, var(--surface), var(--foreground) 13%);
   --faint: color-mix(in oklab, var(--muted-foreground) 82%, var(--background));
@@ -103,7 +101,12 @@
   /* A segment of a segmented control: the omnibar's condition groups, Folio's Segmented and
    * Vellum's block kinds. */
   .ui-segment {
-    @apply m-0 h-control-sm rounded-md border-0 bg-transparent px-3 py-0 [font-family:inherit] text-[0.8125rem] leading-[inherit] font-medium text-muted-foreground transition-colors;
+    @apply m-0 inline-flex h-control-sm items-center justify-center rounded-md border-0 bg-transparent px-3 py-0 [font-family:inherit] text-[0.8125rem] leading-none font-medium text-muted-foreground transition-colors;
+  }
+  .ui-segment,
+  .ui-side-panel {
+    --control-selected: var(--accent);
+    --control-ink: var(--accent-foreground);
   }
 
   .ui-pill {
@@ -130,19 +133,29 @@
   /* A page's button, on the page. `data-variant` (`primary`, `danger`, `destructive`) and
    * `data-size="sm"` change it; inside a `.ui-card` it sits on the page's colour with an edge. */
   .ui-button {
-    @apply inline-flex h-control shrink-0 items-center gap-control-gap rounded-lg bg-surface px-control-inset text-[0.8125rem] font-medium whitespace-nowrap text-foreground hover:bg-raised disabled:cursor-default disabled:opacity-50 disabled:hover:bg-surface;
+    @apply inline-flex h-control shrink-0 items-center gap-control-gap rounded-lg bg-surface px-control-inset text-[0.8125rem] font-medium whitespace-nowrap text-foreground disabled:cursor-default disabled:opacity-50;
+  }
+  .ui-button:not([data-variant="primary"], [data-variant="destructive"]) {
+    @apply not-disabled:hover:bg-raised;
+    .ui-card & {
+      @apply bg-background inset-ring inset-ring-border;
+    }
   }
   /* A plain page button greys its text when disabled; the rest fade whole, keeping their colour. */
   .ui-button:not([data-variant], .ui-card *) {
     @apply disabled:text-muted-foreground disabled:opacity-100;
   }
-  /* A button on a card, which is `bg-surface` itself. */
-  .ui-card .ui-button {
-    @apply bg-background inset-ring inset-ring-border hover:bg-raised disabled:hover:bg-background;
-  }
   /* A card's main action. */
   .ui-button[data-variant="primary"] {
-    @apply bg-action text-action-foreground inset-ring-0 hover:bg-action/90 disabled:hover:bg-action;
+    background: var(--jfa-action-fill);
+    color: var(--action-foreground);
+    box-shadow: var(--jfa-action-shadow);
+    font-weight: var(--jfa-action-weight);
+    @variant hover {
+      &:not(:disabled) {
+        background: var(--jfa-action-hover);
+      }
+    }
   }
   /* A button that leads to what can't be undone, or takes something away, such as a connection. */
   .ui-button[data-variant="danger"] {
@@ -150,7 +163,12 @@
   }
   /* A button that does what can't be undone. */
   .ui-button[data-variant="destructive"] {
-    @apply bg-destructive text-destructive-foreground inset-ring-0 hover:bg-destructive/90 disabled:hover:bg-destructive;
+    @apply bg-destructive font-semibold text-destructive-foreground;
+    @variant hover {
+      &:not(:disabled) {
+        background: color-mix(in srgb, var(--destructive), var(--heading) 10%);
+      }
+    }
   }
   /* A smaller button, for a row's actions. */
   .ui-button[data-size="sm"] {
@@ -159,16 +177,17 @@
 
   /* A card on the page: a group of related figures, or a form's section. */
   .ui-card {
-    @apply rounded-xl bg-surface p-card inset-shadow-lit;
+    @apply rounded-xl border border-border bg-surface p-card;
   }
 
   /* A label around its caption and an input, select or textarea; `data-changed` once it differs
    * from what is stored, `data-invalid` (or the control's `aria-invalid`) once it is refused. */
   .ui-field {
-    @apply grid gap-1.5 text-[0.8125rem];
+    @apply grid gap-1.5 text-[0.8125rem] text-muted-foreground;
   }
   .ui-field :is(input, select, textarea) {
-    @apply h-control w-full rounded-lg border-0 bg-background px-control-inset [font-family:inherit] text-sm inset-ring inset-ring-border focus:inset-ring-ring focus:outline-none disabled:cursor-default disabled:text-muted-foreground;
+    background: var(--jfa-field-fill);
+    @apply h-control w-full rounded-lg border-0 px-control-inset [font-family:inherit] text-sm text-foreground inset-ring inset-ring-input placeholder:text-muted-foreground focus:inset-ring-2 focus:inset-ring-ring focus:outline-none disabled:cursor-default disabled:text-muted-foreground;
   }
   .ui-field textarea {
     @apply h-auto min-h-20 py-2;
@@ -217,7 +236,8 @@
     @apply min-w-0;
   }
   .ui-frame-header {
-    @apply sticky top-0 z-20 border-b bg-background;
+    @apply sticky top-0 z-20;
+    background: var(--jfa-header-fill);
   }
   .ui-frame-bar {
     @apply mx-auto flex min-h-14 w-full max-w-screen-2xl flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 sm:px-6 md:flex-nowrap lg:px-8;
@@ -230,7 +250,7 @@
     @apply size-5;
   }
   .ui-frame-title {
-    @apply truncate text-sm font-semibold tracking-tight;
+    @apply truncate text-sm font-semibold tracking-tight text-heading;
   }
   .ui-frame-search {
     @apply order-last flex basis-full md:order-none md:basis-auto md:flex-1;
@@ -342,7 +362,9 @@
     height: 100%;
     overflow: hidden;
     border-radius: 0.8125rem;
-    color: var(--foreground);
+    background: var(--sidebar);
+    color: var(--sidebar-foreground);
+    box-shadow: inset 0 0 0 1px var(--sidebar-border);
     font-size: 0.875rem;
     line-height: 1.35;
   }
@@ -456,15 +478,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  [aria-current="page"] > .ui-side-label::before {
-    content: "";
-    position: absolute;
-    left: 0;
-    width: 3px;
-    height: 1rem;
-    border-radius: 3px;
-    background: currentColor;
-  }
   .ui-side-foot {
     flex: none;
     margin: 0 0.5625rem;
@@ -491,10 +504,10 @@
     @apply m-0 px-2 pt-0.5 pb-1 text-xs text-faint;
   }
   .ui-menu-segments {
-    @apply grid grid-cols-3 gap-1 rounded-lg bg-surface p-0.75;
+    @apply grid grid-cols-3 gap-0.5 rounded-lg border border-border bg-surface p-0.75;
   }
   .ui-menu-segments .ui-segment {
-    @apply flex items-center justify-center gap-1.5 px-1.5;
+    @apply gap-1.5 px-1.5;
   }
   .ui-menu-segments .ui-segment svg {
     @apply size-4 shrink-0;
@@ -685,7 +698,7 @@
     @apply m-0 box-border flex min-h-11 w-full items-center gap-2.5 rounded-md border-0 bg-transparent px-2 py-0 text-left [font-family:inherit] text-sm text-inherit;
   }
   .ui-omnibar-row[aria-selected="true"] {
-    @apply bg-nested;
+    @apply bg-selection text-primary;
   }
   .ui-omnibar-lead {
     @apply size-control shrink-0 rounded-md bg-nested;
@@ -966,9 +979,8 @@
   .ui-folio-tool .ui-shortcut-hint {
     @apply hidden xl:contents;
   }
-  /* On `surface`, so a segment under the pointer (`raised`) shows apart from the chosen one. */
   .ui-folio-segmented {
-    @apply relative flex gap-1 rounded-lg bg-surface p-1 max-sm:grid max-sm:w-full max-sm:grid-cols-2;
+    @apply relative flex flex-wrap gap-0.5 rounded-lg border border-border bg-surface p-0.75;
   }
 
   .ui-folio-bar {
@@ -1263,7 +1275,7 @@
     @apply flex gap-1 overflow-x-auto [scrollbar-width:none];
   }
   .ui-vellum :is(.ui-vellum-edge, .ui-vellum-toolbar) .ui-segment {
-    @apply inline-flex shrink-0 items-center gap-1.5 px-2 whitespace-nowrap data-disabled:opacity-50;
+    @apply shrink-0 gap-1.5 px-2 whitespace-nowrap data-disabled:opacity-50;
   }
   .ui-vellum :is(.ui-vellum-edge, .ui-vellum-toolbar) .ui-segment svg {
     @apply size-4 shrink-0;

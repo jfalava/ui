@@ -56,6 +56,8 @@
   --primary-foreground: var(--jfa-primary-foreground);
   --action: var(--jfa-action);
   --action-foreground: var(--jfa-action-foreground);
+  --heading: var(--jfa-heading);
+  --selection: var(--jfa-selection);
   --secondary: var(--jfa-secondary);
   --secondary-foreground: var(--jfa-secondary-foreground);
   --muted: var(--jfa-muted);
@@ -128,6 +130,8 @@
   --color-primary: var(--primary);
   --color-action-foreground: var(--action-foreground);
   --color-action: var(--action);
+  --color-heading: var(--heading);
+  --color-selection: var(--selection);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);

@@ -294,8 +294,8 @@ mod tests {
             assert_eq!(k.c.border_focus, color(dark, "ring"));
         }
         // From tokens.json, not this crate: the purple, and dark's lighter one.
-        assert_eq!(kit(false).c.bg_accent.hex(), "#772c94ff");
-        assert_eq!(kit(true).c.bg_accent.hex(), "#eda9f6ff");
+        assert_eq!(kit(false).c.bg_accent.hex(), "#762092ff");
+        assert_eq!(kit(true).c.bg_accent.hex(), "#f9bcffff");
         assert_eq!(kit(false).radius.lg, 6.4, "--jfa-radius is 0.4rem");
     }
 
