@@ -136,23 +136,41 @@ html {
   font-weight: 500;
 }
 
-/* Nimbus writes the switch's greys and blues into its classes rather than reading tokens. */
+/* Nimbus writes the switch's greys and blues into its classes rather than reading tokens. The
+   track is the first child; a label can hold aria-hidden parts too, as the shortcut hint does. */
 [data-slot="switch"] {
   outline-color: var(--nb-ring);
 }
-[data-slot="switch"] > [aria-hidden="true"] {
+[data-slot="switch"] > [aria-hidden="true"]:first-child {
   --tw-ring-color: var(--nb-border-strong);
   background-color: var(--nb-muted);
 }
-[data-slot="switch"] > [aria-hidden="true"] > span {
+[data-slot="switch"] > [aria-hidden="true"]:first-child > span {
   background-color: var(--nb-muted-foreground);
 }
-[data-slot="switch"][aria-checked="true"] > [aria-hidden="true"] {
+[data-slot="switch"][aria-checked="true"] > [aria-hidden="true"]:first-child {
   --tw-ring-color: var(--nb-primary);
   background: linear-gradient(120deg, #832ccb, #bd55f5);
 }
-[data-slot="switch"][aria-checked="true"] > [aria-hidden="true"] > span {
+[data-slot="switch"][aria-checked="true"] > [aria-hidden="true"]:first-child > span {
   background-color: #fff4ff;
+}
+
+/* Nimbus highlights with GitHub's themes, which assume a white or #24292e page. Limiting each
+   token's lightness gives at least 4.5:1 on the brand's card and on a highlighted line, diff line
+   or highlighted word. The variables come from /_nimbus/shiki.css or, for the Code component, from
+   inline styles, so the limit goes on the colour that reads them. In light mode chroma shrinks with
+   lightness, or orange would leave sRGB and clip to the keywords' red. It is oklab because in oklch
+   Chromium drops the hue of near-greys and turns comments pink. */
+@supports (color: oklab(from red l a b)) {
+  pre.astro-code span {
+    color: oklab(
+      from var(--shiki-light) min(l, 0.47) calc(a * min(1, 0.47 / l)) calc(b * min(1, 0.47 / l))
+    );
+  }
+  [data-mode="dark"] pre.astro-code span {
+    color: oklab(from var(--shiki-dark) max(l, 0.74) a b);
+  }
 }
 
 /* The page title is the h1 in the page-header slot. */
