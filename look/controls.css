@@ -1,3 +1,75 @@
+.ui-section-tabs {
+  display: flex;
+  gap: 0.25rem;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--line);
+  scrollbar-width: none;
+}
+
+/* A row that fits has no scroll timeline, so neither edge fades. */
+@property --ui-tabs-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --ui-tabs-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@supports (animation-timeline: scroll()) {
+  .ui-section-tabs {
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000 var(--ui-tabs-start),
+      #000 calc(100% - var(--ui-tabs-end)),
+      transparent
+    );
+    animation: ui-tabs-fade linear both;
+    animation-timeline: scroll(self inline);
+  }
+}
+@keyframes ui-tabs-fade {
+  from {
+    --ui-tabs-start: 0px;
+    --ui-tabs-end: 3rem;
+  }
+  1% {
+    --ui-tabs-start: 3rem;
+  }
+  99% {
+    --ui-tabs-end: 3rem;
+  }
+  to {
+    --ui-tabs-start: 3rem;
+    --ui-tabs-end: 0px;
+  }
+}
+.ui-section-tab {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  height: 2rem;
+  padding: 0 0.75rem;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  color: var(--muted-foreground);
+  font-size: var(--type-xs, 0.875rem);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  outline-offset: -3px;
+}
+.ui-section-tab:hover {
+  color: var(--foreground);
+}
+.ui-section-tab:is([aria-current="page"], [aria-pressed="true"]) {
+  border-bottom-color: var(--foreground);
+  color: var(--foreground);
+  font-weight: 500;
+}
+
 /* Resolve the mixes inside each theme, including controls in nested theme previews. */
 :root,
 :where(.ui-button, .ui-icon-button, .ui-segment, .ui-pill, .ui-side-panel, .ui-side-drawer) {

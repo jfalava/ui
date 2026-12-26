@@ -9,6 +9,7 @@ import { Frame } from "../src/frame.ts";
 import { Kbd } from "../src/hotkeys.ts";
 import { Ledger } from "../src/ledger.ts";
 import { Omnibar } from "../src/omnibar.ts";
+import { SectionTabs } from "../src/section-tabs.ts";
 import { Sidebar, SidebarLabel } from "../src/sidebar.ts";
 
 // The blocks draw no look of their own: an app styles them through these classes and attributes,
@@ -77,6 +78,19 @@ const Blocks = Html.component({ name: "Blocks", model: Schema.Null, message: Mes
         phoneBar: null,
       }),
       Kbd(h, ["Ctrl", "K"]),
+      SectionTabs(h, {
+        label: "Results",
+        current: "posts",
+        links: [{ id: "posts", label: "Posts", href: "/posts" }],
+      }),
+      SectionTabs(h, {
+        label: "View",
+        current: "list",
+        buttons: [
+          { id: "grid", label: "Grid", onSelect: noop },
+          { id: "list", label: "List", onSelect: noop },
+        ],
+      }),
       Frame(h, {
         title: "Posts",
         onOpenNavigation: noop,
@@ -116,6 +130,9 @@ it("gives every part a ui-* class and nothing else, beside the app's own", async
 
 it("carries the state an app's CSS keys on as attributes", async () => {
   const { html } = await Effect.runPromise(HtmlServer.renderToHtml(Blocks, {}));
+  expect(html).toMatch(/<a class="ui-section-tab" href="\/posts" aria-current="page"/u);
+  expect(html).toMatch(/<button class="ui-section-tab"[^>]*aria-pressed="false"[^>]*>Grid/u);
+  expect(html).toMatch(/<button class="ui-section-tab"[^>]*aria-pressed="true"[^>]*>List/u);
   expect(html).toMatch(/<aside class="ui-side" data-rail>/u);
   expect(html).toMatch(/<a class="ui-side-heading" href="\/work" aria-current="page"/u);
   expect(html).toMatch(

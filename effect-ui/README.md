@@ -4,6 +4,9 @@ Web UI components for [Effect UI](https://ui.effect.website) apps (`effect/ui`, 
 later), first drawn for the tBC admin in Foldkit. They draw no look of their own: each part has a
 stable class and its state as attributes, for the app to style ([Styling](#styling)).
 
+- **SectionTabs** (`/section-tabs`): pass a group `label`, the `current` section ID and either
+  `links` with `href` for routes or `buttons` with `onSelect` messages for local views. Each
+  item has an `id` and a `label`. The app owns the content below the strip.
 - **ChromeTabs** (`/chrome-tabs`): a controlled strip with a panel per entry, a list of open
   entries, inline rename, a context menu and drag targets. A split group has one entry with
   several page labels. Use the group's ID for selection and the page ID for focus.
