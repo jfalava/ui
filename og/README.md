@@ -8,16 +8,21 @@ The panel is seeded from the page's address, so every page gets its own card and
 the same one: social sites cache a card when it is first shared.
 
 Crawlers don't run JavaScript, so a card is a file a build script writes or a server route returns,
-never a component. The package uses no UI framework; Satori lays the card out, resvg rasterizes
-it and sharp encodes it. Both of those are native Node addons, so cards are drawn on Node or Bun, at build time or in a
-Node server, not inside a Cloudflare Worker.
+never a component. The package uses no UI framework and no native addons:
+[`@jfalava/og`](https://github.com/jfalava/og.blood) draws the card in WebAssembly, on Node, Bun or
+Cloudflare Workers. In a Worker, it adds 4 MB to the bundle, or 1.8 MB compressed.
+
+`@jfalava/og` knows nothing about the brand. `scripts/card.ts` has the card's design, takes its
+colours and fonts from `@jfalava/ui-brand`, and bakes both into `card.bin`, which this package
+ships. The tests and builds bake it again, so a brand change needs no edit here, only a release of
+this package. `bun run bake` bakes it by hand.
 
 ```ts
 import { createShareCards } from "@jfalava/ui-og";
 
-const draw = await createShareCards({ url: "https://clanka.jfa.dev", name: "CLANKA" });
+const draw = createShareCards({ url: "https://clanka.jfa.dev", name: "CLANKA" });
 
-const card = await draw({
+const card = draw({
   path: "/souls/traits/",
   title: "Traits and persona changes",
   section: "Souls",
@@ -70,7 +75,7 @@ const ogImage = `https://jfa.dev/docs/${cardFile("/")}`;
 import { createShareCards } from "@jfalava/ui-og";
 import { config } from "virtual:nimbus/config";
 
-export const drawCard = await createShareCards({ url: config.site, name: "CLANKA" });
+export const drawCard = createShareCards({ url: config.site, name: "CLANKA" });
 ```
 
 ```ts
@@ -92,7 +97,7 @@ type Page = Awaited<ReturnType<typeof getOgImagePages>>[string];
 
 export const GET: APIRoute<{ page: Page }> = async ({ props: { page } }) =>
   new Response(
-    await drawCard({
+    drawCard({
       path: page.url,
       title: page.title,
       section: await getPageSection(page),

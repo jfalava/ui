@@ -5,9 +5,9 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "build": "vite build",
+    "build": "bun run --cwd ../og bake && vite build",
     "check": "bun run lint && bun run format:check && bun run typecheck",
-    "dev": "vite dev",
+    "dev": "bun run --cwd ../og bake && vite dev",
     "fix": "bun run lint:fix && bun run format",
     "format": "oxfmt",
     "format:check": "oxfmt --check",

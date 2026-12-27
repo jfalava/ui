@@ -9,7 +9,7 @@ jfalava's shared UI: a Bun workspace of npm packages and a Cargo workspace of Ru
 | [`@jfalava/ui-effect-cli`](effect-cli/) | `effect-cli/` | Terminal UI for Effect CLIs: styles and glyphs, OSC 7501 status, progress, prompts     |
 | [`@jfalava/ui-effect-ui`](effect-ui/)   | `effect-ui/`  | Unstyled web UI for Effect UI apps: Omnibar, Vellum and Folio writers, Sidebar, Toasts |
 | [`@jfalava/ui-look`](look/)             | `look/`       | The look of ui-effect-ui's blocks and the controls around them, on ui-brand's theme    |
-| [`@jfalava/ui-og`](og/)                 | `og/`         | Share cards (OG images) for any site or framework, drawn with Satori and resvg         |
+| [`@jfalava/ui-og`](og/)                 | `og/`         | Share cards (OG images) for any site or framework, drawn in WebAssembly                |
 | [`jfalava-ui-clap`](clap/) (crates.io)  | `clap/`       | Terminal UI for clap CLIs: ui-effect-cli's glyphs and lines, OSC 7501, a live row      |
 | [`jfalava-ui-rune`](rune/) (git)        | `rune/`       | The brand for Rune apps: a rune-kit theme, its fonts, and an update badge and callouts |
 

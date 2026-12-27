@@ -32,15 +32,12 @@ export function shareCards({ site, pages }: ShareCardsOptions): Plugin {
     },
     async generateBundle() {
       // The site lives at its origin plus Vite's base, such as https://jfa.dev/docs/.
-      const [draw, list] = await Promise.all([
-        createShareCards({ ...site, url: new URL(base, site.url) }),
-        pages(),
-      ]);
-      for (const page of list) {
+      const draw = createShareCards({ ...site, url: new URL(base, site.url) });
+      for (const page of await pages()) {
         this.emitFile({
           type: "asset",
           fileName: cardFile(page.path),
-          source: await draw({ ...page, path: `${base}${page.path.replace(/^\/+/u, "")}` }),
+          source: draw({ ...page, path: `${base}${page.path.replace(/^\/+/u, "")}` }),
         });
       }
     },

@@ -4,6 +4,8 @@ minimumReleaseAge = 86400
 minimumReleaseAgeExcludes = [
   # A ts-standard release would otherwise wait a day before it installs.
   "@jfalava/ts-standard",
+  # The card renderer behind ui-og, from jfalava/og.blood.
+  "@jfalava/og",
   # Tracks packageManager, which can move on the day Bun releases.
   "bun-types",
   "@types/node",

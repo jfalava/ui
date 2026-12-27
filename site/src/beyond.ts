@@ -155,7 +155,7 @@ const packages = [
   {
     name: "@jfalava/ui-og",
     href: "https://www.npmjs.com/package/@jfalava/ui-og",
-    use: "Share cards for any site, drawn on Node or Bun. Its Vite plugin draws them during vite build.",
+    use: "Share cards for any site, drawn in WebAssembly on Node, Bun or Cloudflare Workers. Its Vite plugin draws them during vite build.",
   },
   {
     name: "@jfalava/ui-astro",

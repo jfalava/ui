@@ -39,8 +39,8 @@ describe("shareCards", () => {
 
     // The same card the page would get drawn at its public path, /docs/keweke/lists/, on a site
     // at /docs.
-    const draw = await createShareCards({ ...site, url: "https://jfa.dev/docs/" });
-    const expected = await draw({ path: "/docs/keweke/lists/", title: "Lists" });
+    const draw = createShareCards({ ...site, url: "https://jfa.dev/docs/" });
+    const expected = draw({ path: "/docs/keweke/lists/", title: "Lists" });
     expect([...assets.keys()].filter((name) => name.startsWith("og/")).toSorted()).toEqual([
       "og/index.jpg",
       "og/keweke/lists.jpg",
