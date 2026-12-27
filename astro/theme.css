@@ -173,6 +173,12 @@ html {
   }
 }
 
+/* Nimbus fades the language badge to 75%, which leaves 3.5:1 in light mode. Its rule that hides the
+   badge for the copy button is more specific, so it still applies. */
+.nb-code-figure[data-nb-lang]:not(.nb-code-figure-titled)::before {
+  opacity: 1;
+}
+
 /* The page title is the h1 in the page-header slot. */
 [data-slot="page-header"] h1,
 .docs-content :where(h1:not([class]), h2:not([class])) {
