@@ -180,6 +180,15 @@
     @apply rounded-xl border border-border bg-surface p-card;
   }
 
+  /* The browser's own arrow ignores a select's padding and sits on its edge, so each select here
+   * turns it off and draws this one. */
+  .ui-field select,
+  .ui-menu-select,
+  .ui-tone-select {
+    --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E");
+    @apply appearance-none;
+  }
+
   /* A label around its caption and an input, select or textarea; `data-changed` once it differs
    * from what is stored, `data-invalid` (or the control's `aria-invalid`) once it is refused. */
   .ui-field {
@@ -188,6 +197,12 @@
   .ui-field :is(input, select, textarea) {
     background: var(--jfa-field-fill);
     @apply h-control w-full rounded-lg border-0 px-control-inset [font-family:inherit] text-sm text-foreground inset-ring inset-ring-input placeholder:text-muted-foreground focus:inset-ring-2 focus:inset-ring-ring focus:outline-none disabled:cursor-default disabled:text-muted-foreground;
+  }
+  .ui-field select {
+    background:
+      var(--chevron) right 0.5rem center / 1rem no-repeat,
+      var(--jfa-field-fill);
+    @apply pr-7;
   }
   .ui-field textarea {
     @apply h-auto min-h-20 py-2;
@@ -202,8 +217,7 @@
 
   /* A select tinted like a pill of its `data-tone`, as a status that changes on pick. */
   .ui-tone-select {
-    @apply h-control-sm appearance-none rounded-md border-0 bg-(image:--chevron) bg-size-[1rem] bg-position-[right_0.5rem_center] bg-no-repeat py-0 pr-7 pl-2.5 [font-family:inherit] text-[0.8125rem] font-medium disabled:cursor-progress disabled:opacity-60;
-    --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E");
+    @apply h-control-sm rounded-md border-0 bg-(image:--chevron) bg-size-[1rem] bg-position-[right_0.5rem_center] bg-no-repeat py-0 pr-7 pl-2.5 [font-family:inherit] text-[0.8125rem] font-medium disabled:cursor-progress disabled:opacity-60;
   }
   .ui-tone-select[data-tone="plain"] {
     @apply bg-nested text-muted-foreground;
@@ -522,7 +536,7 @@
     @apply flex items-center gap-2;
   }
   .ui-menu-select {
-    @apply h-control-sm w-32 min-w-0 rounded-md border-0 bg-surface px-2 [font-family:inherit] text-[0.8125rem] text-foreground inset-ring inset-ring-border focus:inset-ring-ring focus:outline-none;
+    @apply h-control-sm w-32 min-w-0 rounded-md border-0 bg-surface bg-(image:--chevron) bg-size-[1rem] bg-position-[right_0.5rem_center] bg-no-repeat py-0 pr-7 pl-2 [font-family:inherit] text-[0.8125rem] text-foreground inset-ring inset-ring-border focus:inset-ring-ring focus:outline-none;
   }
   .ui-menu-check {
     @apply flex cursor-pointer items-center gap-2 py-1 pl-2 text-xs font-medium;
