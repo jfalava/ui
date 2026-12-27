@@ -49,8 +49,12 @@ zoom into it.
 
 Buttons, segments, plain pills and sidebar links take their tints from the theme's `--primary`.
 Use `aria-current="page"` for a selected segment link and `aria-pressed="true"` for a selected
-button. The docked sidebar lets the page background show through. The rail and phone drawer
-stay opaque because they can cover text.
+button.
+
+The sidebar is the brand's solid `--sidebar` with a `--sidebar-border` edge, whether docked, in the
+rail or in the phone drawer, and has a lit edge in dark mode. With `controls.css` alone it takes a
+tint of your `--primary` instead: the docked sidebar lets the page background show through, and the
+rail and phone drawer stay opaque because they can cover text.
 
 ## What it draws
 
