@@ -30,6 +30,17 @@ The sidebar, segments, plain pills and buttons use your `--primary`, `--backgrou
 `--foreground`. Custom buttons can use `--control-tint` and `--control-hover` directly.
 The full stylesheet already includes these rules.
 
+The browser's own `select` arrow ignores padding and sits on the edge. `.ui-field`, `.ui-menu-select`
+and `.ui-tone-select` replace it. A select of your own can draw the same arrow:
+
+```css
+.my-select {
+  appearance: none;
+  padding-right: 1.75rem;
+  background: var(--control-chevron) right 0.5rem center / 1rem no-repeat;
+}
+```
+
 It adds to the brand's theme the surface steps the parts draw on: `bg-surface` (a field, a card),
 `bg-raised` (a popover, a chip), `bg-nested` (a selection inside either), `text-faint`,
 `inset-shadow-lit` (a panel's lit edge on dark) and `shadow-overlay`. In the base layer, pressable

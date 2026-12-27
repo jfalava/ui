@@ -98,6 +98,8 @@ it("exposes control colors without loading the brand or requiring Tailwind", asy
   for (const token of ["primary", "background", "foreground"]) {
     expect(controls).toContain(`var(--${token})`);
   }
+  // Apps draw it on selects of their own.
+  expect(controls).toContain("--control-chevron: url(");
 });
 
 describe("look.css", () => {

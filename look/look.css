@@ -185,7 +185,6 @@
   .ui-field select,
   .ui-menu-select,
   .ui-tone-select {
-    --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E");
     @apply appearance-none;
   }
 
@@ -200,7 +199,7 @@
   }
   .ui-field select {
     background:
-      var(--chevron) right 0.5rem center / 1rem no-repeat,
+      var(--control-chevron) right 0.5rem center / 1rem no-repeat,
       var(--jfa-field-fill);
     @apply pr-7;
   }
@@ -217,7 +216,7 @@
 
   /* A select tinted like a pill of its `data-tone`, as a status that changes on pick. */
   .ui-tone-select {
-    @apply h-control-sm rounded-md border-0 bg-(image:--chevron) bg-size-[1rem] bg-position-[right_0.5rem_center] bg-no-repeat py-0 pr-7 pl-2.5 [font-family:inherit] text-[0.8125rem] font-medium disabled:cursor-progress disabled:opacity-60;
+    @apply h-control-sm rounded-md border-0 bg-(image:--control-chevron) bg-size-[1rem] bg-position-[right_0.5rem_center] bg-no-repeat py-0 pr-7 pl-2.5 [font-family:inherit] text-[0.8125rem] font-medium disabled:cursor-progress disabled:opacity-60;
   }
   .ui-tone-select[data-tone="plain"] {
     @apply bg-nested text-muted-foreground;
@@ -536,7 +535,7 @@
     @apply flex items-center gap-2;
   }
   .ui-menu-select {
-    @apply h-control-sm w-32 min-w-0 rounded-md border-0 bg-surface bg-(image:--chevron) bg-size-[1rem] bg-position-[right_0.5rem_center] bg-no-repeat py-0 pr-7 pl-2 [font-family:inherit] text-[0.8125rem] text-foreground inset-ring inset-ring-border focus:inset-ring-ring focus:outline-none;
+    @apply h-control-sm w-32 min-w-0 rounded-md border-0 bg-surface bg-(image:--control-chevron) bg-size-[1rem] bg-position-[right_0.5rem_center] bg-no-repeat py-0 pr-7 pl-2 [font-family:inherit] text-[0.8125rem] text-foreground inset-ring inset-ring-border focus:inset-ring-ring focus:outline-none;
   }
   .ui-menu-check {
     @apply flex cursor-pointer items-center gap-2 py-1 pl-2 text-xs font-medium;
