@@ -1,7 +1,7 @@
 {
   "repository": "https://github.com/cloudflare/nimbus",
-  "tag": "templates-v0.9.1",
-  "commit": "b72bac3aab7779ba6980901868c1fc3d5d87787c",
+  "tag": "templates-v0.10.0",
+  "commit": "08a677d66fa420d01f0d230cc8e48abfc22f2430",
   "sources": [
     "components/ui",
     "lib/cn.ts",

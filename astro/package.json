@@ -1,6 +1,6 @@
 {
   "name": "@jfalava/ui-astro",
-  "version": "0.7.2",
+  "version": "0.7.3",
   "description": "Web UI components for Astro apps. Styled with Tailwind CSS v4 on @jfalava/ui-brand's tokens.",
   "keywords": [
     "astro-component",
@@ -58,9 +58,9 @@
     "vitest": "catalog:build"
   },
   "peerDependencies": {
-    "@cloudflare/nimbus-docs": "^0.20.1",
+    "@cloudflare/nimbus-docs": "^0.21.1",
     "@iconify-json/ph": "^1.2.2",
-    "astro": "^7.4.8",
+    "astro": "^7.5.3",
     "tailwindcss": "^4.3.5"
   }
 }

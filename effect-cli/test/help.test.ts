@@ -1,4 +1,3 @@
-// oxlint-disable no-console -- Effect CLI prints help with console.log; these tests capture it.
 import { BunServices } from "@effect/platform-bun";
 import { Effect } from "effect";
 import { Argument, Command, Flag } from "effect/cli";

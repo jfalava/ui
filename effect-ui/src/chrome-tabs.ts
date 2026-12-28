@@ -5,8 +5,7 @@ import LayoutTwoColumnIcon from "@hugeicons/core-free-icons/LayoutTwoColumnIcon"
 import SquareLock01Icon from "@hugeicons/core-free-icons/SquareLock01Icon";
 import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
 import { Effect } from "effect";
-import { Mount } from "effect/ui";
-import { View } from "effect/ui";
+import { Mount, View } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { ContextMenu, ListNavigation, Popover, Tabs } from "effect/ui/kit";
 import { resolveMod, ShortcutHint } from "./hotkeys.ts";

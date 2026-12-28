@@ -17,7 +17,7 @@
     "typecheck": "effect-tsgo tsrs --noEmit"
   },
   "dependencies": {
-    "@hugeicons/core-free-icons": "4.4.0",
+    "@hugeicons/core-free-icons": "4.5.2",
     "@jfalava/ui-brand": "workspace:^",
     "@jfalava/ui-effect-ui": "workspace:^",
     "@jfalava/ui-look": "workspace:^",
@@ -31,6 +31,6 @@
     "oxlint": "catalog:build",
     "tailwindcss": "4.3.5",
     "tsrs": "catalog:build",
-    "vite": "8.4.1"
+    "vite": "8.4.6"
   }
 }
