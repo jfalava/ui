@@ -893,6 +893,9 @@ export const Omnibar = OmnibarDef.make({
               page ? fill(labels.searchScope, { scope: page.scope }) : labels.searchEverything,
             ),
           h.input
+            // Chips before it and + Filter after it come and go; unkeyed, it would be built again
+            // and lose focus.
+            .key("input")
             .ref(Input)
             .class("ui-omnibar-input")
             .attrs({

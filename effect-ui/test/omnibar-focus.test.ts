@@ -5,7 +5,7 @@ import { BrowserHost } from "effect/ui/html";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { Omnibar } from "../src/omnibar.ts";
-import type { OmnibarProps } from "../src/omnibar.ts";
+import type { OmnibarProps, PageSearch } from "../src/omnibar.ts";
 import { patternProblems } from "./support/pattern.ts";
 
 const props = (focusRequest: number): OmnibarProps => ({
@@ -49,6 +49,66 @@ it("follows the combobox pattern", () =>
         yield* BrowserHost.mountEffect(Omnibar, { ...props(0), big: false, index }, document.body);
         const problems = yield* Effect.promise(() => patternProblems(".ui-omnibar", "combobox"));
         expect(problems).toEqual([]);
+      }),
+    ),
+  ));
+
+it("keeps the field focused as chips and + Filter come and go around it", () =>
+  Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const page = (filters: PageSearch["filters"]): PageSearch => ({
+          scope: "Posts",
+          placeholder: "Search posts",
+          text: "",
+          filters,
+          // With conditions, + Filter follows the field and goes away with the scope.
+          conditions: [
+            {
+              key: "rating",
+              label: "Rating",
+              options: [{ value: "s", label: "Safe", selected: false }],
+            },
+          ],
+          submits: true,
+        });
+        const bar = { ...props(0), big: false };
+        const filter = { key: "rating", label: "Rating: Safe" };
+        const container = document.createElement("div");
+        document.body.append(container);
+        const root = yield* BrowserHost.mountEffect(
+          Omnibar,
+          { ...bar, page: page([filter]) },
+          container,
+        );
+        const backspace = () =>
+          document.activeElement?.dispatchEvent(
+            new KeyboardEvent("keydown", { key: "Backspace", bubbles: true, cancelable: true }),
+          );
+        const chips = (count: number) =>
+          vi.waitFor(() =>
+            expect(document.querySelectorAll(".ui-omnibar-chip")).toHaveLength(count),
+          );
+        yield* Effect.promise(async () => {
+          await chips(2);
+          input()?.focus();
+
+          // The page takes its filter away.
+          root.setProps({ ...bar, page: page([]) });
+          await chips(1);
+          await settled();
+          expect(document.activeElement).toBe(input());
+
+          // Backspace drops the scope, and the next one brings it back.
+          backspace();
+          await chips(0);
+          await settled();
+          expect(document.activeElement).toBe(input());
+          backspace();
+          await chips(1);
+          await settled();
+          expect(document.activeElement).toBe(input());
+        });
       }),
     ),
   ));
