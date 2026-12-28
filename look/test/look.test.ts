@@ -74,7 +74,6 @@ const exempt = new Map([
     "the transparent press-outside catcher layout.css spreads over the window",
   ],
   // Plain blocks whose children carry the look.
-  ["ui-toast-content", "the title and description's block, placed by the toast's grid"],
   ["ui-side-group", "a section around a group's heading and links, which carry the look"],
   [
     "ui-folio",
