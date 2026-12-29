@@ -648,11 +648,34 @@
   .ui-tabs-root {
     padding: --spacing(2);
   }
-  /* On phones the count opens the full list, including close actions. */
+  /* On phones the count opens the full list, including close actions, as a sheet by the thumb. */
   .ui-tab-list-positioner {
-    /* The portal has zero width. Center on the viewport and keep the kit's vertical placement. */
-    left: 50vw !important;
-    translate: -50% 0;
+    /* The kit places the popup beside its trigger with inline styles. */
+    position: fixed !important;
+    inset: auto 0 0 !important;
+    transform: none !important;
+  }
+  .ui-tab-list {
+    width: 100%;
+    max-height: 70dvh;
+    padding: --spacing(2) --spacing(2) max(--spacing(2), env(safe-area-inset-bottom));
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+    /* The spread dims the page behind the sheet; a press there closes the list. */
+    box-shadow:
+      0 0 0 100vmax rgb(0 0 0 / 0.4),
+      var(--inset-shadow-lit);
+  }
+  /* Toasts share the bottom edge with the sheet and paint over it, so they wait at the top. */
+  body:has(.ui-tab-list) .ui-toasts {
+    inset-block: max(1rem, env(safe-area-inset-top)) auto;
+  }
+  /* Compact control text is too small to read on a phone. */
+  .ui-strip-tab,
+  .ui-tab-list-pick {
+    font-size: 1rem;
+  }
+  .ui-tab-list-title {
+    font-size: 0.875rem;
   }
   .ui-strip-bar {
     gap: 0;
@@ -674,31 +697,59 @@
     min-width: --spacing(5);
     border: 1.5px solid;
     border-radius: var(--radius-sm);
-    font-size: var(--type-2xs, 0.625rem);
+    font-size: 0.75rem;
     font-weight: 500;
-    line-height: var(--type-2xs-leading, 1rem);
+    line-height: 1rem;
   }
+  /* Every tab stays in the strip, as wide as its label, and the strip scrolls under the thumb. */
   .ui-strip {
     flex: 1;
     min-height: --spacing(12);
+    /* The open tab stops short of the edges, so the next one shows that there is more. */
+    scroll-padding-inline: --spacing(10);
+    overscroll-behavior-x: contain;
+    /* Labels fade out before the count; the padding keeps the last tab clear of the fade. */
+    padding-right: calc(var(--tab-curve) + --spacing(4));
+    mask-image: linear-gradient(to left, transparent, #000 --spacing(4));
   }
+  .ui-strip-item,
   .ui-strip-item:has(.ui-strip-tab[aria-selected="true"]) {
-    flex: 1;
-    min-width: 0;
+    flex: none;
+    width: auto;
+    min-width: --spacing(16);
+    max-width: 60vw;
     height: --spacing(11);
+    margin-bottom: 0;
+    padding-right: 0;
+    padding-bottom: --spacing(1);
+  }
+  .ui-strip-tab {
+    justify-content: center;
+    padding-inline: --spacing(3);
+  }
+  /* A split tab fits its labels, instead of sharing one width evenly. */
+  .ui-strip-label {
+    flex: 0 1 auto;
   }
   .ui-strip-bar > .ui-icon-button:disabled:not(.ui-strip-new),
   .ui-tab-list-trigger svg,
-  .ui-strip-item:not(:has(.ui-strip-tab[aria-selected="true"])),
-  .ui-strip-close,
-  .ui-strip-tab:has([data-focused]) .ui-strip-label:not([data-focused]),
-  .ui-strip-rule {
+  .ui-strip-close {
     display: none;
   }
   .ui-split-column:not(:has(.ui-pane[data-focused])),
   .ui-pane:not([data-focused]),
   .ui-split-divider {
     display: none;
+  }
+}
+@media (max-width: 47.99rem) and (prefers-reduced-motion: no-preference) {
+  .ui-tab-list {
+    animation: ui-tab-sheet 200ms ease-out;
+  }
+}
+@keyframes ui-tab-sheet {
+  from {
+    translate: 0 100%;
   }
 }
 .ui-menu-option {

@@ -38,7 +38,9 @@ const TabStrip = Mount.make("TabStrip", {}, (strip: HTMLElement) =>
       }
       const bounds = strip.getBoundingClientRect();
       const tab = item.getBoundingClientRect();
-      const inset = Number.parseFloat(getComputedStyle(strip).paddingLeft);
+      const { paddingLeft, scrollPaddingLeft } = getComputedStyle(strip);
+      // Without a scroll padding ("auto"), the tab clears the strip's own padding.
+      const inset = Number.parseFloat(scrollPaddingLeft) || Number.parseFloat(paddingLeft);
       if (tab.left < bounds.left + inset) {
         strip.scrollLeft += tab.left - bounds.left - inset;
       } else if (tab.right > bounds.right - inset) {
