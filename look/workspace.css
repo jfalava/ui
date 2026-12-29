@@ -790,6 +790,14 @@
   cursor: pointer;
   outline: none;
 }
+/* A phone opens it by a long press, so its rows are sized for the thumb. */
+@media (max-width: 47.99rem) {
+  .ui-menu-popup .ui-menu-option {
+    height: --spacing(11);
+    padding-inline: --spacing(3);
+    font-size: 1rem;
+  }
+}
 .ui-menu-popup .ui-menu-option[data-highlighted] {
   background: var(--nested);
   color: var(--foreground);
