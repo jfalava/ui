@@ -62,13 +62,21 @@ import { VellumDemo } from "./demos/VellumDemo.ts";
 import { GoTo, ShowSection } from "./navigate.ts";
 import { row, section, specimen } from "./parts.ts";
 import type { OpenSection } from "./parts.ts";
-import { actions, hashOf, labelOf, searchIndex, sectionGroups, sectionOfHash } from "./sections.ts";
+import {
+  actions,
+  labelOf,
+  pathOf,
+  searchIndex,
+  sectionGroups,
+  sectionOf,
+  sectionOfAddress,
+} from "./sections.ts";
 
 /**
  * The page's root: the chrome (colour mode, the Sidebar's rail and drawer, the palette and the
  * settings window) and, in a Frame beside the Sidebar, the sections in tabs. Each pane shows one
- * section, or the Overview with all of them, and the focused pane's anchor is the address's
- * `#hash`.
+ * section, or the Overview with all of them, and the address is the focused pane's section, such
+ * as `/cards`.
  */
 
 const SOURCE_HREF = "https://github.com/jfalava/ui";
@@ -84,7 +92,7 @@ const themeIcons: Record<ThemeMode, IconData> = {
 const SettingsSection = Schema.Literals(["appearance", "sidebar"]);
 type SettingsSection = typeof SettingsSection.Type;
 
-/** A pane shows one section by its anchor's id, or the Overview for `null`. */
+/** A pane shows one section by its id, or the Overview for `null`. */
 const SitePane = Schema.Struct({ id: Schema.String, section: Schema.NullOr(Schema.String) });
 type SitePane = typeof SitePane.Type;
 type Tabs = Workspace.Workspace<SitePane>;
@@ -94,7 +102,7 @@ const Tabs: Schema.Codec<Tabs, typeof TabsSchema.Encoded> = TabsSchema;
 
 /**
  * What a drag carries: a pane, to dock beside another or take out of its split; a strip entry,
- * to reorder; a sidebar entry's anchor, to open in a tab or beside a pane.
+ * to reorder; a sidebar entry's section, to open in a tab or beside a pane.
  */
 const dragTypes = {
   tab: "application/x-branding-pane",
@@ -124,7 +132,7 @@ export const AppMessage = UiSchema.TaggedEnum({
   RequestedCloseSettings: {},
   SelectedSettings: { section: SettingsSection },
   Navigated: { href: Schema.String, isNewTab: Schema.Boolean },
-  ChangedHash: { hash: Schema.String },
+  ChangedAddress: { section: Schema.NullOr(Schema.String) },
   ClickedHeading: { pane: Schema.String, section: Schema.String },
   SelectedGroup: { id: Schema.String },
   FocusedPane: { id: Schema.String },
@@ -239,7 +247,7 @@ const paneOf =
   (section: string | null) =>
   (id: string): SitePane => ({ id, section });
 
-/** The address follows the focused pane: a step that changes its section writes its anchor. */
+/** The address follows the focused pane: a step that changes its section writes its path. */
 const follow = (before: Tabs, after: Tabs) => {
   const section = Workspace.activePane(after).section;
   return Workspace.activePane(before).section === section ? [] : [ShowSection.make({ section })];
@@ -255,7 +263,7 @@ const labelOfGroup = (group: Workspace.Group<SitePane>) =>
     .join(" · ");
 
 /**
- * A pane, or a sidebar entry by its anchor, docked beside a pane: the workspace it makes, or why
+ * A pane, or a sidebar entry by its section, docked beside a pane: the workspace it makes, or why
  * it can't, the limits on panes or the room left for them.
  */
 const planDrop = (
@@ -267,7 +275,7 @@ const planDrop = (
     tab !== null
       ? Workspace.dock(set, tab, target, side, span)
       : section !== null
-        ? Workspace.dockNew(set, paneOf(sectionOfHash(section)), target, side, span)
+        ? Workspace.dockNew(set, paneOf(sectionOf(section)), target, side, span)
         : set;
   if (next === set) {
     return "limit" as const;
@@ -297,7 +305,8 @@ const sidebarView = (h: Html.H<AppMessage>, model: AppModel) => {
   // A plain click shows the section in the focused pane and puts the phones' drawer away; a
   // click with a modifier is the browser's. Dragged, the entry opens in a tab or beside a pane.
   const link = (section: string | null, label: string, icon: IconData) => {
-    const href = hashOf(section);
+    const href = pathOf(section);
+    const dragged = section ?? "top";
     return h.a
       .attrs({ href, "aria-current": section === shown ? "page" : undefined })
       .on(
@@ -308,18 +317,18 @@ const sidebarView = (h: Html.H<AppMessage>, model: AppModel) => {
             : undefined,
         { preventDefault: true },
       )
-      .draggable({ [dragTypes.section]: href.slice(1) }, { effectAllowed: "move" })
+      .draggable({ [dragTypes.section]: dragged }, { effectAllowed: "move" })
       .on(
         "dragstart",
-        AppMessage.StartedDrag({ dragging: { tab: null, group: null, section: href.slice(1) } }),
+        AppMessage.StartedDrag({ dragging: { tab: null, group: null, section: dragged } }),
       )
       .on("dragend", AppMessage.EndedDrag())
       .children(SidebarLabel(h, icon, label));
   };
   return Sidebar(h, {
     brand: h.a
-      .attr("href", "#top")
-      .on("click", AppMessage.Navigated({ href: "#top", isNewTab: false }), {
+      .attr("href", pathOf(null))
+      .on("click", AppMessage.Navigated({ href: pathOf(null), isNewTab: false }), {
         preventDefault: true,
       })
       .attr("aria-label", "Branding by JFA")
@@ -499,7 +508,7 @@ const intro = (h: Html.H<AppMessage>) =>
     );
 
 /**
- * One section, by its anchor's id, as the pane `scope` draws it: the demos' keys and element ids
+ * One section, by its id, as the pane `scope` draws it: the demos' keys and element ids
  * start with the pane's id, so the same section can show in several panes at once.
  */
 const sectionView = (
@@ -556,7 +565,7 @@ const sectionView = (
         open,
         title: "Tabs and panes",
         description:
-          "This page's own tabs: ChromeTabs draws the strip, SplitPanes the panes of a tab, and Workspace holds both as plain data. Click a section's heading to open it in a tab of its own, or drag a sidebar entry onto the tabs, or to a side of a pane to split it. Drag a pane's bar to move it, a divider to resize, and right-click a tab to rename, duplicate or close it. The focused pane's anchor is the address, so a link opens on its section.",
+          "This page's own tabs: ChromeTabs draws the strip, SplitPanes the panes of a tab, and Workspace holds both as plain data. Click a section's heading to open it in a tab of its own, or drag a sidebar entry onto the tabs, or to a side of a pane to split it. Drag a pane's bar to move it, a divider to resize, and right-click a tab to rename, duplicate or close it. The address is the focused pane's section, so a link opens on it and previews with its card.",
         content: [
           specimen(
             h,
@@ -908,7 +917,7 @@ export const App = Html.component({
   props: Schema.Struct({
     theme: ThemeMode,
     isRailCollapsed: Schema.Boolean,
-    /** The section the address's `#hash` names, which the first tab shows. */
+    /** The section the address names, which the first tab shows. */
     section: Schema.NullOr(Schema.String),
   }),
   model: AppModel,
@@ -971,11 +980,11 @@ export const App = Html.component({
         const isCollapsed = !$.model.isRailCollapsed;
         return closed.evolve({ isRailCollapsed: isCollapsed }).run(SaveRail.make({ isCollapsed }));
       }
-      if (!href.startsWith("#")) {
+      if (!href.startsWith("/")) {
         return closed.run(GoTo.make({ href, isNewTab }));
       }
       const { set } = $.model;
-      const section = sectionOfHash(href);
+      const section = sectionOf(href.slice(1));
       if (isNewTab) {
         const next = openTab(set, section);
         return closed.evolve({ set: next }).run(...follow(set, next));
@@ -987,15 +996,18 @@ export const App = Html.component({
             .evolve({ set: next })
             .run(...follow(set, next), ScrollPaneTop.make({ pane: Workspace.activePane(set).id }));
     },
-    // Back, Forward, a typed address or a link to an anchor: the focused pane shows its section.
-    ChangedHash: ($, { hash }) => {
+    // Back, Forward or an old `#hash` link: the focused pane shows its section, and the address
+    // becomes the section's path.
+    ChangedAddress: ($, { section }) => {
       const { set } = $.model;
-      const section = sectionOfHash(hash);
       if (Workspace.activePane(set).section === section) {
-        return $.model;
+        return $.run(ShowSection.make({ section }));
       }
       const pane = Workspace.activePane(set).id;
-      return $.evolve({ set: showIn(set, section) }).run(ScrollPaneTop.make({ pane }));
+      return $.evolve({ set: showIn(set, section) }).run(
+        ShowSection.make({ section }),
+        ScrollPaneTop.make({ pane }),
+      );
     },
     // A heading opens its section in a new tab, unless its pane shows that section alone.
     ClickedHeading: ($, { pane, section }) => {
@@ -1152,7 +1164,7 @@ export const App = Html.component({
       } else if (tab !== null) {
         next = Workspace.focus(Workspace.separate(set, tab, place), tab);
       } else if (section !== null) {
-        const opened = openTab(set, sectionOfHash(section));
+        const opened = openTab(set, sectionOf(section));
         next = Workspace.placeGroup(opened, opened.active, place);
       }
       return $.evolve({ ...dragEnded, set: next }).run(...follow(set, next));
@@ -1203,9 +1215,9 @@ export const App = Html.component({
       }),
     ),
     Subscription.make(
-      "hash",
-      Stream.suspend(() => Stream.fromEventListener(window, "hashchange")).pipe(
-        Stream.map(() => AppMessage.ChangedHash({ hash: window.location.hash })),
+      "address",
+      Stream.suspend(() => Stream.fromEventListener(window, "popstate")).pipe(
+        Stream.map(() => AppMessage.ChangedAddress({ section: sectionOfAddress(window.location) })),
       ),
     ),
   ],

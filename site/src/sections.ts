@@ -17,9 +17,18 @@ import ToggleOnIcon from "@hugeicons/core-free-icons/ToggleOnIcon";
 import type { IconData } from "@jfalava/ui-effect-ui/icon";
 import type { Result } from "@jfalava/ui-effect-ui/omnibar";
 
-/** The page's sections, in order: the Sidebar's groups, the search index and the anchors. */
+/**
+ * The page's sections, in order: the Sidebar's groups, the search index, the addresses, and the
+ * HTML page and share card `section-pages.ts` builds for each.
+ */
 
-export type SectionLink = Readonly<{ id: string; label: string; icon: IconData }>;
+export type SectionLink = Readonly<{
+  id: string;
+  label: string;
+  icon: IconData;
+  /** What a shared link says of the section; its card has room for two lines. */
+  description: string;
+}>;
 
 export const sectionGroups: ReadonlyArray<
   Readonly<{ label: string; items: ReadonlyArray<SectionLink> }>
@@ -27,53 +36,144 @@ export const sectionGroups: ReadonlyArray<
   {
     label: "Brand",
     items: [
-      { id: "typography", label: "Typography", icon: TextFontIcon },
-      { id: "colors", label: "Colors", icon: PaintBoardIcon },
-      { id: "layout", label: "Layout", icon: DashboardSquare01Icon },
+      {
+        id: "typography",
+        label: "Typography",
+        icon: TextFontIcon,
+        description: "IBM Plex Sans, Zilla Slab and Google Sans Code, and the role each one plays.",
+      },
+      {
+        id: "colors",
+        label: "Colors",
+        icon: PaintBoardIcon,
+        description: "The brand's color tokens and their pairings, in light and dark.",
+      },
+      {
+        id: "layout",
+        label: "Layout",
+        icon: DashboardSquare01Icon,
+        description: "The frame, the gutters, the spacing scale and the reading width.",
+      },
     ],
   },
   {
     label: "Look",
-    items: [{ id: "controls", label: "Controls", icon: ToggleOnIcon }],
+    items: [
+      {
+        id: "controls",
+        label: "Controls",
+        icon: ToggleOnIcon,
+        description: "Buttons, cards, fields, selects, pills, segments and key caps.",
+      },
+    ],
   },
   {
     label: "Blocks",
     items: [
-      { id: "frame", label: "Sidebar and Frame", icon: LayoutLeftIcon },
-      { id: "workspace", label: "Tabs and panes", icon: LayoutTwoColumnIcon },
-      { id: "omnibar", label: "Omnibar", icon: Search01Icon },
-      { id: "toasts", label: "Toasts", icon: Notification01Icon },
-      { id: "ledger", label: "Ledger", icon: TableIcon },
-      { id: "vellum", label: "Vellum", icon: TextIcon },
-      { id: "folio", label: "Folio", icon: Book02Icon },
-      { id: "settings", label: "SettingsWindow", icon: Settings01Icon },
-      { id: "hotkeys", label: "Hotkeys", icon: KeyboardIcon },
+      {
+        id: "frame",
+        label: "Sidebar and Frame",
+        icon: LayoutLeftIcon,
+        description: "An app's chrome: a sidebar that folds to a rail, and a sticky header.",
+      },
+      {
+        id: "workspace",
+        label: "Tabs and panes",
+        icon: LayoutTwoColumnIcon,
+        description: "Browser-style tabs that drag, split into panes and resize.",
+      },
+      {
+        id: "omnibar",
+        label: "Omnibar",
+        icon: Search01Icon,
+        description: "Search with scopes and filters, in the header or a command palette.",
+      },
+      {
+        id: "toasts",
+        label: "Toasts",
+        icon: Notification01Icon,
+        description: "Notifications that replace each other instead of piling up.",
+      },
+      {
+        id: "ledger",
+        label: "Ledger",
+        icon: TableIcon,
+        description: "A table of records with sorting, and rows and columns that move.",
+      },
+      {
+        id: "vellum",
+        label: "Vellum",
+        icon: TextIcon,
+        description: "A Markdown editor that works one block at a time.",
+      },
+      {
+        id: "folio",
+        label: "Folio",
+        icon: Book02Icon,
+        description: "A full-window writer for one record, with undo and validation.",
+      },
+      {
+        id: "settings",
+        label: "SettingsWindow",
+        icon: Settings01Icon,
+        description: "An app's settings in a window over it, with tabs on phones.",
+      },
+      {
+        id: "hotkeys",
+        label: "Hotkeys",
+        icon: KeyboardIcon,
+        description: "Key bindings as a stream, with key caps named as each platform does.",
+      },
     ],
   },
   {
     label: "Beyond the web",
     items: [
-      { id: "cards", label: "Cards", icon: Image01Icon },
-      { id: "terminal", label: "Terminal", icon: CommandLineIcon },
-      { id: "packages", label: "Packages", icon: PackageIcon },
+      {
+        id: "cards",
+        label: "Cards",
+        icon: Image01Icon,
+        description: "Share cards in the brand, each drawn from its page's address.",
+      },
+      {
+        id: "terminal",
+        label: "Terminal",
+        icon: CommandLineIcon,
+        description: "Status lines, tables, progress and prompts for Effect and clap CLIs.",
+      },
+      {
+        id: "packages",
+        label: "Packages",
+        icon: PackageIcon,
+        description: "One package per stack, on npm, crates.io and git.",
+      },
     ],
   },
 ];
 
 const sectionLinks = sectionGroups.flatMap((group) => group.items);
 
-/** The section an address's `#hash` names, or `null` for the Overview, as `#top` and an unknown anchor are. */
-export const sectionOfHash = (hash: string): string | null => {
-  const id = hash.replace(/^#/u, "");
-  return sectionLinks.some((link) => link.id === id) ? id : null;
-};
+/** The section an id names, or `null` for the Overview, as `top` and an unknown id are. */
+export const sectionOf = (id: string): string | null =>
+  sectionLinks.some((link) => link.id === id) ? id : null;
 
-/** The anchor of a section, or of the Overview for `null`. */
-export const hashOf = (section: string | null) => `#${section ?? "top"}`;
+/**
+ * The section an address shows: the one its path names, such as `/cards`. A `#hash` that names
+ * one wins, as sections were anchors, such as `/#cards`, before they had paths.
+ */
+export const sectionOfAddress = ({ pathname, hash }: Pick<Location, "pathname" | "hash">) =>
+  sectionOf(hash.slice(1)) ?? sectionOf(pathname.replaceAll("/", ""));
+
+/** The path of a section, or of the Overview for `null`. */
+export const pathOf = (section: string | null) => `/${section ?? ""}`;
 
 /** A section's name, as its sidebar entry and its tab read. */
 export const labelOf = (section: string | null) =>
   sectionLinks.find((link) => link.id === section)?.label ?? "Overview";
+
+/** The document's title while a section shows. */
+export const titleOf = (section: string | null) =>
+  section === null ? "Branding" : `${labelOf(section)} · Branding`;
 
 /** The actions the palette and the header's search offer beside the sections. */
 export const actions = {
@@ -90,7 +190,7 @@ export const searchIndex: ReadonlyArray<Result> = [
       kind: "page",
       title: item.label,
       meta: group.label,
-      href: `#${item.id}`,
+      href: pathOf(item.id),
       thumb: null,
       pills: [],
     })),

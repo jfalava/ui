@@ -9,6 +9,7 @@ import type { Plugin } from "vite";
 import { themeModeScript } from "../effect-ui/src/preferences.ts";
 import { shareCards } from "../og/src/vite.ts";
 import { cardSpecimens } from "./src/cards.ts";
+import { SITE_URL, sectionCards, sectionPages } from "./section-pages.ts";
 import { terminalSpecimensModule } from "./terminal-specimens.ts";
 
 const effectUiSource = fileURLToPath(new URL("../effect-ui/src/", import.meta.url));
@@ -27,12 +28,10 @@ export default defineConfig({
     tailwindcss(),
     themeMode(),
     terminalSpecimensModule(),
+    sectionPages(),
     shareCards({
-      site: { url: "https://ui.jfa.dev", name: "BRANDING" },
-      pages: () => [
-        { path: "/", title: "Branding", description: cardSpecimens.site },
-        ...cardSpecimens.pages,
-      ],
+      site: { url: SITE_URL, name: "BRANDING" },
+      pages: () => [...sectionCards, ...cardSpecimens.pages],
     }),
   ],
   resolve: {

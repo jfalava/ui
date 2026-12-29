@@ -15,6 +15,8 @@ export const Branding = Cloudflare.Website.StaticSite("Branding", {
   workersDev: false,
   compatibility: { date: "2026-12-01" },
   assets: {
+    // /cards serves cards.html, as Cloudflare does by default; any other path gets 404.html.
+    notFoundHandling: "404-page",
     // Vite fingerprints every file under assets/, so a browser keeps each one for good.
     headers: "/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n",
   },

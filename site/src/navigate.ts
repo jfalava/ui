@@ -1,11 +1,9 @@
 import { Effect, Schema } from "effect";
 import { Command, Component } from "effect/ui";
 
-/**
- * Goes to an href an Omnibar or the palette picked: anything in a new browser tab when asked, a
- * section of this page through its `#hash`, which the page shows in the focused pane, and
- * anything else in this tab.
- */
+import { pathOf, titleOf } from "./sections.ts";
+
+/** Goes to an href outside this page that an Omnibar or the palette picked, in a new browser tab when asked. */
 export const GoTo = Command.make(
   "GoTo",
   { args: { href: Schema.String, isNewTab: Schema.Boolean } },
@@ -13,8 +11,6 @@ export const GoTo = Command.make(
     Effect.sync(() => {
       if (isNewTab) {
         window.open(href, "_blank", "noopener");
-      } else if (href.startsWith("#")) {
-        window.location.hash = href;
       } else {
         window.location.assign(href);
       }
@@ -23,16 +19,21 @@ export const GoTo = Command.make(
 );
 
 /**
- * Puts the focused pane's section in the address bar, without a history entry or a jump: its
- * anchor, or no `#hash` for the Overview.
+ * Puts a section's path in the address bar and its name in the document's title, without a
+ * history entry. An old `#hash` address becomes the section's path.
  */
+export const showAddress = (section: string | null) => {
+  history.replaceState(null, "", `${pathOf(section)}${window.location.search}`);
+  document.title = titleOf(section);
+};
+
+/** The address and the title follow the focused pane's section. */
 export const ShowSection = Command.make(
   "ShowSection",
   { args: { section: Schema.NullOr(Schema.String) } },
   ({ section }) =>
     Effect.sync(() => {
-      const { pathname, search } = window.location;
-      history.replaceState(null, "", section === null ? `${pathname}${search}` : `#${section}`);
+      showAddress(section);
       return Component.noop;
     }),
 );

@@ -1,12 +1,14 @@
 import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 
-/** Opens a section, by its anchor's id, in a tab of its own. */
+import { pathOf } from "./sections.ts";
+
+/** Opens a section, by its id, in a tab of its own. */
 export type OpenSection<M> = (id: string) => M;
 
 /**
  * A section of the page: its heading and what it is, then its specimens. The heading links to
- * the section's anchor, so it copies and opens in a new browser tab as a link does; a plain click
+ * the section's address, so it copies and opens in a new browser tab as a link does; a plain click
  * opens the section in a tab of the page's own.
  */
 export const section = <M, R>(
@@ -23,7 +25,7 @@ export const section = <M, R>(
     h.div.class("reading-measure space-y-2").children(
       h.h2.class("type-section-title").children(
         h.a
-          .attrs({ href: `#${config.id}`, title: "Open in a new tab" })
+          .attrs({ href: pathOf(config.id), title: "Open in a new tab" })
           .class("text-foreground no-underline hover:text-foreground")
           .on(
             "click",
