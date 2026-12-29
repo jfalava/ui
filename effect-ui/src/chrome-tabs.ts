@@ -25,11 +25,48 @@ const SelectOnMount = Mount.make("SelectOnMount", {}, (input: HTMLInputElement) 
   }),
 );
 
+/**
+ * iOS answers a long press on a tab, which can't be selected, by selecting the nearest text that
+ * can, wherever it is on the page. So while a finger holds a tab, nothing on the page can be.
+ * Returns its cleanup.
+ */
+const holdSelection = (strip: HTMLElement) => {
+  const { style } = strip.ownerDocument.documentElement;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const release = () => {
+    clearTimeout(timer);
+    style.removeProperty("-webkit-user-select");
+  };
+  // iOS can still select just after the finger lifts.
+  const lift = () => {
+    clearTimeout(timer);
+    timer = setTimeout(release, 300);
+  };
+  const press = ({ target }: TouchEvent) => {
+    if (!(target instanceof Element) || !target.closest(".ui-strip-tab")) {
+      return;
+    }
+    clearTimeout(timer);
+    style.setProperty("-webkit-user-select", "none");
+    // On the target, which gets them even if it leaves the page during the press.
+    target.addEventListener("touchend", lift, { once: true });
+    target.addEventListener("touchcancel", lift, { once: true });
+  };
+  // Captured, because the context menu's own listener stops the event on its way up.
+  const options = { capture: true, passive: true };
+  strip.addEventListener("touchstart", press, options);
+  return () => {
+    strip.removeEventListener("touchstart", press, options);
+    release();
+  };
+};
+
 /** Reveal only the selected tab without scrolling the page or moving focus. */
 const TabStrip = Mount.make("TabStrip", {}, (strip: HTMLElement) =>
   Effect.callback<never>(() => {
+    const stopHolding = holdSelection(strip);
     if (typeof ResizeObserver === "undefined") {
-      return Effect.void;
+      return Effect.sync(stopHolding);
     }
     const reveal = () => {
       const item = strip.querySelector('[aria-selected="true"]')?.parentElement;
@@ -58,6 +95,7 @@ const TabStrip = Mount.make("TabStrip", {}, (strip: HTMLElement) =>
     return Effect.sync(() => {
       observer.disconnect();
       selection.disconnect();
+      stopHolding();
     });
   }),
 );

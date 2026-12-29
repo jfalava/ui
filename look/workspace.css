@@ -309,6 +309,15 @@
   right: -3px;
 }
 
+/* The bar is all controls, whose labels are not text to select. */
+.ui-strip-bar {
+  -webkit-user-select: none;
+  user-select: none;
+}
+.ui-strip-rename {
+  -webkit-user-select: text;
+  user-select: text;
+}
 .ui-strip-tab {
   display: flex;
   flex: 1;

@@ -5,7 +5,7 @@ import { UiSchema } from "effect/ui";
 import { BrowserHost, Html } from "effect/ui/html";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
 import { TestHost } from "effect/ui/testing";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 
 import type { ChromeTabsConfig } from "../src/chrome-tabs.ts";
 import { ChromeTabs } from "../src/chrome-tabs.ts";
@@ -202,6 +202,25 @@ it("opens the menu with either keyboard command, cancels with Escape and saves w
       ),
     ),
   ).resolves.toBeUndefined());
+
+it("keeps the page's text unselectable while a finger holds a tab, and no longer", () =>
+  Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* BrowserHost.mountEffect(Shell, { editable: true }, document.body);
+        const held = () =>
+          document.documentElement.style.getPropertyValue("-webkit-user-select") === "none";
+        const touch = (selector: string, type: string) =>
+          document.querySelector(selector)?.dispatchEvent(new TouchEvent(type, { bubbles: true }));
+        touch(".ui-strip-close", "touchstart");
+        expect(held()).toBe(false);
+        touch(".ui-strip-tab span", "touchstart");
+        expect(held()).toBe(true);
+        touch(".ui-strip-tab span", "touchend");
+        yield* Effect.promise(() => vi.waitFor(() => expect(held()).toBe(false)));
+      }),
+    ),
+  ));
 
 it.each([
   { menu: "with", editable: true },
