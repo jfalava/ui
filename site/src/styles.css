@@ -29,7 +29,7 @@
     @apply flex max-w-none min-h-0 flex-1 flex-col p-0;
   }
   .ui-tabs-root {
-    @apply p-2 pt-1;
+    @apply p-2 pt-0 md:pt-1;
   }
 
   /* A window around a block that fills the screen in an app, such as Folio: its fixed and sticky

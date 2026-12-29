@@ -11,7 +11,7 @@ export type FrameConfig<M, R = never> = Readonly<{
   onOpenNavigation: M;
   /** The drawer button's name. English unless the app passes its own. */
   menuLabel?: string;
-  /** The page's search, beside the title; the app's CSS gives it its own row on phones. */
+  /** The page's search, beside the title. */
   search?: View.Input<M>;
   content: View.Input<M, R>;
 }>;
