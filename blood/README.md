@@ -39,6 +39,10 @@ The app owns all state. `table`, `split_view`, `select` and `menu` send the stat
 `text_area` sends events for `TextArea.apply`. Draw `update_badge`, then a dialog, last in a
 `v.stack` that fills the window.
 
+To open a dialog ready to type in, call `ui.Cmds.focus` in the same turn, with `dialog_field(dialog, key)`
+for a `text_input` its body draws, or `confirm_field(dialog)` for the words a `confirm_dialog` asks for.
+`dialog` is the dialog's own id, such as `ui.key("root").child("rename")`.
+
 A text area also needs the window, for the clipboard and the system's input methods. Run the app
 with `ui.app.Runner` and call `sync` on each `TextArea` after every `next`:
 

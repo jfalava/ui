@@ -150,8 +150,22 @@ test "undo keeps apart what was typed in two places" {
     assert r.app.area.text() == "abx"
 }
 
+test "text taller than the field opens at its top, until the caret moves or something is typed" {
+    let r = Rig.open("1\n2\n3\n4\n5\n6")
+    let .Some(first) = r.w.rect_of(field_lines().index(0)) else { assert false; return }
+    assert first.y == 7.0
+    r.write("7")
+    let .Some(last) = r.w.rect_of(field_lines().index(5)) else { assert false; return }
+    assert last.y + last.h == 61.0
+    let moved = Rig.open("1\n2\n3\n4\n5\n6")
+    moved.key(.Left)
+    let .Some(at) = moved.w.rect_of(field_lines().index(5)) else { assert false; return }
+    assert at.y + at.h == 61.0
+}
+
 test "the caret stays in view, and the wheel stops at both ends" {
     let r = Rig.open("1\n2\n3\n4\n5\n6")
+    r.key(.End)
     let last = field_lines().index(5)
     let .Some(at) = r.w.rect_of(last) else { assert false; return }
     assert at.y + at.h == 61.0

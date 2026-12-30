@@ -18,8 +18,9 @@ pub struct TextArea {
     priv doc: ui.doc.Document
     priv sel: ui.doc.Selection
     priv scroll: f32 = 0.0
-    /// The caret is kept in view, until the wheel moves the text from under it.
-    priv follow: bool = true
+    /// The caret is kept in view once it has moved, until the wheel moves the text from under it.
+    /// Text the field opens with shows its top, though the caret is at its end.
+    priv follow: bool = false
     /// Where Up and Down aim, so a short line between two long ones does not pull the caret left.
     priv goal: Option<f32> = .None
     priv focused: bool = false

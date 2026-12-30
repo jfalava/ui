@@ -226,7 +226,7 @@ fn flow(s: State, mut v: ui.View<Msg>, t: jfa_ui.Theme) {
     }
 }
 
-fn on(mut s: State, move msg: Msg, mut _cmds: ui.Cmds<Msg>) {
+fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
     match move msg {
         .Nop => ()
         .Toggle => { s.on = !s.on }
@@ -239,7 +239,11 @@ fn on(mut s: State, move msg: Msg, mut _cmds: ui.Cmds<Msg>) {
         }
         .Menu { e } => { s.menu = e.state }
         .Update { a } => { if a is .Close { s.page = .Basics } }
-        .Page { page } => { s.page = page }
+        .Page { page } => {
+            s.page = page
+            if page is .Dialog { cmds.focus(jfa_ui.dialog_field(ui.key("root").child("dialog"), "name")) }
+            if page is .Confirm { cmds.focus(jfa_ui.confirm_field(ui.key("root").child("confirm"))) }
+        }
         .Theme => { s.light = !s.light }
         .Pane { pane } => { s.pane = pane }
         .Tick { row } => { if s.ticked.contains(row) { let _ = s.ticked.remove(row) } else { let _ = s.ticked.insert(row) } }

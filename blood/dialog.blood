@@ -11,7 +11,7 @@ pub struct DialogSpec {
 /// A dialog over the whole window. Draw it while it is open, last in a `v.stack` that fills the
 /// window, and it keeps the pointer, Tab and window shortcuts from everything behind. Escape, or a
 /// press outside, sends `close`. A body taller than the window scrolls. To start typing in a field
-/// of it, send `ui.Cmds.focus` that field's id when it opens.
+/// of it, give `ui.Cmds.focus` its `dialog_field` in the same turn that opens it.
 pub fn dialog<Msg: std.Storable + std.Clone>(mut v: ui.View<Msg>, key: str, spec: DialogSpec, t: Theme, move close: Msg, body: |mut ui.View<Msg>| -> ()) {
     let scrim = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(ui.Color.srgb(0u8, 0u8, 0u8, if t.dark { 0.56 } else { 0.32 })) })
     v.stack(key, ui.Box { h: .Fill, style: scrim }) { mut v =>
@@ -39,6 +39,15 @@ pub fn dialog<Msg: std.Storable + std.Clone>(mut v: ui.View<Msg>, key: str, spec
         }
     }
 }
+
+/// The id to focus for the `text_input` that a dialog's body draws under `key`. `dialog` is the
+/// dialog's own id, such as `ui.key("root").child("rename")`.
+pub fn dialog_field(dialog: ui.Id, key: str) -> ui.Id {
+    dialog.child("middle").child("panel").child("scroll").child(key).child("field")
+}
+
+/// The id to focus for the field a `confirm_dialog` asks for its words in.
+pub fn confirm_field(dialog: ui.Id) -> ui.Id { dialog_field(dialog, "typed") }
 
 /// A dialog's buttons, on its right.
 pub fn dialog_buttons<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, body: |mut ui.View<Msg>| -> ()) {

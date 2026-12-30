@@ -2,6 +2,7 @@ namespace jfa_ui.controls_tests
 
 enum Msg {
     Under
+    Open
     Close
     Confirm
     Type { s: str }
@@ -39,6 +40,7 @@ priv fn draw(s: Demo, mut v: ui.View<Msg>) {
             jfa_ui.segments(mut v, "segments", "Theme", ["Light", "Dark"], s.segment, t, |i| .Segment { i })
             jfa_ui.checkbox(mut v, "check", "Remember", jfa_ui.Check.of(s.checked), false, t, .Check)
             jfa_ui.select(mut v, "select", "Model", ["Small", "Medium", "Large"], s.chosen, s.select, false, t, |e| .Select { e })
+            jfa_ui.button(mut v, "open", "Open", jfa_ui.ButtonStyle {}, t, .Open)
             v.spacer("low", .Fill, .Fill)
             jfa_ui.menu(mut v, "menu", "More", "ellipsis",
                 [jfa_ui.MenuItem { label: "Rename" }, jfa_ui.MenuItem { label: "Move", disabled: true }, jfa_ui.MenuItem { label: "Delete", danger: true, apart: true }],
@@ -55,6 +57,10 @@ priv fn draw(s: Demo, mut v: ui.View<Msg>) {
 priv fn on(mut s: Demo, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
     match move msg {
         .Under => { s.under += 1 }
+        .Open => {
+            s.dialog = true
+            cmds.focus(jfa_ui.confirm_field(ui.key("root").child("dialog")))
+        }
         .Close => { s.dialog = false }
         .Confirm => { s.confirmed += 1 }
         .Type { s: x } => { s.typed = move x }
@@ -131,9 +137,19 @@ test "Escape closes a dialog from inside its field" {
     let r = Rig.open()
     r.app.dialog = true
     r.redraw()
-    r.send(.Focus { id: panel().child("typed").child("field") })
+    r.send(.Focus { id: jfa_ui.confirm_field(ui.key("root").child("dialog")) })
     r.key(.Escape)
     assert !r.app.dialog
+}
+
+test "a dialog opened with its field focused takes typing at once" {
+    let r = Rig.open()
+    r.press(page().child("open"))
+    assert r.app.dialog && r.w.focused() == jfa_ui.confirm_field(ui.key("root").child("dialog"))
+    r.send(.Commit { text: "hermes", composed: false })
+    assert r.app.typed == "hermes"
+    r.key(.Enter)
+    assert r.app.confirmed == 1
 }
 
 test "a dialog that asks for a name confirms only once it is typed" {
@@ -143,12 +159,12 @@ test "a dialog that asks for a name confirms only once it is typed" {
     let go = panel().child("buttons").child("confirm")
     r.press(go)
     assert r.app.confirmed == 0 && r.w.a11y.speak(go).contains("dimmed")
-    r.send(.Focus { id: panel().child("typed").child("field") })
+    r.send(.Focus { id: jfa_ui.confirm_field(ui.key("root").child("dialog")) })
     r.send(.Commit { text: "herme", composed: false })
     r.key(.Enter)
     r.press(go)
     assert r.app.confirmed == 0
-    r.send(.Focus { id: panel().child("typed").child("field") })
+    r.send(.Focus { id: jfa_ui.confirm_field(ui.key("root").child("dialog")) })
     r.send(.Commit { text: "s", composed: false })
     assert r.app.typed == "hermes"
     r.key(.Enter)
