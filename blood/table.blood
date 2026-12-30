@@ -152,7 +152,8 @@ pub fn table<Msg: std.Storable>(
         }
         let window = v.height()
         v.on_input() { move e =>
-            let now = TableState { offset, view: e.rect.h, rest: window - e.rect.h, ..state }
+            // `ui` sends Leave with an empty rect when a dialog covers the rows: keep the last measure.
+            let now = if e.rect.h > 0.0 { TableState { offset, view: e.rect.h, rest: window - e.rect.h, ..state } } else { TableState { offset, ..state } }
             match table_input(e, now, spec) {
                 .Send(ev) => .Send(send(ev))
                 .Take => .Take

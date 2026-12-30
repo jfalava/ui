@@ -1,7 +1,7 @@
 namespace jfa_ui.table_tests
 
 @derive(Copy, Eq, Show)
-enum Msg { Table { e: jfa_ui.TableEvent }, Tick { row: u64 } }
+enum Msg { Table { e: jfa_ui.TableEvent }, Tick { row: u64 }, Close }
 
 struct Demo {
     rows: u64 = 5000
@@ -10,11 +10,14 @@ struct Demo {
     sort: Option<jfa_ui.Sort> = .None
     opened: Vec<u64> = []
     ticked: Vec<u64> = []
+    /// A tick asks in a dialog first.
+    asks: bool = false
+    dialog: bool = false
 }
 
 priv fn draw(s: Demo, mut v: ui.View<Msg>) {
     let t = jfa_ui.Theme.dark()
-    v.col("root", ui.Box { h: .Fill }) { mut v =>
+    v.stack("root", ui.Box { h: .Fill }) { mut v =>
         jfa_ui.table(mut v, "t",
             jfa_ui.TableSpec { label: "Memories", rows: s.rows, selected: s.selected, sort: s.sort },
             [
@@ -25,12 +28,14 @@ priv fn draw(s: Demo, mut v: ui.View<Msg>) {
             if c == 0 { jfa_ui.tick(mut v, "tick", "Tick row $r", jfa_ui.Check.of(s.ticked.contains(r)), t, .Tick { row: r }) }
             else { jfa_ui.line(mut v, "name", "Row $r", .Body, t.text, t) }
         }
+        if s.dialog { jfa_ui.dialog(mut v, "dialog", jfa_ui.DialogSpec { title: "Tick it?" }, t, .Close) { _ => } }
     }
 }
 
 priv fn on(mut s: Demo, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
     match msg {
-        .Tick { row } => s.ticked.push(row)
+        .Tick { row } => if s.asks { s.dialog = true } else { s.ticked.push(row) }
+        .Close => { s.dialog = false }
         .Table { e } => {
             s.table = e.state
             match e.action {
@@ -165,4 +170,26 @@ test "Tab goes from the header to the rows to the ticks, not through every row" 
     assert r.w.focused() == body().child("rows").index(0).index(0).child("tick")
     r.key(.Space)
     assert r.app.ticked.len() == 1 && r.app.selected is .None
+}
+
+test "a dialog opened from a row leaves every row in view drawn behind it" {
+    let r = Rig.open(5000)
+    r.app.asks = true
+    r.send(.Wheel { x: 200.0, y: 100.0, dy: 640.0 })
+    // The last row in view, as the first one is 20.
+    let last = body().child("rows").index(29)
+    r.click(20.0, 29.0 + 16.0)
+    assert r.app.dialog && r.w.rect_of(last) is .Some(_)
+    // The rows hear that the pointer left while the dialog covers them.
+    r.send(.Cancel)
+    assert r.w.rect_of(last) is .Some(_)
+    r.key(.Escape)
+    assert !r.app.dialog && r.w.rect_of(last) is .Some(_)
+    // A page is still the ten rows in view.
+    r.app.selected = .Some(20)
+    r.w.invalidate()
+    r.step()
+    r.send(.Focus { id: body() })
+    r.key(.PageDown)
+    assert r.app.selected == .Some(30) && r.app.table.offset == 672.0
 }
