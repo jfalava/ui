@@ -31,20 +31,28 @@ pub fn tabs<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, labels: [str], cho
 
 /// The options side by side in one track, as wide as their words. The keyboard works as in `tabs`.
 pub fn segments<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, label: str, options: [str], chosen: u64, t: Theme, pick: |u64| -> Msg) {
-    let track = v.style(ui.Style { bg: .Some(t.fill), radius: t.radius + 2.0, pad: ui.Insets.all(2.0) })
-    v.row(key, ui.Box { w: .Hug, h: .Fixed(28.0), style: track }) { mut v =>
+    let track = v.style(ui.Style { bg: .Some(t.fill), radius: t.radius + 2.0 })
+    v.stack(key, ui.Box { w: .Hug, h: .Fixed(28.0), style: track }) { mut v =>
         v.describe_label(label)
-        for i in 0..options.len() {
-            let on = i == chosen
-            let st = v.style(ui.Style {
-                bg: .Some(if on { t.page } else { ui.Color.clear() }), radius: t.radius, pad: ui.Insets.xy(10.0, 0.0)
-                border_w: if on { 1.0 } else { 0.0 }, border: .Some(t.border)
-            })
-            v.row_ix(i, ui.Box { w: .Hug, h: .Fixed(24.0), align: .Center, style: st }) { mut v =>
-                choice(mut v, options, i, chosen, pick)
-                // Not `describe_radio`: `ui` shows macOS a radio button as a group, never as selected.
-                v.describe(if on { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "")
-                let ink = v.style(ui.Style { font: ui.Font.sized(12.0, t.faces.medium), color: .Some(if on { t.text } else { t.muted }) })
+        sunken(mut v, "relief", t.fill, t.radius + 2.0, t)
+        v.row("on", ui.Box { w: .Hug, h: .Fixed(28.0), pad: ui.Insets.all(2.0) }) { mut v => segment_row(mut v, options, chosen, t, pick) }
+    }
+}
+
+priv fn segment_row<Msg: std.Storable>(mut v: ui.View<Msg>, options: [str], chosen: u64, t: Theme, pick: |u64| -> Msg) {
+    for i in 0..options.len() {
+        let on = i == chosen
+        let st = v.style(ui.Style {
+            bg: .Some(if on { t.page } else { ui.Color.clear() }), radius: t.radius
+            border_w: if on { 1.0 } else { 0.0 }, border: .Some(t.border)
+        })
+        v.stack_ix(i, ui.Box { w: .Hug, h: .Fixed(24.0), style: st }) { mut v =>
+            choice(mut v, options, i, chosen, pick)
+            // Not `describe_radio`: `ui` shows macOS a radio button as a group, never as selected.
+            v.describe(if on { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "")
+            let ink = v.style(ui.Style { font: ui.Font.sized(12.0, t.faces.medium), color: .Some(if on { t.text } else { t.muted }) })
+            if on { raised(mut v, "relief", Relief { bg: t.page, radius: t.radius }, t) }
+            v.row("on", ui.Box { w: .Hug, h: .Fixed(24.0), align: .Center, pad: ui.Insets.xy(10.0, 0.0) }) { mut v =>
                 v.text("label", options[i], ink)
                 v.decorative()
             }

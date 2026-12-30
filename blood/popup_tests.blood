@@ -269,13 +269,13 @@ test "swatches go before the options that have one, whose presses follow, and ar
     let said = r.w.a11y.speak(other)
     r.press(other)
     // 5 in at either end, and entries of 28.
-    assert r.rect(panel()).h == 94.0 && r.w.rect_of(other.child("swatch")) is .None && r.w.rect_of(entries.index(0).child("swatch")) is .None
+    assert r.rect(panel()).h == 94.0 && r.w.rect_of(other.child("on").child("swatch")) is .None && r.w.rect_of(entries.index(0).child("swatch")) is .None
     let alone = r.w.a11y.speak(entries.index(0))
     r.send(.Key { key: .Escape })
     let t = jfa_ui.Theme.dark()
     r.app.swatches = [jfa_ui.Swatch { page: t.page, accent: t.link, border: t.border } for _ in 0..2]
     r.sync()
-    let (on, by) = (r.rect(other.child("swatch")), r.rect(other))
+    let (on, by) = (r.rect(other.child("on").child("swatch")), r.rect(other))
     assert on.w == 30.0 && on.h == 20.0 && on.y == by.y + 4.0
     r.press(other)
     // Two of 34 and one of 28.

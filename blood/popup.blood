@@ -141,17 +141,20 @@ pub fn select<Msg: std.Storable>(
         let opens = Popup { open: true, at: if chosen is .Some { chosen } else { step(items, .None, true) }, trigger: v.scope_id().child("trigger"), items: move items, chosen }
         // Another control's popup, when they share one, is not this one's.
         let own = if state.trigger == opens.trigger { state.clone() } else { Popup {} }
-        let st = v.style(button_box_style(style, ui.Insets { left: 10.0, top: 0.0, right: 8.0, bottom: 0.0 }, v.scope_id().child("trigger"), t))
-        v.row("trigger", ui.Box { h: .Fixed(28.0), align: .Center, gap: 6.0, style: st }) { mut v =>
+        let shown = if chosen is .Some(i) && i < options.len() { options[i].clone() } else { "Choose…" }
+        let box = button_box(mut v, "trigger", .Fill, style, t)
+        v.stack("trigger", box) { mut v =>
             if !disabled { trigger(mut v, own, opens, send) }
             v.describe_label(label)
-            let shown = if chosen is .Some(i) && i < options.len() { options[i].clone() } else { "Choose…" }
             v.describe((if disabled { ui.DISABLED } else { 0 }) | (if own.open { ui.EXPANDED } else { 0 }), shown)
-            if chosen is .Some(i) && i < options.len() && i < swatches.len() { swatch(mut v, "swatch", swatches[i], true) }
-            line(mut v, "shown", shown, .Body, if chosen is .Some { t.text } else { t.muted }, t)
-            v.decorative()
-            v.system_symbol("arrow", "chevron.up.chevron.down", 12.0, 10.0, 1, .Color(t.muted))
-            v.decorative()
+            button_relief(mut v, style, t)
+            v.row("on", ui.Box { h: .Fill, align: .Center, gap: 6.0, pad: ui.Insets { left: 10.0, top: 0.0, right: 8.0, bottom: 0.0 } }) { mut v =>
+                if chosen is .Some(i) && i < options.len() && i < swatches.len() { swatch(mut v, "swatch", swatches[i], true) }
+                line(mut v, "shown", shown, .Body, if chosen is .Some { t.text } else { t.muted }, t)
+                v.decorative()
+                v.system_symbol("arrow", "chevron.up.chevron.down", 12.0, 10.0, 1, .Color(t.muted))
+                v.decorative()
+            }
         }
         if !disabled { opener(mut v, own, opens, send) }
     }
@@ -168,13 +171,16 @@ pub fn menu<Msg: std.Storable>(
         let opens = Popup { open: true, at: step(items, .None, true), trigger: v.scope_id().child("trigger"), items: [i.clone() for i in items], width, end }
         // Another control's popup, when they share one, is not this one's.
         let own = if state.trigger == opens.trigger { state.clone() } else { Popup {} }
-        let st = v.style(button_box_style(style, ui.Insets.zero(), v.scope_id().child("trigger"), t))
-        v.row("trigger", ui.Box { w: .Fixed(side), h: .Fixed(side), align: .Center, justify: .Center, style: st }) { mut v =>
+        let box = button_box(mut v, "trigger", .Fixed(side), style, t)
+        v.stack("trigger", box) { mut v =>
             if !style.disabled { trigger(mut v, own, opens, send) }
             v.describe_label(label)
             v.describe((if style.disabled { ui.DISABLED } else { 0 }) | (if own.open { ui.EXPANDED } else { 0 }), "menu")
-            v.system_symbol("icon", symbol, 16.0, 13.0, 1, .Color(if style.kind is .Ghost { t.muted } else { t.text }))
-            v.decorative()
+            button_relief(mut v, style, t)
+            v.row("on", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v =>
+                v.system_symbol("icon", symbol, 16.0, 13.0, 1, .Color(if style.kind is .Ghost { t.muted } else { t.text }))
+                v.decorative()
+            }
         }
         if !style.disabled { opener(mut v, own, opens, send) }
     }
@@ -267,7 +273,8 @@ pub fn popup_layer<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, state: Popu
                 overlay: true, bg: .Some(t.surface), border_w: 1.0, border: .Some(t.border), radius: t.radius + 2.0
                 shadow_blur: 14.0, shadow_dy: 4.0, shadow_alpha: 0.24
             })
-            v.col("panel", ui.Box { w: .Fixed(w), h: .Fixed(h), style: panel }) { mut v =>
+            v.stack("panel", ui.Box { w: .Fixed(w), h: .Fixed(h), style: panel }) { mut v =>
+                raised(mut v, "relief", Relief { bg: t.surface, radius: t.radius + 2.0 }, t)
                 v.scroll("entries", ui.Box { h: .Fill, pad: ui.Insets.all(5.0) }) { mut v => popup_items(mut v, state, t, send) }
             }
             v.on_input_masked(ui.InputMask.of(.Wheel)) { move _ => if h < tall { .Pass } else { .Take } }

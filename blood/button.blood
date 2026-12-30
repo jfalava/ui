@@ -61,11 +61,25 @@ priv fn button_font(spec: ButtonStyle, t: Theme) -> ui.Font {
     ui.Font.aligned(if spec.size is .Small { 12.0 } else { 13.0 }, t.faces.medium, .Center)
 }
 
-/// The box a button is: `focus_for` is the control's id, so its ring follows the box.
-priv fn button_box_style(spec: ButtonStyle, pad: ui.Insets, id: ui.Id, t: Theme) -> ui.Style {
+/// The `v.stack` a button is: call `button_relief` in it, then draw what is on the button in a row.
+priv fn button_box<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, w: ui.Sizing, spec: ButtonStyle, t: Theme) -> ui.Box {
+    ui.Box { w, h: .Fixed(spec.size.height()), style: v.style(button_box_style(spec, v.scope_id().child(key), t)) }
+}
+
+priv fn button_relief<Msg: std.Storable>(mut v: ui.View<Msg>, spec: ButtonStyle, t: Theme) {
+    if spec.kind is .Ghost { return }
+    let (bg, ink, _) = button_colors(spec.kind, t)
+    let live: Option<(ui.Color, ui.Color)> = if spec.disabled { .None } else { .Some(state_fills(bg, ink)) }
+    raised(mut v, "relief", Relief { bg, radius: t.radius, filled: spec.kind is .Contrast, live }, t)
+}
+
+/// The style of that box: `focus_for` is the control's id, so its ring follows the box.
+priv fn button_box_style(spec: ButtonStyle, id: ui.Id, t: Theme) -> ui.Style {
     let (bg, ink, border) = button_colors(spec.kind, t)
     let (hover, pressed) = state_fills(bg, ink)
-    ui.Style {
+    if t.bevel && spec.kind is .Contrast { border = ui.Color.over_srgb(bg, BLACK, 0.35) }
+    if t.bevel && spec.kind is .Neutral { border = t.border }
+    let st = ui.Style {
         font: button_font(spec, t)
         color: .Some(ink)
         bg: .Some(bg)
@@ -74,35 +88,42 @@ priv fn button_box_style(spec: ButtonStyle, pad: ui.Insets, id: ui.Id, t: Theme)
         border_w: if border.a > 0.0 { 1.0 } else { 0.0 }
         border: .Some(border)
         radius: t.radius
-        pad
         opacity: if spec.disabled { 0.45 } else { 1.0 }
         focus_for: id
     }
+    if spec.kind is .Ghost { st } else { lifted(st, t) }
 }
 
 /// A button that sends `msg`.
 pub fn button<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, label: str, spec: ButtonStyle, t: Theme, move msg: Msg) {
     let w: ui.Sizing = if spec.fill { .Fill } else { .Hug }
-    let st = button_box_style(spec, ui.Insets.xy(button_pad(spec), 0.0), v.scope_id().child(key), t)
-    v.row(key, ui.Box { w, h: .Fixed(spec.size.height()), align: .Center, justify: .Center, style: v.style(st) }) { mut v =>
+    let (_, ink, _) = button_colors(spec.kind, t)
+    let box = button_box(mut v, key, w, spec, t)
+    v.stack(key, box) { mut v =>
         if spec.disabled { v.describe(ui.DISABLED, "") } else { v.on_click(move msg) }
         v.describe_label(label)
-        v.text_box("label", label, w, .Hug, v.style(ui.Style { font: st.font, color: st.color }))
-        v.decorative()
+        button_relief(mut v, spec, t)
+        v.row("on", ui.Box { w, h: box.h, align: .Center, justify: .Center, pad: ui.Insets.xy(button_pad(spec), 0.0) }) { mut v =>
+            v.text_box("label", label, w, .Hug, v.style(ui.Style { font: button_font(spec, t), color: .Some(ink) }))
+            v.decorative()
+        }
     }
 }
 
 /// A square button with a symbol, an SF Symbol's name. `label` is what a screen reader says.
 pub fn icon_button<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, label: str, symbol: str, spec: ButtonStyle, t: Theme, move msg: Msg) {
     let side = spec.size.height()
-    let st = v.style(button_box_style(spec, ui.Insets.zero(), v.scope_id().child(key), t))
     let (_, ink, _) = button_colors(spec.kind, t)
     let tint = if spec.kind is .Ghost { t.muted } else { ink }
-    v.row(key, ui.Box { w: .Fixed(side), h: .Fixed(side), align: .Center, justify: .Center, style: st }) { mut v =>
+    let box = button_box(mut v, key, .Fixed(side), spec, t)
+    v.stack(key, box) { mut v =>
         if spec.disabled { v.describe(ui.DISABLED, "") } else { v.on_click(move msg) }
         v.describe_label(label)
-        let glyph: f32 = if spec.size is .Small { 12.0 } else { 14.0 }
-        v.system_symbol("icon", symbol, glyph + 2.0, glyph, 1, .Color(tint))
-        v.decorative()
+        button_relief(mut v, spec, t)
+        v.row("on", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v =>
+            let glyph: f32 = if spec.size is .Small { 12.0 } else { 14.0 }
+            v.system_symbol("icon", symbol, glyph + 2.0, glyph, 1, .Color(tint))
+            v.decorative()
+        }
     }
 }

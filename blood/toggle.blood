@@ -16,9 +16,13 @@ priv fn check_box<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, state: Check
         bg: .Some(if on { t.accent } else { t.surface })
         focus_for: owner
     })
-    v.row(key, ui.Box { w: .Fixed(16.0), h: .Fixed(16.0), align: .Center, justify: .Center, style: st }) { mut v =>
+    v.stack(key, ui.Box { w: .Fixed(16.0), h: .Fixed(16.0), style: st }) { mut v =>
         v.decorative()
-        if on { v.system_symbol("mark", if state is .Mixed { "minus" } else { "checkmark" }, 12.0, 10.0, 3, .Color(t.on_accent)) }
+        let radius = std.num.min<f32>(t.radius, 4.0)
+        if on { raised(mut v, "relief", Relief { bg: t.accent, radius, filled: true }, t) } else { sunken(mut v, "relief", t.page, radius, t) }
+        v.row("on", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v =>
+            if on { v.system_symbol("mark", if state is .Mixed { "minus" } else { "checkmark" }, 12.0, 10.0, 3, .Color(t.on_accent)) }
+        }
     }
 }
 
@@ -68,21 +72,23 @@ pub fn switch<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, label: str, stat
     let track = v.style(ui.Style {
         corners: .Capsule
         bg: .Some(if state.on { t.accent } else { off })
-        pad: ui.Insets.all(2.0)
         opacity: if state.disabled { 0.45 } else { 1.0 }
         focus_for: id
     })
-    v.row(key, ui.Box { w: .Fixed(36.0), h: .Fixed(20.0), justify: if state.on { .End } else { .Start }, style: track }) { mut v =>
+    v.stack(key, ui.Box { w: .Fixed(36.0), h: .Fixed(20.0), style: track }) { mut v =>
         if !state.disabled { v.on_click(move msg) }
         v.describe_switch(state.on)
         v.describe_label(label)
         if state.disabled { v.describe((if state.on { ui.CHECKED } else { 0 }) | ui.DISABLED, "") }
-        let thumb = v.style(ui.Style {
-            corners: .Circle
-            bg: .Some(if state.on { t.on_accent } else { t.page })
-            animate: true
-        })
-        v.rect("thumb", ui.Box { w: .Fixed(16.0), h: .Fixed(16.0), style: thumb })
-        v.decorative()
+        sunken(mut v, "relief", if state.on { t.accent } else { off }, 10.0, t)
+        v.row("on", ui.Box { pad: ui.Insets.all(2.0), justify: if state.on { .End } else { .Start } }) { mut v =>
+            let thumb = v.style(lifted(ui.Style {
+                corners: .Circle
+                bg: .Some(if state.on { t.on_accent } else { t.page })
+                animate: true
+            }, t))
+            v.rect("thumb", ui.Box { w: .Fixed(16.0), h: .Fixed(16.0), style: thumb })
+            v.decorative()
+        }
     }
 }

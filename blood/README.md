@@ -10,8 +10,9 @@ the jfa.dev brand is not here yet.
 | `theme.blood`    | `Theme`, `Faces`, `Tone`                                                         |
 | `text.blood`     | `text`, `line`, `code`, `command`, `dot`, `rule`, and the `Text` roles           |
 | `button.blood`   | `button`, `icon_button`                                                          |
+| `bevel.blood`    | `raised`, `sunken`: relief lit from above, in a theme with `bevel`               |
 | `callout.blood`  | `callout`, `notice`, `mark`                                                      |
-| `settings.blood` | `settings_group`, `settings_row`                                                 |
+| `settings.blood` | `settings_group`, `settings_row`, `panel`                                        |
 | `table.blood`    | `table`: thousands of rows, sortable columns, a selection, controls in cells     |
 | `split.blood`    | `split_view`: a sidebar to drag or hide                                          |
 | `toggle.blood`   | `checkbox`, `tick`, `switch`                                                     |

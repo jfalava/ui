@@ -12,10 +12,17 @@ pub fn settings_group<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, title: s
                 text(mut v, "text", title, .Heading, t)
             }
         }
-        let st = v.style(ui.Style {
-            bg: .Some(t.surface), border_w: 1.0, border: .Some(t.border), radius: t.radius + 4.0
-        })
-        v.col("rows", ui.Box { style: st }) { mut v => body(mut v) }
+        panel(mut v, "rows", t, body)
+    }
+}
+
+/// A surface for whatever `body` draws, stacked.
+pub fn panel<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, t: Theme, body: |mut ui.View<Msg>| -> ()) {
+    let radius = t.radius + 4.0
+    let st = v.style(lifted(ui.Style { bg: .Some(t.surface), border_w: 1.0, border: .Some(t.border), radius }, t))
+    v.stack(key, ui.Box { style: st }) { mut v =>
+        raised(mut v, "relief", Relief { bg: t.surface, radius }, t)
+        v.col("on", ui.Box {}) { mut v => body(mut v) }
     }
 }
 

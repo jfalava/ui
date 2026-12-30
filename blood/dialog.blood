@@ -25,9 +25,10 @@ pub fn dialog<Msg: std.Storable + std.Clone>(mut v: ui.View<Msg>, key: str, spec
                 radius: t.radius + 4.0, shadow_blur: 24.0, shadow_dy: 8.0, shadow_alpha: 0.3, clip_children: true
             })
             let room = std.num.max<f32>(120.0, v.height() - 48.0)
-            v.col("panel", ui.Box { w: .Fixed(std.num.min<f32>(spec.width, v.width() - 32.0)), max_h: room, style: panel }) { mut v =>
+            v.stack("panel", ui.Box { w: .Fixed(std.num.min<f32>(spec.width, v.width() - 32.0)), max_h: room, style: panel }) { mut v =>
                 v.describe_dialog()
                 v.describe_label(spec.title)
+                raised(mut v, "relief", Relief { bg: t.surface, radius: t.radius + 4.0 }, t)
                 v.scroll("scroll", ui.Box { max_h: room, gap: 14.0, pad: ui.Insets.all(20.0) }) { mut v =>
                     v.col("words", ui.Box { gap: 6.0 }) { mut v =>
                         text(mut v, "title", spec.title, .Heading, t)
@@ -43,7 +44,7 @@ pub fn dialog<Msg: std.Storable + std.Clone>(mut v: ui.View<Msg>, key: str, spec
 /// The id to focus for the `text_input` that a dialog's body draws under `key`. `dialog` is the
 /// dialog's own id, such as `ui.key("root").child("rename")`.
 pub fn dialog_field(dialog: ui.Id, key: str) -> ui.Id {
-    dialog.child("middle").child("panel").child("scroll").child(key).child("field")
+    dialog.child("middle").child("panel").child("scroll").child(key).child("box").child("field")
 }
 
 /// The id to focus for the field a `confirm_dialog` asks for its words in.

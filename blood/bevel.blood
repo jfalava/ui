@@ -1,0 +1,80 @@
+/// Relief, lit from above, for a theme with `bevel`: what can be pressed or picked up stands out of
+/// the page, and what is typed into or chosen is pressed in. `ui` has no inset shadow, and a gradient
+/// of its ignores hover and press, so each is drawn as opaque boxes over each other.
+///
+/// Shading only moves a ground away from the words on it: lighter at the top under dark words, darker
+/// at the foot under light ones.
+namespace jfa_ui
+
+priv const WHITE: ui.Color = ui.Color { r: 1.0, g: 1.0, b: 1.0, a: 1.0 }
+priv const BLACK: ui.Color = ui.Color { r: 0.0, g: 0.0, b: 0.0, a: 1.0 }
+
+@derive(Copy)
+pub struct Relief {
+    pub bg: ui.Color
+    /// The box's own, whose border of a point the relief lies inside.
+    pub radius: f32
+    /// Whether `bg` is a strong color and not one of the theme's grounds.
+    pub filled: bool = false
+    /// (hovered, pressed) fills of a control, which goes in while it is pressed.
+    pub live: Option<(ui.Color, ui.Color)> = .None
+}
+
+/// The top and the foot of a raised face.
+priv fn face(bg: ui.Color, filled: bool, t: Theme) -> (ui.Color, ui.Color) {
+    let ink = if filled { t.on_accent } else { t.text }
+    let dark_words = 0.2126 * ink.r + 0.7152 * ink.g + 0.0722 * ink.b < 0.2
+    if dark_words { (ui.Color.over_srgb(bg, WHITE, if filled { 0.3 } else { 0.6 }), bg) }
+    else { (bg, ui.Color.over_srgb(bg, BLACK, if filled { 0.22 } else { 0.28 })) }
+}
+
+priv fn layer<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, pad: ui.Insets, st: ui.Style) {
+    v.col(key, ui.Box { h: .Fill, pad }) { mut v => v.rect("fill", ui.Box { h: .Fill, style: v.style(st) }) }
+    v.decorative()
+}
+
+/// Raises a box: draw it first in a `v.stack` with a border of a point. Nothing without `Theme.bevel`.
+pub fn raised<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, r: Relief, t: Theme) {
+    if !t.bevel { return }
+    let radius = std.num.max<f32>(0.0, r.radius - 1.0)
+    let (top, foot) = face(r.bg, r.filled, t)
+    let light = ui.Color.over_srgb(top, WHITE, if r.filled { 0.34 } else if t.dark { 0.14 } else { 0.9 })
+    let shade = if r.filled { foot } else { ui.Color.over_srgb(foot, BLACK, if t.dark { 0.55 } else { 0.14 }) }
+    let inner = ui.Insets { left: 1.0, top: 2.0, right: 1.0, bottom: 2.0 }
+    v.stack(key, ui.Box { h: .Fill }) { mut v =>
+        // The face lies a point inside the edge, above and below, so the edge shows as a crescent.
+        layer(mut v, "edge", ui.Insets.all(1.0), ui.Style { radius, gradient: .Some(ui.Gradient { from: light, to: shade, vertical: true }) })
+        layer(mut v, "face", inner, ui.Style { radius, gradient: .Some(ui.Gradient { from: top, to: foot, vertical: true }) })
+        if r.live is .Some((hover, pressed)) {
+            let (top, foot) = face(hover, r.filled, t)
+            layer(mut v, "hover", inner, ui.Style {
+                radius, gradient: .Some(ui.Gradient { from: top, to: foot, vertical: true })
+                opacity: 0.0, hover_opacity: .Some(1.0), inherit_hover: true
+            })
+            let held = v.style(ui.Style { opacity: 0.0, hover_opacity: .Some(0.0), pressed_opacity: .Some(1.0), inherit_hover: true })
+            v.stack("pressed", ui.Box { h: .Fill, style: held }) { mut v => well(mut v, pressed, radius, r.filled, t) }
+        }
+    }
+    v.decorative()
+}
+
+/// Presses a box in, as `raised` raises one.
+pub fn sunken<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, bg: ui.Color, radius: f32, t: Theme) {
+    if !t.bevel { return }
+    v.stack(key, ui.Box { h: .Fill }) { mut v => well(mut v, bg, std.num.max<f32>(0.0, radius - 1.0), false, t) }
+    v.decorative()
+}
+
+/// The shadow of the upper edge, fading over three points along its curve.
+priv fn well<Msg: std.Storable>(mut v: ui.View<Msg>, bg: ui.Color, radius: f32, filled: bool, t: Theme) {
+    let depth: f32 = if filled { 0.35 } else if t.dark { 0.55 } else { 0.14 }
+    let steps: [f32; 4] = [0.8, 0.4, 0.15, 0.0]
+    for i in 0..steps.len() {
+        layer(mut v, "step$i", ui.Insets { left: 1.0, top: 1.0 + i.to_f32(), right: 1.0, bottom: 1.0 }, ui.Style { radius, bg: .Some(ui.Color.over_srgb(bg, BLACK, depth * steps[i])) })
+    }
+}
+
+/// `st` with the shadow a raised box casts.
+priv fn lifted(st: ui.Style, t: Theme) -> ui.Style {
+    if t.bevel { ui.Style { shadow_blur: 1.5, shadow_dy: 1.0, shadow_alpha: if t.dark { 0.6 } else { 0.16 }, ..st } } else { st }
+}

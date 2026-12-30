@@ -9,9 +9,11 @@ pub fn callout<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, tone: Tone, t: 
         border_w: if border is .Some { 1.0 } else { 0.0 }
         border
         radius: t.radius
-        pad: ui.Insets.xy(12.0, 10.0)
     })
-    v.col(key, ui.Box { gap: 8.0, style: st }) { mut v => body(mut v) }
+    v.stack(key, ui.Box { style: st }) { mut v =>
+        if border is .Some { raised(mut v, "relief", Relief { bg, radius: t.radius }, t) }
+        v.col("on", ui.Box { gap: 8.0, pad: ui.Insets.xy(12.0, 10.0) }) { mut v => body(mut v) }
+    }
 }
 
 /// A callout of one paragraph, in the tone's ink.

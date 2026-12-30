@@ -295,6 +295,7 @@ pub fn text_area<Msg: std.Storable>(
         let frame = field_style(spec, ui.Insets.zero(), t)
         let box = v.style(ui.Style { clip_children: true, ..frame })
         v.stack("box", ui.Box { w: .Fixed(width), h: .Fixed(height), style: box }) { mut v =>
+            sunken(mut v, "relief", t.page, t.radius, t)
             if shown == "" && spec.placeholder != "" {
                 let quiet = v.style(ui.Style { font, color: .Some(t.muted), pad: ui.Insets.xy(AREA_PAD_X, AREA_PAD_Y) })
                 v.text_box("placeholder", spec.placeholder, .Fixed(width), .Fixed(height), quiet)

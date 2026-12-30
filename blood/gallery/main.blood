@@ -1,5 +1,5 @@
-/// The gallery's window. `GALLERY_PAGE` (a page's name) and `GALLERY_THEME=light` choose what it
-/// opens on, so a script can render every page: `gallery --headless-render out.png --frames 3`.
+/// The gallery's window. `GALLERY_PAGE` (a page's name), `GALLERY_THEME=light` and `GALLERY_BEVEL=1`
+/// choose what it opens on, so a script can render every page: `gallery --headless-render out.png --frames 3`.
 namespace jfa_ui.gallery
 
 @derive(Copy, Eq)
@@ -29,6 +29,7 @@ enum Msg {
 struct State {
     page: Page = .Basics
     light: bool = false
+    bevel: bool = false
     pane: jfa_ui.Pane = jfa_ui.Pane.new(180.0, 150.0, 300.0)
     table: jfa_ui.TableState = jfa_ui.TableState.new()
     selected: Option<u64> = .Some(2)
@@ -48,7 +49,7 @@ struct State {
 }
 
 fn draw(s: State, mut v: ui.View<Msg>) {
-    let t = if s.light { jfa_ui.Theme.light() } else { jfa_ui.Theme.dark() }
+    let t = jfa_ui.Theme { bevel: s.bevel, ..if s.light { jfa_ui.Theme.light() } else { jfa_ui.Theme.dark() } }
     v.stack("root", ui.Box { h: .Fill }) { mut v =>
         jfa_ui.split_view(mut v, "split", s.pane, 8.0, t, |pane| .Pane { pane },
             { mut v => sidebar(s, mut v, t) },
@@ -184,7 +185,7 @@ fn actions() -> Vec<jfa_ui.MenuItem> {
 
 /// The id of what opens the popup in row `row` of the Controls page.
 fn opener(row: str) -> ui.Id {
-    ui.key("root").child("split").child("frame").child("main").child("controls").child("group").child("rows").child(row).child("row").child("control")
+    ui.key("root").child("split").child("frame").child("main").child("controls").child("group").child("rows").child("on").child(row).child("row").child("control")
 }
 
 fn controls(s: State, mut v: ui.View<Msg>, t: jfa_ui.Theme) {
@@ -308,7 +309,7 @@ fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
 
 pub fn main() -> u8 {
     provide { ui.WindowHost, std.sys.Host } {
-        let s = State { light: std.sys.Env.var("GALLERY_THEME") == .Some("light"), notes: jfa_ui.TextArea.new(NOTES.clone()) }
+        let s = State { light: std.sys.Env.var("GALLERY_THEME") == .Some("light"), bevel: std.sys.Env.var("GALLERY_BEVEL") is .Some(_), notes: jfa_ui.TextArea.new(NOTES.clone()) }
         if std.sys.Env.var("GALLERY_PAGE") is .Some(name) {
             for i in 0..PAGES.len() { if NAMES[i] == name { s.page = PAGES[i] } }
         }

@@ -222,7 +222,7 @@ test "Return on a confirm dialog's Cancel closes it, and confirms only from the 
 
 test "an input says its label, not its placeholder, and sends what is typed" {
     let r = Rig.open()
-    let field = page().child("input").child("field")
+    let field = page().child("input").child("box").child("field")
     assert r.w.a11y.speak(field).contains("Name")
     r.press(field)
     r.send(.Commit { text: "né", composed: false })
@@ -241,7 +241,7 @@ test "tabs and segments take the arrows and stop at the ends" {
     assert r.app.tab == 2
     r.press(first)
     assert r.app.tab == 0 && r.w.a11y.speak(first).contains("selected")
-    let dark = page().child("segments").index(1)
+    let dark = page().child("segments").child("on").index(1)
     r.press(dark)
     assert r.app.segment == 1
     r.key(.Left)
@@ -251,7 +251,7 @@ test "tabs and segments take the arrows and stop at the ends" {
 test "a segment is a button to a screen reader, which says the chosen one and can press another" {
     // The macOS host has no radio role: it shows one as a group, never as selected.
     let r = Rig.open()
-    let (light, dark) = (page().child("segments").index(0), page().child("segments").index(1))
+    let (light, dark) = (page().child("segments").child("on").index(0), page().child("segments").child("on").index(1))
     assert r.w.a11y.speak(light) == "Light, button, selected" && r.w.a11y.speak(dark) == "Dark, button"
     r.send(.Activate { id: dark })
     assert r.app.segment == 1 && r.w.a11y.speak(dark) == "Dark, button, selected"
