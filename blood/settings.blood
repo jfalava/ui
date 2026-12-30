@@ -21,6 +21,8 @@ pub fn settings_group<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, title: s
 
 pub struct SettingsRow {
     pub title: str
+    /// Muted, after the title on its line: a state beside a name. None for `""`.
+    pub detail: str = ""
     /// Muted, under the title, wrapping. None for `""`.
     pub description: str = ""
     /// A status dot before the title.
@@ -42,7 +44,10 @@ pub fn settings_row<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, spec: Sett
                     v.row("dot", ui.Box { w: .Hug, h: .Fixed(18.0), align: .Center }) { mut v => dot(mut v, "dot", color) }
                 }
                 v.col("text", ui.Box { gap: 2.0 }) { mut v =>
-                    text(mut v, "title", spec.title, .Body, t)
+                    v.row("heading", ui.Box { gap: 8.0, align: .Baseline }) { mut v =>
+                        text(mut v, "title", spec.title, .Body, t)
+                        if spec.detail != "" { text(mut v, "detail", spec.detail, .Meta, t) }
+                    }
                     if spec.description != "" { text(mut v, "description", spec.description, .Meta, t) }
                 }
             }

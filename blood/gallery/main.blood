@@ -3,10 +3,10 @@
 namespace jfa_ui.gallery
 
 @derive(Copy, Eq)
-enum Page { Basics, Table, Controls, Inputs, Flow, Select, Menu, Dialog, Confirm, Update }
+enum Page { Basics, Table, Controls, Inputs, Flow, Select, Menu, Dialog, Confirm, Update, Sidebar }
 
-const PAGES: [Page; 10] = [.Basics, .Table, .Controls, .Inputs, .Flow, .Select, .Menu, .Dialog, .Confirm, .Update]
-const NAMES: [str; 10] = ["Basics", "Table", "Controls", "Inputs", "Flow", "Select", "Menu", "Dialog", "Confirm", "Update"]
+const PAGES: [Page; 11] = [.Basics, .Table, .Controls, .Inputs, .Flow, .Select, .Menu, .Dialog, .Confirm, .Update, .Sidebar]
+const NAMES: [str; 11] = ["Basics", "Table", "Controls", "Inputs", "Flow", "Select", "Menu", "Dialog", "Confirm", "Update", "Sidebar"]
 
 enum Msg {
     Nop
@@ -22,6 +22,7 @@ enum Msg {
     Pane { pane: jfa_ui.Pane }
     Table { e: jfa_ui.TableEvent }
     Tick { row: u64 }
+    Tip { tip: jfa_ui.Tip }
 }
 
 struct State {
@@ -39,6 +40,7 @@ struct State {
     select: jfa_ui.Popup = jfa_ui.Popup {}
     chosen: Option<u64> = .Some(1)
     menu: jfa_ui.Popup = jfa_ui.Popup {}
+    tip: jfa_ui.Tip = jfa_ui.Tip {}
     ticked: Set<u64> = Set.new<u64>()
 }
 
@@ -49,7 +51,7 @@ fn draw(s: State, mut v: ui.View<Msg>) {
             { mut v => sidebar(s, mut v, t) },
             { mut v =>
                 match s.page {
-                    .Basics | .Dialog | .Confirm | .Update => basics(s, mut v, t)
+                    .Basics | .Dialog | .Confirm | .Update | .Sidebar => basics(s, mut v, t)
                     .Table => table(s, mut v, t)
                     .Inputs => inputs(s, mut v, t)
                     .Flow => flow(s, mut v, t)
@@ -57,6 +59,9 @@ fn draw(s: State, mut v: ui.View<Msg>) {
                 }
             })
         overlays(s, mut v, t)
+        jfa_ui.popup_layer(mut v, "select", s.select, t, |move e| .Select { e: move e })
+        jfa_ui.popup_layer(mut v, "menu", s.menu, t, |move e| .Menu { e: move e })
+        jfa_ui.tip_layer(mut v, "tip", s.tip, t)
     }
 }
 
@@ -67,12 +72,15 @@ fn sidebar(s: State, mut v: ui.View<Msg>, t: jfa_ui.Theme) {
             let kind: jfa_ui.ButtonKind = if page == s.page { .Neutral } else { .Ghost }
             jfa_ui.button(mut v, NAMES[i], NAMES[i], jfa_ui.ButtonStyle { kind, fill: true }, t, .Page { page })
         }
+        // Wider than the sidebar, which clips what is drawn in it.
+        jfa_ui.menu(mut v, "new", "New companion", "plus", actions(), s.menu, 320.0, false, jfa_ui.ButtonStyle { kind: .Ghost }, t, |move e| .Menu { e: move e })
+        jfa_ui.tip(mut v, "New companion", s.tip, |move tip| .Tip { tip: move tip })
         v.spacer("gap", .Fill, .Fill)
         jfa_ui.button(mut v, "theme", if s.light { "Dark theme" } else { "Light theme" }, jfa_ui.ButtonStyle { size: .Small, fill: true }, t, .Theme)
     }
 }
 
-fn basics(_s: State, mut v: ui.View<Msg>, t: jfa_ui.Theme) {
+fn basics(s: State, mut v: ui.View<Msg>, t: jfa_ui.Theme) {
     v.scroll("basics", ui.Box { h: .Fill, gap: 16.0, pad: ui.Insets.all(20.0) }) { mut v =>
         jfa_ui.text(mut v, "display", "Display", .Display, t)
         jfa_ui.text(mut v, "title", "Title: a page's name", .Title, t)
@@ -90,7 +98,9 @@ fn basics(_s: State, mut v: ui.View<Msg>, t: jfa_ui.Theme) {
                 jfa_ui.button(mut v, "danger", "Danger", jfa_ui.ButtonStyle { kind: .Danger, size }, t, .Nop)
                 jfa_ui.button(mut v, "off", "Disabled", jfa_ui.ButtonStyle { size, disabled: true }, t, .Nop)
                 jfa_ui.icon_button(mut v, "icon", "Refresh", "arrow.clockwise", jfa_ui.ButtonStyle { size }, t, .Nop)
+                jfa_ui.tip(mut v, "Refresh", s.tip, |move tip| .Tip { tip: move tip })
                 jfa_ui.icon_button(mut v, "icon2", "More", "ellipsis", jfa_ui.ButtonStyle { kind: .Ghost, size }, t, .Nop)
+                jfa_ui.tip(mut v, "More", s.tip, |move tip| .Tip { tip: move tip })
             }
         }
         v.row("marks", ui.Box { gap: 6.0 }) { mut v =>
@@ -152,6 +162,20 @@ fn overlays(s: State, mut v: ui.View<Msg>, t: jfa_ui.Theme) {
     }
 }
 
+const MODELS: [str; 3] = ["Small", "Medium", "Large"]
+
+fn actions() -> Vec<jfa_ui.MenuItem> {
+    [
+        jfa_ui.MenuItem { label: "Rename", description: "Its folder keeps the old name" }, jfa_ui.MenuItem { label: "Export", description: "Nothing to export yet", disabled: true },
+        jfa_ui.MenuItem { label: "Delete", danger: true, apart: true },
+    ]
+}
+
+/// The id of what opens the popup in row `row` of the Controls page.
+fn opener(row: str) -> ui.Id {
+    ui.key("root").child("split").child("frame").child("main").child("controls").child("group").child("rows").child(row).child("row").child("control")
+}
+
 fn controls(s: State, mut v: ui.View<Msg>, t: jfa_ui.Theme) {
     v.scroll("controls", ui.Box { h: .Fill, gap: 16.0, pad: ui.Insets.all(20.0) }) { mut v =>
         jfa_ui.tabs(mut v, "tabs", ["Memories", "Soul", "Settings"], s.tab, t, |i| .Tab { i })
@@ -162,14 +186,17 @@ fn controls(s: State, mut v: ui.View<Msg>, t: jfa_ui.Theme) {
             jfa_ui.settings_row(mut v, "c", jfa_ui.SettingsRow { title: "Disabled" }, t) { mut v => jfa_ui.switch(mut v, "s", "Disabled", jfa_ui.Toggle { on: true, disabled: true }, t, .Nop) }
             jfa_ui.settings_row(mut v, "d", jfa_ui.SettingsRow { title: "Model", description: "Its list opens over the rows under it" }, t) { mut v =>
                 v.col("w", ui.Box { w: .Fixed(180.0) }) { mut v =>
-                    jfa_ui.select(mut v, "select", "Model", ["Small", "Medium", "Large"], s.chosen, s.select, false, t, |e| .Select { e })
+                    jfa_ui.select(mut v, "select", "Model", MODELS, s.chosen, s.select, false, t, |move e| .Select { e: move e })
                 }
             }
             jfa_ui.settings_row(mut v, "e", jfa_ui.SettingsRow { title: "Actions" }, t) { mut v =>
-                jfa_ui.menu(mut v, "menu", "More", "ellipsis", [
-                    jfa_ui.MenuItem { label: "Rename", description: "Its folder keeps the old name" }, jfa_ui.MenuItem { label: "Export", description: "Nothing to export yet", disabled: true },
-                    jfa_ui.MenuItem { label: "Delete", danger: true, apart: true },
-                ], s.menu, 230.0, true, jfa_ui.ButtonStyle { kind: .Ghost }, t, |e| .Menu { e })
+                jfa_ui.menu(mut v, "menu", "More", "ellipsis", actions(), s.menu, 230.0, true, jfa_ui.ButtonStyle { kind: .Ghost }, t, |move e| .Menu { e: move e })
+            }
+            jfa_ui.settings_row(mut v, "f", jfa_ui.SettingsRow { title: "oci-box", detail: "clanka too old", description: "A detail sits on the title's line" }, t) { mut v =>
+                jfa_ui.button(mut v, "b", "Update", jfa_ui.ButtonStyle { size: .Small }, t, .Nop)
+            }
+            jfa_ui.settings_row(mut v, "g", jfa_ui.SettingsRow { title: "A title long enough that it cannot share one line of this row with the words after it, so something has to give", detail: "clanka too old", dot: .Some(t.warning) }, t) { mut v =>
+                jfa_ui.button(mut v, "b", "Update", jfa_ui.ButtonStyle { size: .Small }, t, .Nop)
             }
         }
         jfa_ui.checkbox(mut v, "c1", "Checked", .On, false, t, .Nop)
@@ -234,16 +261,17 @@ fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
         .Area { i, e } => { let _ = if i == 0 { s.brief.apply(move e) } else { s.notes.apply(move e) } }
         .Text { s: typed } => { s.typed = move typed }
         .Select { e } => {
-            s.select = e.state
+            s.select = e.state.clone()
             if e.picked is .Some { s.chosen = e.picked }
         }
-        .Menu { e } => { s.menu = e.state }
+        .Menu { e } => { s.menu = e.state.clone() }
         .Update { a } => { if a is .Close { s.page = .Basics } }
         .Page { page } => {
             s.page = page
             if page is .Dialog { cmds.focus(jfa_ui.dialog_field(ui.key("root").child("dialog"), "name")) }
             if page is .Confirm { cmds.focus(jfa_ui.confirm_field(ui.key("root").child("confirm"))) }
         }
+        .Tip { tip } => { s.tip = move tip }
         .Theme => { s.light = !s.light }
         .Pane { pane } => { s.pane = pane }
         .Tick { row } => { if s.ticked.contains(row) { let _ = s.ticked.remove(row) } else { let _ = s.ticked.insert(row) } }
@@ -264,13 +292,16 @@ pub fn main() -> u8 {
         if std.sys.Env.var("GALLERY_PAGE") is .Some(name) {
             for i in 0..PAGES.len() { if NAMES[i] == name { s.page = PAGES[i] } }
         }
-        if s.page is .Select { s.select = jfa_ui.Popup { open: true, at: .Some(2) } }
-        if s.page is .Menu { s.menu = jfa_ui.Popup { open: true, at: .Some(0), up: true } }
+        if s.page is .Select { s.select = jfa_ui.Popup { open: true, at: .Some(2), trigger: jfa_ui.popup_trigger(opener("d").child("w").child("select")), items: [jfa_ui.MenuItem { label: m.clone() } for m in MODELS], chosen: s.chosen } }
+        if s.page is .Menu { s.menu = jfa_ui.Popup { open: true, at: .Some(0), trigger: jfa_ui.popup_trigger(opener("e").child("menu")), items: actions(), width: 230.0, end: true } }
+        if s.page is .Sidebar { s.menu = jfa_ui.Popup { open: true, at: .Some(0), trigger: jfa_ui.popup_trigger(ui.key("root").child("split").child("sidebar").child("side").child("new")), items: actions(), width: 320.0 } }
         let r = ui.app.Runner.open<ui.app.Main, Msg>()
         defer r.close()
         while r.next(mut s, { _, mut sh => sh.window(ui.app.MAIN, "jfa_ui", 860.0, 860.0) }, { _, s, mut v => draw(s, mut v) }, on) {
             let _ = s.brief.sync(mut r, ui.app.MAIN)
             let _ = s.notes.sync(mut r, ui.app.MAIN)
+            let _ = s.select.sync(mut r, ui.app.MAIN)
+            let _ = s.menu.sync(mut r, ui.app.MAIN)
         }
         0
     }

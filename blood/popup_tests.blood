@@ -1,0 +1,261 @@
+/// Popups and tips whose control sits in something that clips.
+namespace jfa_ui.popup_tests
+
+enum Msg {
+    Nop
+    Close
+    Menu { e: jfa_ui.PopupEvent }
+    Tip { tip: jfa_ui.Tip }
+}
+
+struct App {
+    menu: jfa_ui.Popup = jfa_ui.Popup {}
+    ran: Vec<u64> = []
+    events: u64 = 0
+    tip: jfa_ui.Tip = jfa_ui.Tip {}
+    tips: u64 = 0
+    entries: u64 = 3
+    /// The menu's right edge lines up with its button's.
+    end: bool = false
+    above: f32 = 100.0
+    shown: bool = true
+    dialog: bool = false
+    closed: u64 = 0
+}
+
+const WIDE: f32 = 320.0
+
+priv fn opener(s: App, mut v: ui.View<Msg>, t: jfa_ui.Theme) {
+    let items: Vec<jfa_ui.MenuItem> = [jfa_ui.MenuItem { label: "Entry $i" } for i in 0..s.entries]
+    jfa_ui.menu(mut v, "menu", "Add", "plus", items, s.menu, WIDE, s.end, jfa_ui.ButtonStyle {}, t, |move e| .Menu { e: move e })
+    jfa_ui.tip(mut v, "Add a companion on this machine", s.tip, |move tip| .Tip { tip: move tip })
+}
+
+priv fn draw(s: App, mut v: ui.View<Msg>) {
+    let t = jfa_ui.Theme.dark()
+    v.stack("root", ui.Box { h: .Fill }) { mut v =>
+        jfa_ui.split_view(mut v, "split", jfa_ui.Pane.new(180.0, 150.0, 300.0), 0.0, t, |_| .Nop,
+            { mut v => v.scroll("scroll", ui.Box { h: .Fill }) { mut v =>
+                v.spacer("above", .Fill, .Fixed(s.above))
+                if s.shown { v.row("row", ui.Box { justify: .End }) { mut v => if !s.dialog { opener(s, mut v, t) } } }
+                v.row("machine", ui.Box { h: .Fixed(30.0) }) { mut v => jfa_ui.text(mut v, "name", "oci-box", .Body, t) }
+                jfa_ui.tip(mut v, "Reached a minute ago", s.tip, |move tip| .Tip { tip: move tip })
+                jfa_ui.select(mut v, "other", "Other", ["One"], .None, s.menu, false, t, |move e| .Menu { e: move e })
+                v.spacer("below", .Fill, .Fixed(2000.0))
+            } },
+            { mut v => v.row("page", ui.Box { h: .Fill }) { mut v =>
+                jfa_ui.icon_button(mut v, "on", "Close", "xmark", jfa_ui.ButtonStyle {}, t, .Close)
+                jfa_ui.tip(mut v, "Close it", s.tip, |move tip| .Tip { tip: move tip })
+                v.row("off", ui.Box { w: .Hug }) { mut v => jfa_ui.icon_button(mut v, "b", "Close", "xmark", jfa_ui.ButtonStyle { disabled: true }, t, .Close) }
+                jfa_ui.tip(mut v, "Nothing to close", s.tip, |move tip| .Tip { tip: move tip })
+            } })
+        if s.dialog { jfa_ui.dialog(mut v, "dialog", jfa_ui.DialogSpec { title: "New", width: 200.0 }, t, .Close) { mut v => opener(s, mut v, t) } }
+        jfa_ui.popup_layer(mut v, "popup", s.menu, t, |move e| .Menu { e: move e })
+        jfa_ui.tip_layer(mut v, "tip", s.tip, t)
+    }
+}
+
+priv fn on(mut s: App, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    match move msg {
+        .Nop => ()
+        .Close => { s.closed += 1 }
+        .Menu { e } => {
+            s.menu = e.state.clone()
+            s.events += 1
+            if e.picked is .Some(i) { s.ran.push(i) }
+        }
+        .Tip { tip } => {
+            s.tip = move tip
+            s.tips += 1
+        }
+    }
+    cmds
+}
+
+struct Rig { w: ui.Scene<Msg>, sh: ui.FakeShell, app: App }
+
+priv fn Rig.open(app: App) -> Rig {
+    let w = ui.Scene.open<Msg>(2048, 600.0, 500.0)
+    w.prefer(.Instant)
+    let r = Rig { w, sh: ui.FakeShell {}, app: app.clone() }
+    r.step()
+    r
+}
+priv fn Rig.step(mut r: Rig) { let _ = r.w.step_with(r.app, mut r.sh, ui.OutlineText {}, draw) }
+/// What the app does after each turn of its runner.
+priv fn Rig.sync(mut r: Rig) {
+    r.w.invalidate()
+    r.step()
+    if r.app.menu.follow(r.w) {
+        r.w.invalidate()
+        r.step()
+    }
+}
+priv fn Rig.send(mut r: Rig, ev: ui.Input) {
+    r.w.input_with(mut r.app, ev, draw, on)
+    r.step()
+}
+priv fn Rig.click(mut r: Rig, x: f32, y: f32) {
+    r.send(.Move { x, y })
+    r.send(.Down { x, y })
+    r.send(.Up { x, y })
+}
+priv fn Rig.rect(r: Rig, id: ui.Id) -> ui.Rect {
+    let .Some(at) = r.w.rect_of(id) else { assert false; return ui.Rect.new(0.0, 0.0, 0.0, 0.0) }
+    at
+}
+priv fn Rig.press(mut r: Rig, id: ui.Id) {
+    let at = r.rect(id)
+    r.click(at.x + at.w / 2.0, at.y + at.h / 2.0)
+}
+
+priv fn scroll() -> ui.Id { ui.key("root").child("split").child("sidebar").child("scroll") }
+priv fn trigger() -> ui.Id { jfa_ui.popup_trigger(scroll().child("row").child("menu")) }
+priv fn panel() -> ui.Id { ui.key("root").child("popup").child("at").child("panel") }
+
+test "a menu wider than the scroll view that clips its button runs out over the page, and is pressed there" {
+    let r = Rig.open(App {})
+    let clip = r.rect(scroll())
+    assert clip.w < WIDE
+    let by = r.rect(trigger())
+    r.press(trigger())
+    let at = r.rect(panel())
+    assert at.w == WIDE && at.x == by.x && at.y == by.y + by.h + 4.0
+    // 5 in, entries of 28.
+    r.click(at.x + at.w - 20.0, at.y + 5.0 + 28.0 + 14.0)
+    assert at.x + at.w - 20.0 > clip.x + clip.w
+    assert r.app.ran == [1u64] && !r.app.menu.open
+}
+
+test "a menu lined up with its button's right edge stays inside the window" {
+    let r = Rig.open(App { end: true })
+    r.press(trigger())
+    let at = r.rect(panel())
+    assert at.x == 6.0 && at.w == WIDE
+    r.click(at.x + 10.0, at.y + 5.0 + 14.0)
+    assert r.app.ran == [0u64]
+}
+
+test "a menu opened with a key is where one opened with a press is, and takes the keys" {
+    let r = Rig.open(App {})
+    r.press(trigger())
+    let pressed = r.rect(panel())
+    r.send(.Key { key: .Escape })
+    assert !r.app.menu.open
+    r.send(.Focus { id: trigger() })
+    r.send(.Key { key: .Enter })
+    let at = r.rect(panel())
+    assert at.x == pressed.x && at.y == pressed.y
+    r.send(.Key { key: .Up })
+    r.send(.Key { key: .Enter })
+    assert r.app.ran == [2u64] && !r.app.menu.open
+}
+
+test "a screen reader's press opens the menu at its button after a sync, and it can be pressed or left" {
+    let r = Rig.open(App {})
+    r.send(.Activate { id: trigger() })
+    assert r.app.menu.open && r.w.a11y.speak(trigger()).contains("expanded")
+    r.sync()
+    let (at, by) = (r.rect(panel()), r.rect(trigger()))
+    assert at.x == by.x && at.y == by.y + by.h + 4.0
+    r.send(.Activate { id: panel().child("entries").index(1) })
+    assert r.app.ran == [1u64] && !r.app.menu.open
+    r.send(.Activate { id: trigger() })
+    r.sync()
+    r.send(.Key { key: .Escape })
+    assert !r.app.menu.open
+}
+
+test "an open menu follows its button, closes when the button goes, and closes on the wheel" {
+    let r = Rig.open(App {})
+    r.press(trigger())
+    let before = r.rect(panel())
+    r.app.above = 60.0
+    r.sync()
+    assert r.rect(panel()).y == before.y - 40.0
+    r.app.shown = false
+    r.sync()
+    assert !r.app.menu.open
+    r.app.shown = true
+    r.sync()
+    r.press(trigger())
+    assert r.app.menu.open
+    let at = r.rect(panel())
+    r.send(.Wheel { x: at.x + 20.0, y: at.y + 20.0, dy: 30.0 })
+    assert r.app.menu.open && r.w.scroll_of(scroll()) == 0.0
+    r.send(.Wheel { x: 40.0, y: 400.0, dy: 30.0 })
+    assert !r.app.menu.open
+}
+
+test "a menu with more entries than the window holds scrolls to its last" {
+    let r = Rig.open(App { entries: 40 })
+    r.press(trigger())
+    let at = r.rect(panel())
+    assert at.y + at.h == 494.0
+    for _ in 0..20 { r.send(.Wheel { x: at.x + 20.0, y: at.y + 40.0, dy: 100.0 }) }
+    assert r.app.menu.open
+    r.click(at.x + 20.0, at.y + at.h - 20.0)
+    assert r.app.ran == [39u64]
+}
+
+test "a menu in a dialog narrower than it opens over the dialog, and leaves it open" {
+    let r = Rig.open(App { dialog: true })
+    let inside = jfa_ui.popup_trigger(ui.key("root").child("dialog").child("middle").child("panel").child("scroll").child("menu"))
+    r.press(inside)
+    let (at, box) = (r.rect(panel()), r.rect(ui.key("root").child("dialog").child("middle").child("panel")))
+    assert at.x + at.w > box.x + box.w
+    r.click(at.x + at.w - 10.0, at.y + 5.0 + 14.0)
+    assert r.app.ran == [0u64] && r.app.closed == 0
+    r.press(inside)
+    r.send(.Key { key: .Escape })
+    assert !r.app.menu.open && r.app.closed == 0
+    r.send(.Activate { id: inside })
+    r.sync()
+    r.send(.Key { key: .Escape })
+    assert !r.app.menu.open && r.app.closed == 0
+}
+
+test "a tip shows whole beside its button, holds still under the pointer, and goes with it" {
+    let r = Rig.open(App {})
+    let words = ui.key("root").child("tip").child("tip")
+    let by = r.rect(trigger())
+    for dx in [2.0f32, 10.0f32, 20.0f32, by.w - 2.0] {
+        r.send(.Move { x: by.x + dx, y: by.y + 10.0 })
+        let at = r.rect(words)
+        assert at.y == by.y + by.h + 4.0 && at.x + at.w > r.rect(scroll()).x + r.rect(scroll()).w
+    }
+    // One message for the whole crossing: nothing flickers.
+    assert r.app.tips == 1
+    r.send(.Move { x: 400.0, y: 300.0 })
+    assert r.w.rect_of(words) is .None
+    r.send(.Move { x: 20.0, y: by.y + by.h + 15.0 })
+    assert r.app.tip.words == "Reached a minute ago" && r.w.rect_of(words) is .Some(_)
+    r.send(.Move { x: by.x + 10.0, y: by.y + 10.0 })
+    assert r.app.tip.words == "Add a companion on this machine" && r.w.rect_of(words) is .Some(_)
+    // Its element goes from under a pointer that does not move.
+    r.app.shown = false
+    r.sync()
+    r.sync()
+    assert r.w.rect_of(words) is .None
+}
+
+test "a tip leaves its button's press alone, and shows for a disabled button from the row around it" {
+    let r = Rig.open(App {})
+    let page = ui.key("root").child("split").child("frame").child("main").child("page")
+    let words = ui.key("root").child("tip").child("tip")
+    r.press(page.child("on"))
+    assert r.app.closed == 1 && r.app.tip.words == "Close it" && r.w.rect_of(words) is .Some(_)
+    r.press(page.child("off"))
+    assert r.app.closed == 1 && r.app.tip.words == "Nothing to close" && r.w.rect_of(words) is .Some(_)
+}
+
+test "two controls that share a popup: only the one that opened it is expanded" {
+    let r = Rig.open(App {})
+    let other = jfa_ui.popup_trigger(scroll().child("other"))
+    r.press(other)
+    assert r.w.a11y.speak(other).contains("expanded") && !r.w.a11y.speak(trigger()).contains("expanded")
+    assert r.rect(panel()).w == r.rect(other).w
+    r.send(.Focus { id: trigger() })
+    r.send(.Key { key: .Enter })
+    assert r.w.a11y.speak(trigger()).contains("expanded") && !r.w.a11y.speak(other).contains("expanded")
+}

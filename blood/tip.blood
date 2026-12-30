@@ -1,0 +1,49 @@
+/// Tips: words over the page while the pointer is on something, such as an icon button's name.
+namespace jfa_ui
+
+/// The tip that shows. Keep one for the whole window, replace it with what each `tip` sends, and give
+/// it to `tip_layer`.
+@derive(Eq, Show)
+pub struct Tip {
+    pub over: ui.Id = ui.Id.none()
+    pub words: str = ""
+    pub place: Option<Place> = .None
+}
+
+/// Shows `words` while the pointer is on what was just drawn: call it right after the `icon_button`,
+/// or right after the row or column, it is for. A screen reader does not read a tip, so what it says
+/// belongs in the element's own label or description too. `ui` gives a disabled element no pointer:
+/// draw it in a row of its own and call this after the row.
+pub fn tip<Msg: std.Storable>(mut v: ui.View<Msg>, words: str, state: Tip, send: |move Tip| -> Msg) {
+    let id = v.last_id()
+    v.on_input_masked(ui.InputMask.of(.Move).with(.Leave)) { move e =>
+        let now = if e.kind is .Leave { Tip {} } else { Tip { over: id, words: words.clone(), place: .Some(Place.of(e.rect)) } }
+        // Leaving one element for another may be heard after the other's tip is up.
+        if now == state || (e.kind is .Leave && state.over != id) { .Pass } else { .Send(send(move now)) }
+    }
+}
+
+/// Draws the tip over the window, cut by nothing: last in the `v.stack` that fills it. It takes no
+/// input, shows at once, and goes when the pointer leaves or its element does.
+pub fn tip_layer<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, state: Tip, t: Theme) {
+    let .Some(by) = state.place else { return }
+    if state.words == "" || !v.hover_within(state.over) { return }
+    let font = Text.Meta.font(t)
+    let w = std.num.min<f32>(std.f32.ceil(v.measure_text(state.words, font)) + 18.0, std.num.min<f32>(320.0, v.width() - 2.0 * EDGE))
+    let left = std.num.max<f32>(EDGE, std.num.min<f32>(by.x + (by.w - w) / 2.0, v.width() - w - EDGE))
+    let under = v.height() - by.y - by.h
+    let up = under < 64.0 && by.y > under
+    let pad = if up { ui.Insets { left, top: 0.0, right: 0.0, bottom: v.height() - by.y + GAP } } else { ui.Insets { left, top: by.y + by.h + GAP, right: 0.0, bottom: 0.0 } }
+    let layer = v.style(ui.Style { overlay: true, blocks_input: false })
+    v.col(key, ui.Box { h: .Fill, justify: if up { .End } else { .Start }, style: layer, pad }) { mut v =>
+        v.decorative()
+        let box = v.style(ui.Style {
+            overlay: true, blocks_input: false, bg: .Some(t.surface), border_w: 1.0, border: .Some(t.border), radius: t.radius
+            pad: ui.Insets.xy(8.0, 5.0), shadow_blur: 8.0, shadow_dy: 2.0, shadow_alpha: 0.2
+        })
+        v.col("tip", ui.Box { w: .Fixed(w), style: box }) { mut v =>
+            v.decorative()
+            v.text("words", state.words, v.style(ui.Style { font, color: .Some(t.text) }))
+        }
+    }
+}

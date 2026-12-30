@@ -43,19 +43,19 @@ priv fn draw(s: Demo, mut v: ui.View<Msg>) {
             jfa_ui.tabs(mut v, "tabs", ["One", "Two", "Three"], s.tab, t, |i| .Tab { i })
             jfa_ui.segments(mut v, "segments", "Theme", ["Light", "Dark"], s.segment, t, |i| .Segment { i })
             jfa_ui.checkbox(mut v, "check", "Remember", jfa_ui.Check.of(s.checked), false, t, .Check)
-            jfa_ui.select(mut v, "select", "Model", ["Small", "Medium", "Large"], s.chosen, s.select, false, t, |e| .Select { e })
+            jfa_ui.select(mut v, "select", "Model", ["Small", "Medium", "Large"], s.chosen, s.select, false, t, |move e| .Select { e: move e })
             jfa_ui.button(mut v, "open", "Open", jfa_ui.ButtonStyle {}, t, .Open)
             v.spacer("low", .Fill, .Fill)
             jfa_ui.menu(mut v, "menu", "More", "ellipsis",
                 [jfa_ui.MenuItem { label: "Rename" }, jfa_ui.MenuItem { label: "Move", disabled: true }, jfa_ui.MenuItem { label: "Delete", danger: true, apart: true }],
-                s.menu, 160.0, false, jfa_ui.ButtonStyle {}, t, |e| .Menu { e })
+                s.menu, 160.0, false, jfa_ui.ButtonStyle {}, t, |move e| .Menu { e: move e })
         }
         // Its own column, so its trigger's top is just `gap` down the window.
         if s.gap > 0.0 {
             v.col("beside", ui.Box { h: .Fill, pad: ui.Insets { left: 300.0, top: s.gap, right: 0.0, bottom: 0.0 } }) { mut v =>
                 jfa_ui.menu(mut v, "new", "New", "plus",
                     [jfa_ui.MenuItem { label: "Companion", description: "From the template's persona" }, jfa_ui.MenuItem { label: "Folder" }, jfa_ui.MenuItem { label: "Import", description: "From a file" }],
-                    s.described, 180.0, false, jfa_ui.ButtonStyle {}, t, |e| .Described { e })
+                    s.described, 180.0, false, jfa_ui.ButtonStyle {}, t, |move e| .Described { e: move e })
             }
         }
         if s.update is .Some(state) { jfa_ui.update_badge(mut v, "update", jfa_ui.UpdateBadge { state: state.clone(), app: "clanka" }, t, |a| .Update { a }) }
@@ -63,6 +63,9 @@ priv fn draw(s: Demo, mut v: ui.View<Msg>) {
             let spec = jfa_ui.ConfirmSpec { dialog: jfa_ui.DialogSpec { title: "Delete hermes?", description: "Its memories go too." }, confirm: "Delete", typed: "hermes" }
             jfa_ui.confirm_dialog(mut v, "dialog", spec, s.typed, t, .Close, .Confirm, |move x| .Type { s: move x })
         }
+        jfa_ui.popup_layer(mut v, "select-popup", s.select, t, |move e| .Select { e: move e })
+        jfa_ui.popup_layer(mut v, "menu-popup", s.menu, t, |move e| .Menu { e: move e })
+        jfa_ui.popup_layer(mut v, "new-popup", s.described, t, |move e| .Described { e: move e })
     }
 }
 
@@ -80,15 +83,15 @@ priv fn on(mut s: Demo, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> 
         .Segment { i } => { s.segment = i }
         .Check => { s.checked = !s.checked }
         .Select { e } => {
-            s.select = e.state
+            s.select = e.state.clone()
             if e.picked is .Some { s.chosen = e.picked }
         }
         .Menu { e } => {
-            s.menu = e.state
+            s.menu = e.state.clone()
             if e.picked is .Some(i) { s.ran.push(i) }
         }
         .Described { e } => {
-            s.described = e.state
+            s.described = e.state.clone()
             if e.picked is .Some { s.made = e.picked }
         }
         .Update { a } => s.acts.push(a)
@@ -124,6 +127,13 @@ priv fn Rig.click(mut r: Rig, x: f32, y: f32) {
 priv fn Rig.press(mut r: Rig, id: ui.Id) {
     let .Some(at) = r.w.rect_of(id) else { assert false; return }
     r.click(at.x + at.w / 2.0, at.y + at.h / 2.0)
+}
+
+/// Whether the popup drawn by the layer `key` is over its control.
+priv fn Rig.opened_up(r: Rig, key: str, trigger: ui.Id) -> bool {
+    let (.Some(panel), .Some(by)) = (r.w.rect_of(ui.key("root").child(key).child("at").child("panel")), r.w.rect_of(trigger)) else { assert false; return false }
+    assert panel.y + panel.h + 4.0 == by.y || panel.y == by.y + by.h + 4.0
+    panel.y < by.y
 }
 
 priv fn page() -> ui.Id { ui.key("root").child("page") }
@@ -250,7 +260,7 @@ test "a press outside an open select only closes it, and one on an option picks 
     let r = Rig.open()
     let trigger = page().child("select").child("trigger")
     r.press(trigger)
-    assert r.app.select.open && !r.app.select.up
+    assert r.app.select.open && !r.opened_up("select-popup", trigger)
     r.press(page().child("under"))
     assert !r.app.select.open && r.app.under == 0
     r.press(trigger)
@@ -263,7 +273,7 @@ test "a press outside an open select only closes it, and one on an option picks 
 test "a menu at the window's foot opens upward and passes over what is disabled" {
     let r = Rig.open()
     r.press(page().child("menu").child("trigger"))
-    assert r.app.menu.open && r.app.menu.up
+    assert r.app.menu.open && r.opened_up("menu-popup", page().child("menu").child("trigger"))
     assert r.app.menu.at == .Some(0)
     r.key(.Down)
     assert r.app.menu.at == .Some(2)
@@ -280,8 +290,8 @@ test "an entry with a description is taller, and the presses, the height and the
     // 4 under the trigger and 5 in: entries of 44, 28 and 44.
     let top = at.y + at.h + 9.0
     r.press(trigger)
-    assert !r.app.described.up
-    let entry = ui.key("root").child("beside").child("new").child("over").child("side").child("under").child("panel").index(0)
+    assert !r.opened_up("new-popup", trigger)
+    let entry = ui.key("root").child("new-popup").child("at").child("panel").child("entries").index(0)
     assert r.w.a11y.speak(entry).contains("Companion") && r.w.a11y.speak(entry).contains("From the template's persona")
     r.click(at.x + 30.0, top + 43.0)
     assert r.app.made == .Some(0)
@@ -291,16 +301,16 @@ test "an entry with a description is taller, and the presses, the height and the
     r.press(trigger)
     r.click(at.x + 30.0, top + 44.0 + 28.0 + 43.0)
     assert r.app.made == .Some(2)
-    // The panel needs 126 + 4. Three entries of 28 would need only 98.
-    r.app.gap = 500.0 - at.h - 131.0
+    // The panel needs 126, 4 from the button and 6 from the edge. Three entries of 28 would need only 104.
+    r.app.gap = 500.0 - at.h - 137.0
     r.redraw()
     r.press(trigger)
-    assert r.app.described.open && !r.app.described.up
+    assert r.app.described.open && !r.opened_up("new-popup", trigger)
     r.key(.Escape)
-    r.app.gap = 500.0 - at.h - 129.0
+    r.app.gap = 500.0 - at.h - 135.0
     r.redraw()
     r.press(trigger)
-    assert r.app.described.up
+    assert r.opened_up("new-popup", trigger)
 }
 
 test "the update badge offers what its state allows and leaves the page to the pointer" {

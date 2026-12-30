@@ -19,7 +19,8 @@ the jfa.dev brand is not here yet.
 | `input.blood`    | `text_input`                                                                     |
 | `area.blood`     | `text_area` and the `TextArea` it edits                                          |
 | `tabs.blood`     | `tabs`, `segments`                                                               |
-| `popup.blood`    | `select`, `menu`                                                                 |
+| `popup.blood`    | `select`, `menu`, and the `popup_layer` that draws what they open                |
+| `tip.blood`      | `tip`: words while the pointer is on something, drawn by `tip_layer`             |
 | `status.blood`   | `spinner`, `progress`, `kbd`, `placeholder`                                      |
 | `flow.blood`     | `wrap` for items over several lines, `prose` for text with inline code           |
 | `nav.blood`      | `nav_row`, `section_header`, `disclosure`, `link`                                |
@@ -36,8 +37,20 @@ Dep { name: "jfa_ui", source: .Git { url: "https://github.com/jfalava/ui", rev: 
 ```
 
 The app owns all state. `table`, `split_view`, `select` and `menu` send the state to store next;
-`text_area` sends events for `TextArea.apply`. Draw `update_badge`, then a dialog, last in a
-`v.stack` that fills the window.
+`text_area` sends events for `TextArea.apply`. In a `v.stack` that fills the window, draw the page,
+then `update_badge`, a dialog, `popup_layer` and `tip_layer`, in that order.
+
+One `Popup` can serve every `select` and `menu` of a window, since one is open at a time. `popup_layer`
+draws it over everything, so nothing clips it. Call `sync` on it after every `ui.app.Runner.next`: it
+finds the control after a screen reader's press, and follows it when the page moves.
+
+```text
+jfa_ui.menu(mut v, "add", "Add", "plus", items, s.popup, 320.0, false, style, t, |move e| .Popup { e: move e })
+jfa_ui.tip(mut v, "Add a companion", s.tip, |move tip| .Tip { tip: move tip })
+...
+jfa_ui.popup_layer(mut v, "popup", s.popup, t, |move e| .Popup { e: move e })
+jfa_ui.tip_layer(mut v, "tip", s.tip, t)
+```
 
 To open a dialog ready to type in, call `ui.Cmds.focus` in the same turn, with `dialog_field(dialog, key)`
 for a `text_input` its body draws, or `confirm_field(dialog)` for the words a `confirm_dialog` asks for.
@@ -57,6 +70,7 @@ Before dropping one, as when its dialog closes, call `leave` and then `sync`.
 - A component cannot find out its own width, so `wrap`, `prose` and `text_area` are given it.
 - A screen reader hears a checkbox as a switch, and tabs, links and tables as buttons and groups.
   It cannot press a single table row; the arrow keys move the selection.
+- `ui` gives a disabled element no pointer, so its tip goes on a row around it.
 - The focus ring takes its color from the window's theme, not from `Theme`.
 - A component cannot set the resize cursor over the split view's divider.
 
@@ -67,5 +81,5 @@ From this folder, with the compiler `workspace.blood` names:
 - `blood check --all-errors`, `blood lint` and `blood test`.
 - `blood build jfa_ui.gallery.main --dev -o target/gallery` builds the gallery, which shows every
   component. `GALLERY_PAGE` (`Basics`, `Table`, `Controls`, `Inputs`, `Flow`, `Select`, `Menu`,
-  `Dialog`, `Confirm`, `Update`) and `GALLERY_THEME=light` choose what it opens on, and
+  `Dialog`, `Confirm`, `Update`, `Sidebar`) and `GALLERY_THEME=light` choose what it opens on, and
   `--headless-render out.png --frames 3` draws that to a PNG without a window.

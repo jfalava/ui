@@ -3,18 +3,40 @@ namespace jfa_ui
 
 priv const ITEM: f32 = 28.0
 priv const ITEM_DESCRIBED: f32 = 44.0
+/// Between a popup and its control.
+const GAP: f32 = 4.0
+/// Between a popup and the window's edge, at least.
+const EDGE: f32 = 6.0
 
-/// Whether a select or a menu is open and which entry the keyboard is on. Keep one per control and
-/// replace it with the one in each `PopupEvent`.
-@derive(Copy, Eq, Show)
+/// Whether a select or a menu is open, and what it shows then. Keep one per control, or one for all
+/// of them since only one opens at a time, and replace it with the one in each `PopupEvent`. Give it
+/// to `popup_layer`, which draws it.
+@derive(Eq, Show)
 pub struct Popup {
     pub open: bool = false
+    /// The entry the keyboard is on.
     pub at: Option<u64> = .None
-    /// Opens over the control: there was more room there than under it.
-    pub up: bool = false
+    /// The control it opened from: see `popup_trigger`.
+    pub trigger: ui.Id = ui.Id.none()
+    /// The entries as they were when it opened. `PopupEvent.picked` counts in these, so close the
+    /// popup if the app's own list changes meanwhile.
+    pub items: Vec<MenuItem> = []
+    pub chosen: Option<u64> = .None
+    /// How wide, or 0 for as wide as the control.
+    pub width: f32 = 0.0
+    /// Its right edge lines up with the control's, instead of its left one.
+    pub end: bool = false
+    /// Where the control is in the window. `Popup.sync` keeps it right.
+    pub place: Option<Place> = .None
 }
 
+/// A box in the window, in points from its top left.
 @derive(Copy, Eq, Show)
+pub struct Place { pub x: f32, pub y: f32, pub w: f32, pub h: f32 }
+
+fn Place.of(r: ui.Rect) -> Place { Place { x: r.x, y: r.y, w: r.w, h: r.h } }
+
+@derive(Eq, Show)
 pub struct PopupEvent {
     pub state: Popup
     /// The entry chosen, which also closes it.
@@ -22,6 +44,7 @@ pub struct PopupEvent {
 }
 
 /// One entry of a `menu`.
+@derive(Eq, Show)
 pub struct MenuItem {
     pub label: str
     /// A second line under the label, muted and cut where it does not fit. None for `""`.
@@ -32,67 +55,97 @@ pub struct MenuItem {
     pub apart: bool = false
 }
 
-/// A button showing the chosen option, which opens the rest under it. `label` is what a screen
+/// The id of the button that opens the `select` or `menu` whose own id is `control`, for an app that
+/// opens one itself: `Popup { open: true, trigger: popup_trigger(id), items, .. }`, then `sync`.
+pub fn popup_trigger(control: ui.Id) -> ui.Id { control.child("trigger") }
+
+/// Puts an open popup where its control is now, and closes it if the control is gone. Call it after
+/// every `ui.app.Runner.next`: a screen reader's press does not say where the control is, and a
+/// page can move under an open popup. True when it changed something.
+pub fn Popup.sync<WinId: std.Eq, Msg>(mut p: Popup, mut r: ui.app.Runner<WinId, Msg>, id: WinId) -> bool {
+    if !p.open { return false }
+    let .Some(ix) = r.find_slot(id) else { return false }
+    let .Some(slot) = r.take_slot(ix) else { return false }
+    let changed = p.follow(slot.session.scene)
+    r.restore_slot(ix, move slot)
+    if changed {
+        r.invalidate(id)
+        r.wake_now()
+    }
+    changed
+}
+
+/// `sync` for an app that holds the `ui.Scene` itself.
+pub fn Popup.follow<Msg>(mut p: Popup, scene: ui.Scene<Msg>) -> bool {
+    if !p.open { return false }
+    let now: Option<Place> = if scene.rect_of(p.trigger) is .Some(r) { .Some(Place.of(r)) } else { .None }
+    // One that was never seen may only be waiting for its page's first frame.
+    if now == p.place { return false }
+    if now is .None { p = Popup {} } else { p.place = now }
+    true
+}
+
+/// A button showing the chosen option, which opens the rest under it in `popup_layer`. `label` is what a screen
 /// reader calls it. Enter, Space or an arrow key opens it; the arrows, Home and End move, Enter
 /// picks, and Escape or a press elsewhere closes it.
 pub fn select<Msg: std.Storable>(
     mut v: ui.View<Msg>, key: str, label: str, options: [str], chosen: Option<u64>, state: Popup, disabled: bool, t: Theme,
-    send: |PopupEvent| -> Msg,
+    send: |move PopupEvent| -> Msg,
 ) {
     let items: Vec<MenuItem> = [MenuItem { label: o.clone() } for o in options]
     v.stack(key, ui.Box { h: .Fixed(28.0) }) { mut v =>
         let style = ButtonStyle { disabled, fill: true }
+        let opens = Popup { open: true, at: if chosen is .Some { chosen } else { step(items, .None, true) }, trigger: v.scope_id().child("trigger"), items: move items, chosen }
+        // Another control's popup, when they share one, is not this one's.
+        let own = if state.trigger == opens.trigger { state.clone() } else { Popup {} }
         let st = v.style(button_box_style(style, ui.Insets { left: 10.0, top: 0.0, right: 8.0, bottom: 0.0 }, v.scope_id().child("trigger"), t))
         v.row("trigger", ui.Box { h: .Fixed(28.0), align: .Center, gap: 6.0, style: st }) { mut v =>
-            if !disabled { trigger(mut v, state, items, chosen, send) }
+            if !disabled { trigger(mut v, own, opens, send) }
             v.describe_label(label)
             let shown = if chosen is .Some(i) && i < options.len() { options[i].clone() } else { "Choose…" }
-            v.describe((if disabled { ui.DISABLED } else { 0 }) | (if state.open { ui.EXPANDED } else { 0 }), shown)
+            v.describe((if disabled { ui.DISABLED } else { 0 }) | (if own.open { ui.EXPANDED } else { 0 }), shown)
             line(mut v, "shown", shown, .Body, if chosen is .Some { t.text } else { t.muted }, t)
             v.decorative()
             v.system_symbol("arrow", "chevron.up.chevron.down", 12.0, 10.0, 1, .Color(t.muted))
             v.decorative()
         }
-        if !disabled { opener(mut v, state, items, chosen, send) }
-        if state.open && !disabled { popup(mut v, items, chosen, state, 28.0, 0.0, false, t, send) }
+        if !disabled { opener(mut v, own, opens, send) }
     }
 }
 
-/// A button that opens a menu of actions under it. `width` is the menu's, whose right edge lines up
+/// A button that opens a menu of actions under it, in `popup_layer`. `width` is the menu's, whose right edge lines up
 /// with the button's when `end` is set. The keyboard works as in `select`.
 pub fn menu<Msg: std.Storable>(
     mut v: ui.View<Msg>, key: str, label: str, symbol: str, items: [MenuItem], state: Popup, width: f32, end: bool,
-    style: ButtonStyle, t: Theme, send: |PopupEvent| -> Msg,
+    style: ButtonStyle, t: Theme, send: |move PopupEvent| -> Msg,
 ) {
     let side = style.size.height()
     v.stack(key, ui.Box { w: .Fixed(side), h: .Fixed(side) }) { mut v =>
+        let opens = Popup { open: true, at: step(items, .None, true), trigger: v.scope_id().child("trigger"), items: [i.clone() for i in items], width, end }
+        // Another control's popup, when they share one, is not this one's.
+        let own = if state.trigger == opens.trigger { state.clone() } else { Popup {} }
         let st = v.style(button_box_style(style, ui.Insets.zero(), v.scope_id().child("trigger"), t))
         v.row("trigger", ui.Box { w: .Fixed(side), h: .Fixed(side), align: .Center, justify: .Center, style: st }) { mut v =>
-            if !style.disabled { trigger(mut v, state, items, .None, send) }
+            if !style.disabled { trigger(mut v, own, opens, send) }
             v.describe_label(label)
-            v.describe((if style.disabled { ui.DISABLED } else { 0 }) | (if state.open { ui.EXPANDED } else { 0 }), "menu")
+            v.describe((if style.disabled { ui.DISABLED } else { 0 }) | (if own.open { ui.EXPANDED } else { 0 }), "menu")
             v.system_symbol("icon", symbol, 16.0, 13.0, 1, .Color(if style.kind is .Ghost { t.muted } else { t.text }))
             v.decorative()
         }
-        if !style.disabled { opener(mut v, state, items, .None, send) }
-        if state.open && !style.disabled { popup(mut v, items, .None, state, side, width, end, t, send) }
+        if !style.disabled { opener(mut v, own, opens, send) }
     }
 }
 
-/// Opens on a press or a key, where the event says how much room there is on either side.
-priv fn opener<Msg: std.Storable>(mut v: ui.View<Msg>, state: Popup, items: [MenuItem], chosen: Option<u64>, send: |PopupEvent| -> Msg) {
+/// Opens on a press or a key, whose event says where the control is.
+priv fn opener<Msg: std.Storable>(mut v: ui.View<Msg>, state: Popup, opens: Popup, send: |move PopupEvent| -> Msg) {
     if state.open { return }
-    let window = v.height()
-    let tall = popup_height(items) + 4.0
-    let at = if chosen is .Some { chosen } else { step(items, .None, true) }
-    v.on_input() { move e =>
-        let opens = match e.kind {
+    v.on_input_masked(ui.InputMask.of(.Down).with(.Key)) { move e =>
+        let hit = match e.kind {
             .Down { button, .. } => button is .Left
             .Key { key, .. } => key is .Enter | .Space | .Down | .Up && e.mods == (ui.Mods {})
             _ => false
         }
-        let under = window - e.rect.y - e.rect.h
-        if opens { .Send(send(PopupEvent { state: Popup { open: true, at, up: under < tall && e.rect.y > under } })) } else { .Pass }
+        if hit { .Send(send(PopupEvent { state: Popup { place: .Some(Place.of(e.rect)), ..opens.clone() } })) } else { .Pass }
     }
 }
 
@@ -105,23 +158,26 @@ priv fn popup_height(items: [MenuItem]) -> f32 {
 priv fn MenuItem.height(item: MenuItem) -> f32 { if item.description != "" { ITEM_DESCRIBED } else { ITEM } }
 
 /// The keys live on the button, which keeps the focus while its popup is open.
-priv fn trigger<Msg: std.Storable>(mut v: ui.View<Msg>, state: Popup, items: [MenuItem], chosen: Option<u64>, send: |PopupEvent| -> Msg) {
-    let none = ui.Mods {}
-    let first = step(items, .None, true)
+priv fn trigger<Msg: std.Storable>(mut v: ui.View<Msg>, state: Popup, opens: Popup, send: |move PopupEvent| -> Msg) {
     if !state.open {
         // Makes it a button to Tab to, and what a screen reader's press does.
-        v.on_click(send(PopupEvent { state: Popup { open: true, at: if chosen is .Some { chosen } else { first } } }))
+        v.on_click(send(PopupEvent { state: opens.clone() }))
         return
     }
-    let closed = PopupEvent { state: Popup {} }
+    let none = ui.Mods {}
     // Enter or Space: the pointer's press lands on the backdrop.
-    v.on_click(send(if state.at is .Some(i) { PopupEvent { state: Popup {}, picked: .Some(i) } } else { closed }))
-    v.on_key(.Escape, none, send(closed))
-    v.on_key(.Tab, none, send(closed))
-    v.on_key(.Down, none, send(PopupEvent { state: Popup { at: step(items, state.at, true), ..state } }))
-    v.on_key(.Up, none, send(PopupEvent { state: Popup { at: step(items, state.at, false), ..state } }))
-    v.on_key(.Home, none, send(PopupEvent { state: Popup { at: first, ..state } }))
-    v.on_key(.End, none, send(PopupEvent { state: Popup { at: step(items, .None, false), ..state } }))
+    v.on_click(send(PopupEvent { state: Popup {}, picked: state.at }))
+    v.on_key(.Escape, none, send(PopupEvent { state: Popup {} }))
+    v.on_key(.Tab, none, send(PopupEvent { state: Popup {} }))
+    v.on_key(.Down, none, send(state.moved(state.at, true)))
+    v.on_key(.Up, none, send(state.moved(state.at, false)))
+    v.on_key(.Home, none, send(state.moved(.None, true)))
+    v.on_key(.End, none, send(state.moved(.None, false)))
+}
+
+/// The event that puts the keyboard on the entry after `from`, or before it.
+priv fn Popup.moved(p: Popup, from: Option<u64>, down: bool) -> PopupEvent {
+    PopupEvent { state: Popup { at: step(p.items, from, down), ..p.clone() } }
 }
 
 /// The next entry that can be picked, past the disabled ones and round the ends.
@@ -137,41 +193,45 @@ priv fn step(items: [MenuItem], from: Option<u64>, down: bool) -> Option<u64> {
     .None
 }
 
-priv fn popup<Msg: std.Storable>(
-    mut v: ui.View<Msg>, items: [MenuItem], chosen: Option<u64>, state: Popup, h: f32, width: f32, end: bool, t: Theme,
-    send: |PopupEvent| -> Msg,
-) {
-    let over = v.style(ui.Style { overlay: true, blocks_input: false })
-    v.stack("over", ui.Box { h: .Fill, style: over }) { mut v =>
-        // Twice the window, centred on the control, so it covers the window wherever the control is.
-        v.row("away", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v =>
-            let clear = v.style(ui.Style { bg: .Some(ui.Color.clear()) })
-            v.rect("backdrop", ui.Box { w: .Fixed(v.width() * 2.0), h: .Fixed(v.height() * 2.0), style: clear })
-            v.on_click(send(PopupEvent { state: Popup {} }))
-            v.decorative()
-        }
-        let tall = popup_height(items)
-        let gap = v.style(ui.Style { pad: ui.Insets { left: 0.0, top: if state.up { 0.0 } else { 4.0 }, right: 0.0, bottom: if state.up { 4.0 } else { 0.0 } } })
-        // As tall as the control, so the panel hangs off its bottom edge, or its top one.
-        v.col("side", ui.Box { h: .Fill, justify: if state.up { .End } else { .Start } }) { mut v =>
-            if !state.up { v.spacer("control", .Fill, .Fixed(h)) }
-            v.row("under", ui.Box { h: .Hug, justify: if end { .End } else { .Start }, style: gap }) { mut v =>
-                let panel = v.style(ui.Style {
-                    overlay: true, bg: .Some(t.surface), border_w: 1.0, border: .Some(t.border), radius: t.radius + 2.0
-                    pad: ui.Insets.all(5.0), shadow_blur: 14.0, shadow_dy: 4.0, shadow_alpha: 0.24
-                })
-                v.col("panel", ui.Box { w: if width > 0.0 { .Fixed(width) } else { .Fill }, h: .Fixed(tall), style: panel }) { mut v =>
-                    popup_items(mut v, items, chosen, state, t, send)
-                }
+/// Draws the open popup over the window, cut by nothing. Call it once, last in the `v.stack` that
+/// fills the window: after any dialog, since a dialog may hold the control. It opens under the control,
+/// or over it where there is more room, and stays inside the window. The wheel outside it closes it.
+pub fn popup_layer<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, state: Popup, t: Theme, send: |move PopupEvent| -> Msg) {
+    if !state.open || state.items.is_empty() { return }
+    let (vw, vh) = (v.width(), v.height())
+    let tall = popup_height(state.items)
+    // Until `sync` finds the control: the middle of the window.
+    let by = state.place ?? Place { x: (vw - state.width) / 2.0, y: (vh - tall) / 2.0, w: 0.0, h: 0.0 }
+    let w = std.num.min<f32>(std.num.max<f32>(if state.width > 0.0 { state.width } else { by.w }, 80.0), vw - 2.0 * EDGE)
+    let (over, under) = (by.y - GAP - EDGE, vh - by.y - by.h - GAP - EDGE)
+    let up = under < tall && over > under
+    let h = std.num.min<f32>(tall, std.num.max<f32>(if up { over } else { under }, ITEM))
+    let left = std.num.max<f32>(EDGE, std.num.min<f32>(if state.end { by.x + by.w - w } else { by.x }, vw - w - EDGE))
+    let top = if up { by.y - GAP - h } else { by.y + by.h + GAP }
+    let layer = v.style(ui.Style { overlay: true, blocks_input: false })
+    v.stack(key, ui.Box { h: .Fill, style: layer }) { mut v =>
+        // A screen reader's press leaves the focus where it was, so the button's own Escape may not run.
+        v.key(.Escape, ui.Mods {}, send(PopupEvent { state: Popup {} }))
+        v.rect("backdrop", ui.Box { h: .Fill, style: v.style(ui.Style { bg: .Some(ui.Color.clear()) }) })
+        v.on_click(send(PopupEvent { state: Popup {} }))
+        v.on_input_masked(ui.InputMask.of(.Wheel)) { move _ => .Send(send(PopupEvent { state: Popup {} })) }
+        v.decorative()
+        v.col("at", ui.Box { h: .Fill, pad: ui.Insets { left, top, right: 0.0, bottom: 0.0 } }) { mut v =>
+            let panel = v.style(ui.Style {
+                overlay: true, bg: .Some(t.surface), border_w: 1.0, border: .Some(t.border), radius: t.radius + 2.0
+                shadow_blur: 14.0, shadow_dy: 4.0, shadow_alpha: 0.24
+            })
+            v.col("panel", ui.Box { w: .Fixed(w), h: .Fixed(h), style: panel }) { mut v =>
+                v.scroll("entries", ui.Box { h: .Fill, pad: ui.Insets.all(5.0) }) { mut v => popup_items(mut v, state, t, send) }
             }
-            if state.up { v.spacer("control", .Fill, .Fixed(h)) }
+            v.on_input_masked(ui.InputMask.of(.Wheel)) { move _ => if h < tall { .Pass } else { .Take } }
         }
     }
 }
 
-priv fn popup_items<Msg: std.Storable>(mut v: ui.View<Msg>, items: [MenuItem], chosen: Option<u64>, state: Popup, t: Theme, send: |PopupEvent| -> Msg) {
-    for i in 0..items.len() {
-        let item = items[i]
+priv fn popup_items<Msg: std.Storable>(mut v: ui.View<Msg>, state: Popup, t: Theme, send: |move PopupEvent| -> Msg) {
+    for i in 0..state.items.len() {
+        let item = state.items[i]
         if item.apart {
             v.col("rule$i", ui.Box { pad: ui.Insets.xy(4.0, 4.0) }) { mut v => rule(mut v, "line", t) }
         }
@@ -186,7 +246,7 @@ priv fn popup_items<Msg: std.Storable>(mut v: ui.View<Msg>, items: [MenuItem], c
         v.row_ix(i, ui.Box { h: .Fixed(item.height()), align: .Center, gap: 8.0, style: st }) { mut v =>
             if !item.disabled { v.on_click(send(PopupEvent { state: Popup {}, picked: .Some(i) })) }
             v.describe_label(item.label)
-            let picked = chosen == .Some(i)
+            let picked = state.chosen == .Some(i)
             v.describe(ui.SELECTABLE | (if picked { ui.SELECTED } else { 0 }) | (if item.disabled { ui.DISABLED } else { 0 }), item.description)
             v.col("words", ui.Box { gap: 1.0 }) { mut v =>
                 v.decorative()
