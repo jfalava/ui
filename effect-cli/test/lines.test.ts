@@ -1,6 +1,6 @@
 /**
- * The status lines against test/fixtures/lines.json, which clap/tests/parity.rs reads too, so
- * makeUi and jfalava-ui-clap's style::Ui write the same lines.
+ * The status lines against test/fixtures/lines.json, which blood-cli/parity_tests.blood reads
+ * too, so makeUi and jfa_cli's Ui write the same lines.
  */
 import { describe, expect, it } from "vitest";
 

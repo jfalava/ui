@@ -1,4 +1,4 @@
-/// Terminal output for command line programs, as `effect-cli/` and `clap/` write it.
+/// Terminal output for command line programs, as `effect-cli/` writes it.
 Package {
     name: "jfa_cli"
     version: "0.1.0"

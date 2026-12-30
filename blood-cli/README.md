@@ -1,8 +1,8 @@
 # jfa_cli
 
-Terminal UI for command line programs in [Blood](https://github.com/anomalyco/blood): what
-[`jfalava-ui-clap`](../clap/) is to clap. It draws; Blood's `cli` parses. The glyph sets and status
-lines are `@jfalava/ui-effect-cli`'s, and a test in this repository keeps them that way.
+Terminal UI for command line programs in [Blood](https://github.com/anomalyco/blood). It draws;
+Blood's `cli` parses. The glyph sets and status lines are `@jfalava/ui-effect-cli`'s, and a test in
+this repository keeps them that way.
 
 | File           | What it has                                                                                |
 | -------------- | ------------------------------------------------------------------------------------------ |

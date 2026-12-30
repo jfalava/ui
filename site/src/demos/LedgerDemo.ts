@@ -19,7 +19,7 @@ const LedgerMessage = UiSchema.TaggedEnum({
   ReorderedColumns: { from: Schema.Int, to: Schema.Int },
 });
 
-const registryTones = { npm: "red", "crates.io": "orange", git: "plain" } as const;
+const registryTones = { npm: "red", git: "plain" } as const;
 
 const columns = (
   h: Html.H<typeof LedgerMessage.Type>,

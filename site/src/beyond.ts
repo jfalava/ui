@@ -60,7 +60,7 @@ export const terminalSection = <M>(h: Html.H<M>, open: OpenSection<M>) =>
     id: "terminal",
     title: "Terminal",
     description:
-      "@jfalava/ui-effect-cli, the terminal UI of the Effect CLIs; clap CLIs draw the same lines in Rust through jfalava-ui-clap. Every block is the package's own output, drawn when the page builds, with its unicode glyphs and ANSI colours mapped onto the brand's tokens.",
+      "@jfalava/ui-effect-cli, the terminal UI of the Effect CLIs; Blood CLIs draw the same lines through jfa_cli. Every block is the package's own output, drawn when the page builds, with its unicode glyphs and ANSI colours mapped onto the brand's tokens.",
     content: [
       ...specimens.map((item) =>
         h.div
@@ -168,14 +168,14 @@ const packages = [
     use: "Effect CLIs: status lines, tables, progress, prompts, help and program status, one subpath each.",
   },
   {
-    name: "jfalava-ui-clap",
-    href: "https://crates.io/crates/jfalava-ui-clap",
-    use: "Rust CLIs on clap: ui-effect-cli's glyph sets and status lines, OSC 7501 program status, a live row and help styles. A test keeps its lines ui-effect-cli's.",
+    name: "jfa_cli",
+    href: "https://github.com/jfalava/ui/tree/main/blood-cli",
+    use: "Blood CLIs, from git: ui-effect-cli's glyph sets and status lines, OSC 7501 program status, a live row and help colours. A test keeps its lines ui-effect-cli's.",
   },
   {
-    name: "jfalava-ui-rune",
-    href: "https://github.com/jfalava/ui/tree/main/rune",
-    use: "Rune apps, from git: a rune-kit theme with the brand's tokens and fonts, an update badge and callouts.",
+    name: "jfa_ui",
+    href: "https://github.com/jfalava/ui/tree/main/blood",
+    use: "Native apps on Blood's ui, from git: buttons, tables, dialogs, menus, a sidebar and more, in neutral grays or a theme the app passes in.",
   },
 ];
 
@@ -185,7 +185,7 @@ export const packagesSection = <M>(h: Html.H<M>, open: OpenSection<M>) =>
     id: "packages",
     title: "Packages",
     description:
-      "The brand ships from jfalava/ui as one package per stack, on npm, crates.io and git, each versioned on its own.",
+      "The brand ships from jfalava/ui as one package per stack, on npm or git, each versioned on its own.",
     content: packages.map((item) =>
       h.div
         .key(item.name)

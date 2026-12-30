@@ -1,5 +1,5 @@
 /// Holds this package to `effect-cli/`, from its files in this repository: a symbol or a line
-/// changed on one side and not the other fails here. `clap/tests/parity.rs` does the same.
+/// changed on one side and not the other fails here.
 namespace jfa_cli
 
 const SETS: [(str, GlyphSet); 3] = [("nerd", .Nerd), ("unicode", .Unicode), ("ascii", .Ascii)]

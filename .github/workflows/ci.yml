@@ -29,8 +29,6 @@ jobs:
       pull-requests: read
     outputs:
       code: ${{ steps.filter.outputs.code }}
-      rust: ${{ steps.filter.outputs.rust }}
-      rune: ${{ steps.filter.outputs.rune }}
       blood: ${{ steps.filter.outputs.blood }}
       blood-cli: ${{ steps.filter.outputs.blood-cli }}
     steps:
@@ -50,23 +48,7 @@ jobs:
               - "!.zed/**"
               - "!.vscode/**"
               - "!.github/dependabot.yml"
-            # ui: what cargo builds or tests reads, which `rust` runs on: the crates, the glyph
-            # sets and lines fixture tests/parity.rs reads from effect-cli, and the workflows.
-            rust:
-              - "clap/**"
-              - "Cargo.toml"
-              - "Cargo.lock"
-              - "effect-cli/src/style.ts"
-              - "effect-cli/test/fixtures/lines.json"
-              - ".github/workflows/**"
-            # rune: what rune/'s own workspace builds, which reads the brand's tokens and TTFs.
-            rune:
-              - "rune/**"
-              - "brand/tokens.css"
-              - "brand/tokens.json"
-              - "brand/ttf/**"
-              - ".github/workflows/**"
-            # blood: blood/'s own workspace, which reads nothing outside it.
+            # ui: blood/'s own workspace, which reads nothing outside it.
             blood:
               - "blood/**"
               - ".github/workflows/**"
@@ -77,8 +59,8 @@ jobs:
               - "effect-cli/test/fixtures/lines.json"
               - ".github/workflows/**"
 
-  # ui: where `rune` and `blood` run: the owner's Mac, a self-hosted runner labelled ui-mac, when
-  # it is online, else GitHub's macos-15. Seeing a repository's runners needs a token that can read
+  # ui: where `blood` runs: the owner's Mac, a self-hosted runner labelled ui-mac, when it
+  # is online, else GitHub's macos-15. Seeing a repository's runners needs a token that can read
   # its Administration, the RUNNERS_TOKEN secret; without it, as on a fork's pull request, which
   # gets no secrets, GitHub's.
   mac:
@@ -97,7 +79,7 @@ jobs:
             runner=ui-mac
           fi
           echo "runner=$runner" >> "$GITHUB_OUTPUT"
-          echo "::notice::rune and blood run on $runner"
+          echo "::notice::blood runs on $runner"
 
   check:
     needs: changes
@@ -110,80 +92,8 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run check
 
-  # The Rust crates in Cargo.toml's workspace, skipped only when `changes` reports `rust` as
-  # false. Cargo is its own task runner, so the steps stay inline. Each goes through cargo gc,
-  # which collects target/ before the action caches it.
-  rust:
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.rust != 'false' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # The crate's rust-version, not a moving stable.
-      - name: Install Rust
-        run: |
-          version=$(sed -n 's/^rust-version = "\(.*\)"/\1/p' clap/Cargo.toml)
-          rustup toolchain install "$version" --profile minimal --component rustfmt,clippy
-          rustup default "$version"
-      - uses: leostera/cargo-gc@d3333f7cac802990fdf9ba72677e51ec7414689a # v0.2
-        with:
-          cache-target: true
-      - run: cargo gc fmt --all --check
-      - run: cargo gc clippy --workspace --all-targets --all-features --locked -- -D warnings
-      # tests/parity.rs reads effect-cli's glyph sets from this checkout.
-      - run: cargo gc test --workspace --all-features --locked
-
-  # jfalava-ui-rune, rune/'s own Cargo workspace (excluded from the root one), skipped only when
-  # `changes` reports `rune` as false. On macOS, as Rune apps are built and checked there: its
-  # gallery's headless renders use the runner's Metal adapter. The renders are uploaded for a
-  # person to look at.
-  rune:
-    needs: [changes, mac]
-    if: ${{ !cancelled() && needs.changes.outputs.rune != 'false' }}
-    runs-on: ${{ needs.mac.outputs.runner || 'macos-15' }}
-    timeout-minutes: 45
-    defaults:
-      run:
-        working-directory: rune
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # Neither on the owner's Mac: its Rust is Nix's, without rustup, and the cache would unpack
-      # over the ~/.cargo he uses.
-      - name: Install Rust
-        if: ${{ runner.environment == 'github-hosted' }}
-        run: |
-          version=$(sed -n 's/^rust-version = "\(.*\)"/\1/p' Cargo.toml)
-          rustup toolchain install "$version" --profile minimal --component rustfmt,clippy
-          rustup default "$version"
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: ${{ runner.environment == 'github-hosted' }}
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            rune/target
-          key: rune-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rune/Cargo.lock') }}
-          restore-keys: rune-${{ runner.os }}-${{ runner.arch }}-
-      - run: cargo fmt --check
-      - run: cargo clippy --all-targets --locked -- -D warnings
-      - run: cargo test --locked
-      - run: cargo build --example gallery --locked
-      - name: Render the gallery
-        run: |
-          mkdir -p renders
-          for scene in $(target/debug/examples/gallery --list-scenes); do
-            for theme in light dark; do
-              target/debug/examples/gallery --snap "renders/$scene-$theme.png" --scene "$scene" --size 760x960 --theme "$theme"
-            done
-          done
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: rune-gallery
-          path: rune/renders
-
-  # jfa_ui, blood/'s own workspace, skipped only when `changes` reports `blood` as false. On macOS
-  # for the same reasons as `rune`.
+  # jfa_ui, blood/'s own workspace, skipped only when `changes` reports `blood` as false. On macOS,
+  # as its apps are built there: the gallery's headless renders are uploaded for a person to look at.
   blood:
     needs: [changes, mac]
     if: ${{ !cancelled() && needs.changes.outputs.blood != 'false' }}

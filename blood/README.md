@@ -1,9 +1,9 @@
 # jfa_ui
 
-Components for native apps on [Blood](https://github.com/anomalyco/blood)'s `ui`, the counterpart of
-`rune/`. Every component takes a `Theme`, a plain value with the colors, font slots and radii, so an
-app changes its look by passing another one. `Theme.dark()` and `Theme.light()` are neutral grays;
-the jfa.dev brand is not here yet.
+Components for native apps on [Blood](https://github.com/anomalyco/blood)'s `ui`. Every component
+takes a `Theme`, a plain value with the colors, font slots and radii, so an app changes its look by
+passing another one. `Theme.dark()` and `Theme.light()` are neutral grays; the jfa.dev brand is not
+here yet.
 
 | File             | What it has                                                                      |
 | ---------------- | -------------------------------------------------------------------------------- |

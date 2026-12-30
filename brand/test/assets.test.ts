@@ -30,7 +30,7 @@ describe("fonts.css", () => {
 });
 
 describe("ttf/", () => {
-  // Satori, canvaskit and Rune read TrueType only; a woff2 or CFF file renamed .ttf loads nowhere.
+  // Satori and canvaskit read TrueType only; a woff2 or CFF file renamed .ttf loads nowhere.
   it("holds only TrueType fonts, each a family with its licence in LICENSES/", () => {
     // OFL-1.1-IBM-Plex-Sans.txt licenses IBMPlexSans-*.ttf.
     const families = new Set(

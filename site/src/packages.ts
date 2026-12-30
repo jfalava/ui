@@ -15,7 +15,7 @@ export type Package = Readonly<{
   name: string;
   folder: string;
   stack: Stack;
-  registry: "npm" | "crates.io" | "git";
+  registry: "npm" | "git";
   summary: string;
 }>;
 
@@ -63,17 +63,17 @@ export const packages: ReadonlyArray<Package> = [
     summary: "Terminal UI for Effect CLIs",
   },
   {
-    name: "jfalava-ui-clap",
-    folder: "clap",
+    name: "jfa_cli",
+    folder: "blood-cli",
     stack: "terminal",
-    registry: "crates.io",
-    summary: "Terminal UI for clap CLIs",
+    registry: "git",
+    summary: "Terminal UI for Blood CLIs",
   },
   {
-    name: "jfalava-ui-rune",
-    folder: "rune",
+    name: "jfa_ui",
+    folder: "blood",
     stack: "native",
     registry: "git",
-    summary: "The brand for Rune apps",
+    summary: "Components for Blood apps",
   },
 ];

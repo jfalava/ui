@@ -115,7 +115,7 @@ export function terminalSpecimens(): Array<TerminalSpecimen> {
     specimen(
       "Key values",
       "renderKeyValues(values)",
-      renderKeyValues({ repository: "jfalava/ui", packages: 6, crates: 2 }, ui),
+      renderKeyValues({ repository: "jfalava/ui", packages: 8, stacks: 3 }, ui),
     ),
     specimen(
       "Progress",
