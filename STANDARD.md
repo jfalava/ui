@@ -9,3 +9,5 @@ Exceptions to [@jfalava/ts-standard](https://github.com/jfalava/ts-standard) dec
 `ci.jobs` in `standard.config.ts` adds the `rust` job to `ci.yml`: fmt, clippy and test for the crates in `Cargo.toml`'s workspace, through cargo gc.
 
 It also adds the `rune` job and filter: fmt, clippy and test for `rune/` (`jfalava-ui-rune`), its own Cargo workspace, on macOS, and headless renders of its gallery uploaded as the `rune-gallery` artifact. The filter adds the brand's tokens and TTFs, which the crate reads at compile time.
+
+The `blood` job and filter do the same for `blood/` (`jfa_ui`), a Blood workspace: check, lint and test on macOS, and headless renders of its gallery uploaded as the `blood-gallery` artifact.

@@ -12,6 +12,7 @@ jfalava's shared UI: a Bun workspace of npm packages and a Cargo workspace of Ru
 | [`@jfalava/ui-og`](og/)                 | `og/`         | Share cards (OG images) for any site or framework, drawn in WebAssembly                |
 | [`jfalava-ui-clap`](clap/) (crates.io)  | `clap/`       | Terminal UI for clap CLIs: ui-effect-cli's glyphs and lines, OSC 7501, a live row      |
 | [`jfalava-ui-rune`](rune/) (git)        | `rune/`       | The brand for Rune apps: a rune-kit theme, its fonts, and an update badge and callouts |
+| [`jfa_ui`](blood/) (git)                | `blood/`      | Components for native apps on Blood's `ui`, drawn from a theme the app passes in       |
 
 Two private workspaces use them: `site/` is Branding, the showcase of every package at
 [ui.jfa.dev](https://ui.jfa.dev), and `iac/` is the Alchemy stack that deploys it.
@@ -24,7 +25,8 @@ crates have their own gate, run through cargo gc: `cargo gc fmt --all --check`,
 `cargo gc clippy --all-targets --all-features -- -D warnings` and `cargo gc test --all-features`.
 `rune/` is a Cargo workspace of its own, built on macOS: run `cargo fmt --check`,
 `cargo clippy --all-targets -- -D warnings` and `cargo test` there, and its README says how to
-render the gallery.
+render the gallery. `blood/` is a Blood workspace, also checked on macOS: its README has the
+commands.
 
 `bun run dev` serves Branding locally. `bun run plan` shows what a deploy would change;
 `bun run deploy` deploys from your machine, asking first.
@@ -48,7 +50,7 @@ A push that touches only these paths starts no build, since the deploy never rea
 | `*README.md`, `*AGENTS.md`, `STANDARD.md`, `LICENSE*` | Docs and licences; nothing builds from them |
 | `.agents/*`, `.github/*`, `.gitignore` | Agent and GitHub settings; `ci.yml` checks them |
 | `oxlint.config.ts`, `oxfmt.config.ts`, `standard.config.ts` | Lint, format and standard settings, which `ci.yml` runs |
-| `astro/*`, `clap/*`, `rune/*`, `Cargo.toml`, `Cargo.lock` | Packages and crates Branding does not import |
+| `astro/*`, `blood/*`, `clap/*`, `rune/*`, `Cargo.toml`, `Cargo.lock` | Packages and crates Branding does not import |
 
 ## Releases
 

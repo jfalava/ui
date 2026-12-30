@@ -4,7 +4,8 @@ import { defineStandard } from "@jfalava/ts-standard";
 export default defineStandard({
   // The Rust crates' fmt, clippy and test, beside the Bun check.
   // rune/ (jfalava-ui-rune), its own Cargo workspace, checked and rendered on macOS.
-  ci: { filters: ["rust", "rune"], jobs: ["rust", "rune"] },
+  // blood/ (jfa_ui), a Blood workspace, checked and rendered on macOS.
+  ci: { filters: ["rust", "rune", "blood"], jobs: ["rust", "rune", "blood"] },
   exceptions: [
     {
       rule: "workflows/release-trigger",

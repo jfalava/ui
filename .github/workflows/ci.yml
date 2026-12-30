@@ -31,6 +31,7 @@ jobs:
       code: ${{ steps.filter.outputs.code }}
       rust: ${{ steps.filter.outputs.rust }}
       rune: ${{ steps.filter.outputs.rune }}
+      blood: ${{ steps.filter.outputs.blood }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
@@ -63,6 +64,10 @@ jobs:
               - "brand/tokens.css"
               - "brand/tokens.json"
               - "brand/ttf/**"
+              - ".github/workflows/**"
+            # blood: blood/'s own workspace, which reads nothing outside it.
+            blood:
+              - "blood/**"
               - ".github/workflows/**"
 
   check:
@@ -143,3 +148,37 @@ jobs:
         with:
           name: rune-gallery
           path: rune/renders
+
+  # jfa_ui, blood/'s own workspace, skipped only when `changes` reports `blood` as false. On macOS
+  # for the same reasons as `rune`.
+  blood:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.blood != 'false' }}
+    runs-on: macos-15
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: blood
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install Blood
+        run: |
+          version=$(sed -n 's/.*toolchain: "\(.*\)".*/\1/p' workspace.blood)
+          curl -fsSL https://blood-lang.org/install.sh | sh -s -- --version "$version"
+          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+      - run: blood check --all-errors
+      - run: blood lint
+      - run: blood test
+      - name: Render the gallery
+        run: |
+          mkdir -p target/renders
+          blood build jfa_ui.gallery.main --dev -o target/gallery
+          for page in Basics Table Controls Inputs Flow Select Menu Dialog Confirm Update; do
+            for theme in light dark; do
+              GALLERY_PAGE=$page GALLERY_THEME=$theme target/gallery --headless-render "target/renders/$page-$theme.png" --frames 3
+            done
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: blood-gallery
+          path: blood/target/renders
