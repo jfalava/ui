@@ -1,0 +1,59 @@
+/// Choosing one of a few: tabs over a page's parts, and a segmented control for a setting.
+namespace jfa_ui
+
+/// Tabs over a hairline, the chosen one underlined. Each is a Tab stop, and with one focused the
+/// left and right arrows choose its neighbours.
+pub fn tabs<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, labels: [str], chosen: u64, t: Theme, pick: |u64| -> Msg) {
+    v.col(key, ui.Box {}) { mut v =>
+        v.row("tabs", ui.Box { gap: 4.0 }) { mut v =>
+            for i in 0..labels.len() {
+                let on = i == chosen
+                v.col_ix(i, ui.Box { w: .Hug }) { mut v =>
+                    let st = v.style(ui.Style {
+                        bg: .Some(ui.Color.clear()), hover_bg: .Some(t.fill), radius: t.radius, pad: ui.Insets.xy(10.0, 6.0)
+                        focus_for: v.scope_id().child("tab")
+                    })
+                    v.row("tab", ui.Box { w: .Hug, style: st }) { mut v =>
+                        choice(mut v, labels, i, chosen, pick)
+                        v.describe(if on { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "")
+                        v.text("label", labels[i], v.style(Text.style(.Strong, t).with_color(if on { t.text } else { t.muted })))
+                        v.decorative()
+                    }
+                    let bar = v.style(ui.Style { bg: .Some(if on { t.accent } else { ui.Color.clear() }), corners: .Sharp })
+                    v.rect("bar", ui.Box { h: .Fixed(2.0), style: bar })
+                    v.decorative()
+                }
+            }
+        }
+        rule(mut v, "rule", t)
+    }
+}
+
+/// The options side by side in one track, as wide as their words. The keyboard works as in `tabs`.
+pub fn segments<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, label: str, options: [str], chosen: u64, t: Theme, pick: |u64| -> Msg) {
+    let track = v.style(ui.Style { bg: .Some(t.fill), radius: t.radius + 2.0, pad: ui.Insets.all(2.0) })
+    v.row(key, ui.Box { w: .Hug, h: .Fixed(28.0), style: track }) { mut v =>
+        v.describe_label(label)
+        for i in 0..options.len() {
+            let on = i == chosen
+            let st = v.style(ui.Style {
+                bg: .Some(if on { t.page } else { ui.Color.clear() }), radius: t.radius, pad: ui.Insets.xy(10.0, 0.0)
+                border_w: if on { 1.0 } else { 0.0 }, border: .Some(t.border)
+            })
+            v.row_ix(i, ui.Box { w: .Hug, h: .Fixed(24.0), align: .Center, style: st }) { mut v =>
+                choice(mut v, options, i, chosen, pick)
+                v.describe_radio(on)
+                let ink = v.style(ui.Style { font: ui.Font.sized(12.0, t.faces.medium), color: .Some(if on { t.text } else { t.muted }) })
+                v.text("label", options[i], ink)
+                v.decorative()
+            }
+        }
+    }
+}
+
+priv fn choice<Msg: std.Storable>(mut v: ui.View<Msg>, labels: [str], i: u64, chosen: u64, pick: |u64| -> Msg) {
+    v.on_click(pick(i))
+    v.describe_label(labels[i])
+    if chosen > 0 { v.on_key(.Left, ui.Mods {}, pick(chosen - 1)) }
+    if chosen + 1 < labels.len() { v.on_key(.Right, ui.Mods {}, pick(chosen + 1)) }
+}

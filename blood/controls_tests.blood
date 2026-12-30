@@ -1,0 +1,302 @@
+namespace jfa_ui.controls_tests
+
+enum Msg {
+    Under
+    Close
+    Confirm
+    Type { s: str }
+    Tab { i: u64 }
+    Segment { i: u64 }
+    Check
+    Select { e: jfa_ui.PopupEvent }
+    Menu { e: jfa_ui.PopupEvent }
+    Update { a: jfa_ui.UpdateAction }
+}
+
+struct Demo {
+    dialog: bool = false
+    typed: str = ""
+    under: u64 = 0
+    confirmed: u64 = 0
+    tab: u64 = 0
+    segment: u64 = 0
+    checked: bool = false
+    select: jfa_ui.Popup = jfa_ui.Popup {}
+    chosen: Option<u64> = .None
+    menu: jfa_ui.Popup = jfa_ui.Popup {}
+    ran: Vec<u64> = []
+    update: Option<jfa_ui.UpdateState> = .None
+    acts: Vec<jfa_ui.UpdateAction> = []
+}
+
+priv fn draw(s: Demo, mut v: ui.View<Msg>) {
+    let t = jfa_ui.Theme.dark()
+    v.stack("root", ui.Box { h: .Fill }) { mut v =>
+        v.col("page", ui.Box { h: .Fill, gap: 10.0 }) { mut v =>
+            jfa_ui.button(mut v, "under", "Under", jfa_ui.ButtonStyle {}, t, .Under)
+            jfa_ui.text_input(mut v, "input", jfa_ui.InputSpec { label: "Name", placeholder: "hermes" }, s.typed, t, |move x| .Type { s: move x })
+            jfa_ui.tabs(mut v, "tabs", ["One", "Two", "Three"], s.tab, t, |i| .Tab { i })
+            jfa_ui.segments(mut v, "segments", "Theme", ["Light", "Dark"], s.segment, t, |i| .Segment { i })
+            jfa_ui.checkbox(mut v, "check", "Remember", jfa_ui.Check.of(s.checked), false, t, .Check)
+            jfa_ui.select(mut v, "select", "Model", ["Small", "Medium", "Large"], s.chosen, s.select, false, t, |e| .Select { e })
+            v.spacer("low", .Fill, .Fill)
+            jfa_ui.menu(mut v, "menu", "More", "ellipsis",
+                [jfa_ui.MenuItem { label: "Rename" }, jfa_ui.MenuItem { label: "Move", disabled: true }, jfa_ui.MenuItem { label: "Delete", danger: true, apart: true }],
+                s.menu, 160.0, false, jfa_ui.ButtonStyle {}, t, |e| .Menu { e })
+        }
+        if s.update is .Some(state) { jfa_ui.update_badge(mut v, "update", jfa_ui.UpdateBadge { state: state.clone(), app: "clanka" }, t, |a| .Update { a }) }
+        if s.dialog {
+            let spec = jfa_ui.ConfirmSpec { dialog: jfa_ui.DialogSpec { title: "Delete hermes?", description: "Its memories go too." }, confirm: "Delete", typed: "hermes" }
+            jfa_ui.confirm_dialog(mut v, "dialog", spec, s.typed, t, .Close, .Confirm, |move x| .Type { s: move x })
+        }
+    }
+}
+
+priv fn on(mut s: Demo, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    match move msg {
+        .Under => { s.under += 1 }
+        .Close => { s.dialog = false }
+        .Confirm => { s.confirmed += 1 }
+        .Type { s: x } => { s.typed = move x }
+        .Tab { i } => { s.tab = i }
+        .Segment { i } => { s.segment = i }
+        .Check => { s.checked = !s.checked }
+        .Select { e } => {
+            s.select = e.state
+            if e.picked is .Some { s.chosen = e.picked }
+        }
+        .Menu { e } => {
+            s.menu = e.state
+            if e.picked is .Some(i) { s.ran.push(i) }
+        }
+        .Update { a } => s.acts.push(a)
+    }
+    cmds
+}
+
+struct Rig { w: ui.Scene<Msg>, sh: ui.FakeShell, app: Demo }
+
+priv fn Rig.open() -> Rig {
+    let w = ui.Scene.open<Msg>(2048, 500.0, 500.0)
+    w.prefer(.Instant)
+    let r = Rig { w, sh: ui.FakeShell {}, app: Demo {} }
+    r.step()
+    r
+}
+priv fn Rig.step(mut r: Rig) { let _ = r.w.step_with(r.app, mut r.sh, ui.OutlineText {}, draw) }
+/// Draws again after the test changed the app's state itself.
+priv fn Rig.redraw(mut r: Rig) {
+    r.w.invalidate()
+    r.step()
+}
+priv fn Rig.send(mut r: Rig, ev: ui.Input) {
+    r.w.input_with(mut r.app, ev, draw, on)
+    r.step()
+}
+priv fn Rig.key(mut r: Rig, key: ui.KeyIn) { r.send(.Key { key }) }
+priv fn Rig.click(mut r: Rig, x: f32, y: f32) {
+    r.send(.Move { x, y })
+    r.send(.Down { x, y })
+    r.send(.Up { x, y })
+}
+priv fn Rig.press(mut r: Rig, id: ui.Id) {
+    let .Some(at) = r.w.rect_of(id) else { assert false; return }
+    r.click(at.x + at.w / 2.0, at.y + at.h / 2.0)
+}
+
+priv fn page() -> ui.Id { ui.key("root").child("page") }
+priv fn panel() -> ui.Id { ui.key("root").child("dialog").child("middle").child("panel").child("scroll") }
+
+test "a dialog keeps the page from the pointer and from Tab, and closes on Escape or a press outside" {
+    let r = Rig.open()
+    r.press(page().child("under"))
+    assert r.app.under == 1
+    r.app.dialog = true
+    r.redraw()
+    for _ in 0..6 {
+        r.key(.Tab)
+        assert r.w.focused() != page().child("under")
+    }
+    r.press(panel())
+    assert r.app.dialog
+    r.press(page().child("under"))
+    assert r.app.under == 1 && !r.app.dialog
+    r.app.dialog = true
+    r.redraw()
+    r.key(.Escape)
+    assert !r.app.dialog
+}
+
+test "Escape closes a dialog from inside its field" {
+    let r = Rig.open()
+    r.app.dialog = true
+    r.redraw()
+    r.send(.Focus { id: panel().child("typed").child("field") })
+    r.key(.Escape)
+    assert !r.app.dialog
+}
+
+test "a dialog that asks for a name confirms only once it is typed" {
+    let r = Rig.open()
+    r.app.dialog = true
+    r.redraw()
+    let go = panel().child("buttons").child("confirm")
+    r.press(go)
+    assert r.app.confirmed == 0 && r.w.a11y.speak(go).contains("dimmed")
+    r.send(.Focus { id: panel().child("typed").child("field") })
+    r.send(.Commit { text: "herme", composed: false })
+    r.key(.Enter)
+    r.press(go)
+    assert r.app.confirmed == 0
+    r.send(.Focus { id: panel().child("typed").child("field") })
+    r.send(.Commit { text: "s", composed: false })
+    assert r.app.typed == "hermes"
+    r.key(.Enter)
+    assert r.app.confirmed == 1
+    r.press(go)
+    assert r.app.confirmed == 2
+}
+
+test "an input says its label, not its placeholder, and sends what is typed" {
+    let r = Rig.open()
+    let field = page().child("input").child("field")
+    assert r.w.a11y.speak(field).contains("Name")
+    r.press(field)
+    r.send(.Commit { text: "né", composed: false })
+    assert r.app.typed == "né"
+}
+
+test "tabs and segments take the arrows and stop at the ends" {
+    let r = Rig.open()
+    let first = page().child("tabs").child("tabs").index(0).child("tab")
+    r.send(.Focus { id: first })
+    r.key(.Left)
+    assert r.app.tab == 0
+    r.key(.Right)
+    r.key(.Right)
+    r.key(.Right)
+    assert r.app.tab == 2
+    r.press(first)
+    assert r.app.tab == 0 && r.w.a11y.speak(first).contains("selected")
+    let dark = page().child("segments").index(1)
+    r.press(dark)
+    assert r.app.segment == 1
+    r.key(.Left)
+    assert r.app.segment == 0
+}
+
+test "a checkbox toggles from its label and from Space" {
+    let r = Rig.open()
+    let id = page().child("check")
+    r.press(id.child("words"))
+    assert r.app.checked && r.w.a11y.speak(id).contains("Remember")
+    r.send(.Focus { id })
+    r.key(.Space)
+    assert !r.app.checked
+}
+
+test "a select opens on the keyboard at the choice, moves round, picks and closes" {
+    let r = Rig.open()
+    r.app.chosen = .Some(1)
+    r.redraw()
+    r.send(.Focus { id: page().child("select").child("trigger") })
+    r.key(.Down)
+    assert r.app.select.open && r.app.select.at == .Some(1)
+    r.key(.Down)
+    r.key(.Down)
+    assert r.app.select.at == .Some(0)
+    r.key(.Up)
+    r.key(.Enter)
+    assert !r.app.select.open && r.app.chosen == .Some(2)
+    r.key(.Space)
+    r.key(.Home)
+    r.key(.Escape)
+    assert !r.app.select.open && r.app.chosen == .Some(2)
+}
+
+test "a press outside an open select only closes it, and one on an option picks it" {
+    let r = Rig.open()
+    let trigger = page().child("select").child("trigger")
+    r.press(trigger)
+    assert r.app.select.open && !r.app.select.up
+    r.press(page().child("under"))
+    assert !r.app.select.open && r.app.under == 0
+    r.press(trigger)
+    let .Some(at) = r.w.rect_of(trigger) else { assert false; return }
+    // The panel is 4 under the trigger, its border and padding take 5, and an option is 28 tall.
+    r.click(at.x + 30.0, at.y + at.h + 4.0 + 5.0 + 28.0 + 14.0)
+    assert r.app.chosen == .Some(1) && !r.app.select.open
+}
+
+test "a menu at the window's foot opens upward and passes over what is disabled" {
+    let r = Rig.open()
+    r.press(page().child("menu").child("trigger"))
+    assert r.app.menu.open && r.app.menu.up
+    assert r.app.menu.at == .Some(0)
+    r.key(.Down)
+    assert r.app.menu.at == .Some(2)
+    r.key(.Enter)
+    assert r.app.ran.len() == 1 && r.app.ran[0] == 2 && !r.app.menu.open
+}
+
+test "the update badge offers what its state allows and leaves the page to the pointer" {
+    let r = Rig.open()
+    let pill = ui.key("root").child("update").child("pill")
+    r.app.update = .Some(.Available { version: "0.7.0" })
+    r.redraw()
+    assert r.w.a11y.speak(pill).contains("clanka 0.7.0 is available")
+    r.press(pill.child("update"))
+    r.press(pill.child("close"))
+    r.press(page().child("under"))
+    assert r.app.acts == [jfa_ui.UpdateAction.Update, jfa_ui.UpdateAction.Close] && r.app.under == 1
+    r.app.update = .Some(.Progress { done: .Some(0.42) })
+    r.redraw()
+    assert r.w.a11y.speak(pill).contains("42%")
+    assert r.w.rect_of(pill.child("close")) is .None
+    r.app.update = .Some(.Failed)
+    r.redraw()
+    r.press(pill.child("details"))
+    assert r.app.acts[2] is .Details
+    r.app.update = .Some(.Done { version: "0.7.0" })
+    r.redraw()
+    r.press(pill.child("relaunch"))
+    assert r.app.acts[3] is .Relaunch
+}
+
+@derive(Copy)
+enum Quiet { Nop }
+
+priv fn flow(width: f32, mut v: ui.View<Quiet>) {
+    let t = jfa_ui.Theme.dark()
+    v.col("root", ui.Box { h: .Fill }) { mut v =>
+        jfa_ui.wrap(mut v, "wrap", width, 5.0, [40.0, 55.0, 30.0, 120.0, 10.0]) { mut v, i => v.rect("item$i", ui.Box { w: .Fixed(10.0), h: .Fixed(10.0) }) }
+        jfa_ui.prose(mut v, "prose", "one `two three` four", width, t.text, t)
+    }
+}
+
+priv fn lines_at(width: f32) -> ui.Scene<Quiet> {
+    let w = ui.Scene.open<Quiet>(256, 400.0, 400.0)
+    let sh = ui.FakeShell {}
+    let _ = w.step_with(width, mut sh, ui.OutlineText {}, flow)
+    w
+}
+
+test "wrap starts a line where the next item would pass the width" {
+    // 40 + 5 + 55 is just 100.
+    let w = lines_at(100.0)
+    let wrap = ui.key("root").child("wrap")
+    assert w.rect_of(wrap.index(0).child("item1")) is .Some(_)
+    assert w.rect_of(wrap.index(1).child("item2")) is .Some(_)
+    assert w.rect_of(wrap.index(2).child("item3")) is .Some(_)
+    assert w.rect_of(wrap.index(3).child("item4")) is .Some(_)
+    assert lines_at(99.0).rect_of(wrap.index(1).child("item1")) is .Some(_)
+}
+
+test "prose never breaks inside code, and is read without its backticks" {
+    let w = lines_at(100.0)
+    let prose = ui.key("root").child("prose")
+    assert w.rect_of(prose.index(1)) is .Some(_) && w.rect_of(prose.index(2)) is .Some(_)
+    assert w.rect_of(prose.index(1).child("r0").child("code")) is .Some(_)
+    assert w.rect_of(prose.index(1).child("r1")) is .None
+    assert w.a11y.speak(prose).contains("one two three four")
+}

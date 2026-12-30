@@ -1,0 +1,93 @@
+/// Work under way, keys to press, and a stand-in for what cannot be drawn.
+namespace jfa_ui
+
+/// An arc that turns while something of unknown length runs. Say what in words beside it.
+pub fn spinner<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, size: f32, color: ui.Color) {
+    ui.kit.spinner(mut v, key, size, color)
+}
+
+/// A bar for the part done, from 0 to 1, with `message` over it and the percentage on the right.
+/// 100% is said only of the whole.
+pub fn progress<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, message: str, done: f32, t: Theme) {
+    let part = ui.clamp01(done)
+    v.col(key, ui.Box { gap: 6.0 }) { mut v =>
+        v.describe_label(message)
+        v.describe_range(part * 100.0, 0.0, 100.0)
+        v.row("words", ui.Box { gap: 8.0 }) { mut v =>
+            v.decorative()
+            line(mut v, "message", message, .Meta, t.text, t)
+            word(mut v, "percent", percent(part), .Meta, t.muted, t)
+        }
+        let track = v.style(ui.Style { corners: .Capsule, bg: .Some(t.fill), clip_children: true })
+        let fill = v.style(ui.Style { corners: .Capsule, bg: .Some(t.accent) })
+        let cols: [ui.GridTrack; 2] = if part <= 0.0 { [.Fixed { pt: 0.0 }, .Fr { n: 1.0 }] }
+            else if part >= 1.0 { [.Fr { n: 1.0 }, .Fixed { pt: 0.0 }] }
+            else { [.Fr { n: part }, .Fr { n: 1.0 - part }] }
+        v.grid("track", ui.Box { h: .Fixed(6.0), style: track }, cols) { mut v =>
+            v.decorative()
+            v.rect("done", ui.Box { h: .Fixed(6.0), style: fill })
+            v.spacer("left", .Fill, .Fixed(6.0))
+        }
+    }
+}
+
+priv fn percent(part: f32) -> str {
+    let n = std.f32.round(part * 100.0).to_u64()
+    "${if part < 1.0 && n > 99 { 99 } else { n }}%"
+}
+
+/// A shortcut as one chip per key: `["⌘", "K"]`. A screen reader says it whole.
+pub fn kbd<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, keys: [str], t: Theme) {
+    let said = ""
+    for i in 0..keys.len() {
+        if i > 0 { said.push(" ") }
+        said.push(spoken(keys[i]))
+    }
+    v.row(key, ui.Box { w: .Hug, gap: 3.0 }) { mut v =>
+        v.describe_label(said)
+        let st = v.style(ui.Style {
+            bg: .Some(t.fill), border_w: 1.0, border: .Some(t.border), radius: std.num.max<f32>(0.0, t.radius - 1.0), pad: ui.Insets.xy(5.0, 0.0)
+        })
+        let ink = v.style(ui.Style { font: ui.Font.sized(11.0, t.faces.mono), color: .Some(t.muted) })
+        for i in 0..keys.len() {
+            v.row_ix(i, ui.Box { w: .Hug, h: .Fixed(20.0), min_w: 20.0, align: .Center, justify: .Center, style: st }) { mut v =>
+                v.decorative()
+                v.text("key", keys[i], ink)
+            }
+        }
+    }
+}
+
+priv fn spoken(key: str) -> str {
+    match key {
+        "⌘" => "Command"
+        "⌃" => "Control"
+        "⌥" => "Option"
+        "⇧" => "Shift"
+        "↵" | "⏎" | "↩" => "Return"
+        "⌫" => "Delete"
+        "⌦" => "Forward Delete"
+        "⎋" => "Escape"
+        "⇥" => "Tab"
+        "␣" => "Space"
+        "←" => "Left Arrow"
+        "→" => "Right Arrow"
+        "↑" => "Up Arrow"
+        "↓" => "Down Arrow"
+        "+" => "Plus"
+        "-" | "−" => "Minus"
+        "," => "Comma"
+        "." => "Period"
+        _ => key.clone()
+    }
+}
+
+/// Stands where something belongs that `ui` cannot do yet, and says what.
+pub fn placeholder<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, what: str, t: Theme) {
+    let st = v.style(ui.Style { bg: .Some(t.fill), border_w: 1.0, border: .Some(t.warning), radius: t.radius, pad: ui.Insets.xy(12.0, 10.0) })
+    v.row(key, ui.Box { gap: 8.0, align: .Center, style: st }) { mut v =>
+        v.system_symbol("icon", "wrench.and.screwdriver", 16.0, 12.0, 1, .Color(t.warning))
+        v.decorative()
+        text(mut v, "what", "Not possible yet: $what", .Meta, t)
+    }
+}

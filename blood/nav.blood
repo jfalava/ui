@@ -1,0 +1,92 @@
+/// A sidebar's rows, sections that fold, and links.
+namespace jfa_ui
+
+pub struct NavRow {
+    pub title: str
+    /// An SF Symbol's name. None for `""`.
+    pub symbol: str = ""
+    /// A second line, muted.
+    pub subtitle: str = ""
+    /// Muted, on the right: a count or a time.
+    pub detail: str = ""
+    /// A mark on the right, such as "new".
+    pub badge: str = ""
+    pub badge_tone: Tone = .Neutral
+    pub selected: bool = false
+}
+
+/// A row to go somewhere: 28 points tall, or 44 with a subtitle.
+pub fn nav_row<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, row: NavRow, t: Theme, move msg: Msg) {
+    let st = v.style(ui.Style {
+        bg: .Some(if row.selected { t.selected } else { ui.Color.clear() })
+        hover_bg: .Some(if row.selected { t.selected } else { t.text.with_alpha(0.06) })
+        radius: t.radius, pad: ui.Insets.xy(8.0, 0.0)
+    })
+    v.row(key, ui.Box { h: .Fixed(if row.subtitle != "" { 44.0 } else { 28.0 }), gap: 8.0, align: .Center, style: st }) { mut v =>
+        v.on_click(move msg)
+        v.describe_label(row.title)
+        let said = [s.clone() for s in [row.subtitle.clone(), row.detail.clone(), row.badge.clone()] if s != ""]
+        v.describe(if row.selected { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, std.text.join(said, ", "))
+        if row.symbol != "" {
+            v.system_symbol("icon", row.symbol, 16.0, 13.0, 1, .Color(if row.selected { t.text } else { t.muted }))
+            v.decorative()
+        }
+        v.col("words", ui.Box { gap: 1.0 }) { mut v =>
+            v.decorative()
+            line(mut v, "title", row.title, .Body, t.text, t)
+            if row.subtitle != "" { line(mut v, "subtitle", row.subtitle, .Meta, t.muted, t) }
+        }
+        if row.detail != "" {
+            word(mut v, "detail", row.detail, .Meta, t.muted, t)
+            v.decorative()
+        }
+        if row.badge != "" {
+            v.row("badge", ui.Box { w: .Hug }) { mut v =>
+                v.decorative()
+                mark(mut v, "mark", row.badge, row.badge_tone, t)
+            }
+        }
+    }
+}
+
+/// A heading that folds what is under it, with room for buttons on its right. Draw the section's
+/// contents after it only while `open`.
+pub fn section_header<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, title: str, open: bool, t: Theme, move toggle: Msg, actions: |mut ui.View<Msg>| -> ()) {
+    v.row(key, ui.Box { h: .Fixed(28.0), gap: 4.0, align: .Center }) { mut v =>
+        fold(mut v, "fold", title, .Label, t.muted, open, t, move toggle)
+        actions(mut v)
+    }
+}
+
+/// A line to press that shows or hides `body` under it.
+pub fn disclosure<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, label: str, open: bool, t: Theme, move toggle: Msg, body: |mut ui.View<Msg>| -> ()) {
+    v.col(key, ui.Box { gap: 8.0 }) { mut v =>
+        fold(mut v, "fold", label, .Body, t.text, open, t, move toggle)
+        if open { v.col("body", ui.Box { pad: ui.Insets { left: 22.0, top: 0.0, right: 0.0, bottom: 0.0 } }) { mut v => body(mut v) } }
+    }
+}
+
+priv fn fold<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, label: str, role: Text, ink: ui.Color, open: bool, t: Theme, move toggle: Msg) {
+    let st = v.style(ui.Style { bg: .Some(ui.Color.clear()), hover_bg: .Some(t.text.with_alpha(0.06)), radius: t.radius, pad: ui.Insets.xy(4.0, 0.0) })
+    v.row(key, ui.Box { h: .Fixed(24.0), gap: 6.0, align: .Center, style: st }) { mut v =>
+        v.on_click(move toggle)
+        v.describe_label(label)
+        v.describe(if open { ui.EXPANDED } else { 0 }, if open { "expanded" } else { "collapsed" })
+        v.system_symbol("arrow", if open { "chevron.down" } else { "chevron.right" }, 12.0, 9.0, 2, .Color(t.muted))
+        v.decorative()
+        line(mut v, "label", label, role, ink, t)
+        v.decorative()
+    }
+}
+
+/// Words that open something, underlined in the theme's link color. The app does the opening.
+pub fn link<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, label: str, t: Theme, move msg: Msg) {
+    v.col(key, ui.Box { w: .Hug }) { mut v =>
+        v.on_click(move msg)
+        v.describe_label(label)
+        v.text("label", label, v.style(Text.style(.Body, t).with_color(t.link)))
+        v.decorative()
+        v.rect("line", ui.Box { h: .Fixed(1.0), style: v.style(ui.Style { corners: .Sharp, bg: .Some(t.link.with_alpha(0.4)) }) })
+        v.decorative()
+    }
+}

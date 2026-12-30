@@ -1,0 +1,192 @@
+/// What opens over the page from a control: a select's options and a menu of actions.
+namespace jfa_ui
+
+priv const ITEM: f32 = 28.0
+
+/// Whether a select or a menu is open and which entry the keyboard is on. Keep one per control and
+/// replace it with the one in each `PopupEvent`.
+@derive(Copy, Eq, Show)
+pub struct Popup {
+    pub open: bool = false
+    pub at: Option<u64> = .None
+    /// Opens over the control: there was more room there than under it.
+    pub up: bool = false
+}
+
+@derive(Copy, Eq, Show)
+pub struct PopupEvent {
+    pub state: Popup
+    /// The entry chosen, which also closes it.
+    pub picked: Option<u64> = .None
+}
+
+/// One entry of a `menu`.
+pub struct MenuItem {
+    pub label: str
+    pub danger: bool = false
+    pub disabled: bool = false
+    /// Draws a hairline above it.
+    pub apart: bool = false
+}
+
+/// A button showing the chosen option, which opens the rest under it. `label` is what a screen
+/// reader calls it. Enter, Space or an arrow key opens it; the arrows, Home and End move, Enter
+/// picks, and Escape or a press elsewhere closes it.
+pub fn select<Msg: std.Storable>(
+    mut v: ui.View<Msg>, key: str, label: str, options: [str], chosen: Option<u64>, state: Popup, disabled: bool, t: Theme,
+    send: |PopupEvent| -> Msg,
+) {
+    let items: Vec<MenuItem> = [MenuItem { label: o.clone() } for o in options]
+    v.stack(key, ui.Box { h: .Fixed(28.0) }) { mut v =>
+        let style = ButtonStyle { disabled, fill: true }
+        let st = v.style(button_box_style(style, ui.Insets { left: 10.0, top: 0.0, right: 8.0, bottom: 0.0 }, v.scope_id().child("trigger"), t))
+        v.row("trigger", ui.Box { h: .Fixed(28.0), align: .Center, gap: 6.0, style: st }) { mut v =>
+            if !disabled { trigger(mut v, state, items, chosen, send) }
+            v.describe_label(label)
+            let shown = if chosen is .Some(i) && i < options.len() { options[i].clone() } else { "Choose…" }
+            v.describe((if disabled { ui.DISABLED } else { 0 }) | (if state.open { ui.EXPANDED } else { 0 }), shown)
+            line(mut v, "shown", shown, .Body, if chosen is .Some { t.text } else { t.muted }, t)
+            v.decorative()
+            v.system_symbol("arrow", "chevron.up.chevron.down", 12.0, 10.0, 1, .Color(t.muted))
+            v.decorative()
+        }
+        if !disabled { opener(mut v, state, items, chosen, send) }
+        if state.open && !disabled { popup(mut v, items, chosen, state, 28.0, 0.0, false, t, send) }
+    }
+}
+
+/// A button that opens a menu of actions under it. `width` is the menu's, whose right edge lines up
+/// with the button's when `end` is set. The keyboard works as in `select`.
+pub fn menu<Msg: std.Storable>(
+    mut v: ui.View<Msg>, key: str, label: str, symbol: str, items: [MenuItem], state: Popup, width: f32, end: bool,
+    style: ButtonStyle, t: Theme, send: |PopupEvent| -> Msg,
+) {
+    let side = style.size.height()
+    v.stack(key, ui.Box { w: .Fixed(side), h: .Fixed(side) }) { mut v =>
+        let st = v.style(button_box_style(style, ui.Insets.zero(), v.scope_id().child("trigger"), t))
+        v.row("trigger", ui.Box { w: .Fixed(side), h: .Fixed(side), align: .Center, justify: .Center, style: st }) { mut v =>
+            if !style.disabled { trigger(mut v, state, items, .None, send) }
+            v.describe_label(label)
+            v.describe((if style.disabled { ui.DISABLED } else { 0 }) | (if state.open { ui.EXPANDED } else { 0 }), "menu")
+            v.system_symbol("icon", symbol, 16.0, 13.0, 1, .Color(if style.kind is .Ghost { t.muted } else { t.text }))
+            v.decorative()
+        }
+        if !style.disabled { opener(mut v, state, items, .None, send) }
+        if state.open && !style.disabled { popup(mut v, items, .None, state, side, width, end, t, send) }
+    }
+}
+
+/// Opens on a press or a key, where the event says how much room there is on either side.
+priv fn opener<Msg: std.Storable>(mut v: ui.View<Msg>, state: Popup, items: [MenuItem], chosen: Option<u64>, send: |PopupEvent| -> Msg) {
+    if state.open { return }
+    let window = v.height()
+    let tall = popup_height(items) + 4.0
+    let at = if chosen is .Some { chosen } else { step(items, .None, true) }
+    v.on_input() { move e =>
+        let opens = match e.kind {
+            .Down { button, .. } => button is .Left
+            .Key { key, .. } => key is .Enter | .Space | .Down | .Up && e.mods == (ui.Mods {})
+            _ => false
+        }
+        let under = window - e.rect.y - e.rect.h
+        if opens { .Send(send(PopupEvent { state: Popup { open: true, at, up: under < tall && e.rect.y > under } })) } else { .Pass }
+    }
+}
+
+priv fn popup_height(items: [MenuItem]) -> f32 {
+    let h: f32 = 10.0 + items.len().to_f32() * ITEM
+    for item in items { if item.apart { h += 9.0 } }
+    h
+}
+
+/// The keys live on the button, which keeps the focus while its popup is open.
+priv fn trigger<Msg: std.Storable>(mut v: ui.View<Msg>, state: Popup, items: [MenuItem], chosen: Option<u64>, send: |PopupEvent| -> Msg) {
+    let none = ui.Mods {}
+    let first = step(items, .None, true)
+    if !state.open {
+        // Makes it a button to Tab to, and what a screen reader's press does.
+        v.on_click(send(PopupEvent { state: Popup { open: true, at: if chosen is .Some { chosen } else { first } } }))
+        return
+    }
+    let closed = PopupEvent { state: Popup {} }
+    // Enter or Space: the pointer's press lands on the backdrop.
+    v.on_click(send(if state.at is .Some(i) { PopupEvent { state: Popup {}, picked: .Some(i) } } else { closed }))
+    v.on_key(.Escape, none, send(closed))
+    v.on_key(.Tab, none, send(closed))
+    v.on_key(.Down, none, send(PopupEvent { state: Popup { at: step(items, state.at, true), ..state } }))
+    v.on_key(.Up, none, send(PopupEvent { state: Popup { at: step(items, state.at, false), ..state } }))
+    v.on_key(.Home, none, send(PopupEvent { state: Popup { at: first, ..state } }))
+    v.on_key(.End, none, send(PopupEvent { state: Popup { at: step(items, .None, false), ..state } }))
+}
+
+/// The next entry that can be picked, past the disabled ones and round the ends.
+priv fn step(items: [MenuItem], from: Option<u64>, down: bool) -> Option<u64> {
+    let n = items.len()
+    for k in 0..n {
+        let i = match from {
+            .Some(at) => if down { (at + 1 + k) % n } else { (at + n - 1 - k) % n }
+            .None => if down { k } else { n - 1 - k }
+        }
+        if !items[i].disabled { return .Some(i) }
+    }
+    .None
+}
+
+priv fn popup<Msg: std.Storable>(
+    mut v: ui.View<Msg>, items: [MenuItem], chosen: Option<u64>, state: Popup, h: f32, width: f32, end: bool, t: Theme,
+    send: |PopupEvent| -> Msg,
+) {
+    let over = v.style(ui.Style { overlay: true, blocks_input: false })
+    v.stack("over", ui.Box { h: .Fill, style: over }) { mut v =>
+        // Twice the window, centred on the control, so it covers the window wherever the control is.
+        v.row("away", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v =>
+            let clear = v.style(ui.Style { bg: .Some(ui.Color.clear()) })
+            v.rect("backdrop", ui.Box { w: .Fixed(v.width() * 2.0), h: .Fixed(v.height() * 2.0), style: clear })
+            v.on_click(send(PopupEvent { state: Popup {} }))
+            v.decorative()
+        }
+        let tall = popup_height(items)
+        let gap = v.style(ui.Style { pad: ui.Insets { left: 0.0, top: if state.up { 0.0 } else { 4.0 }, right: 0.0, bottom: if state.up { 4.0 } else { 0.0 } } })
+        // As tall as the control, so the panel hangs off its bottom edge, or its top one.
+        v.col("side", ui.Box { h: .Fill, justify: if state.up { .End } else { .Start } }) { mut v =>
+            if !state.up { v.spacer("control", .Fill, .Fixed(h)) }
+            v.row("under", ui.Box { h: .Hug, justify: if end { .End } else { .Start }, style: gap }) { mut v =>
+                let panel = v.style(ui.Style {
+                    overlay: true, bg: .Some(t.surface), border_w: 1.0, border: .Some(t.border), radius: t.radius + 2.0
+                    pad: ui.Insets.all(5.0), shadow_blur: 14.0, shadow_dy: 4.0, shadow_alpha: 0.24
+                })
+                v.col("panel", ui.Box { w: if width > 0.0 { .Fixed(width) } else { .Fill }, h: .Fixed(tall), style: panel }) { mut v =>
+                    popup_items(mut v, items, chosen, state, t, send)
+                }
+            }
+            if state.up { v.spacer("control", .Fill, .Fixed(h)) }
+        }
+    }
+}
+
+priv fn popup_items<Msg: std.Storable>(mut v: ui.View<Msg>, items: [MenuItem], chosen: Option<u64>, state: Popup, t: Theme, send: |PopupEvent| -> Msg) {
+    for i in 0..items.len() {
+        let item = items[i]
+        if item.apart {
+            v.col("rule$i", ui.Box { pad: ui.Insets.xy(4.0, 4.0) }) { mut v => rule(mut v, "line", t) }
+        }
+        let ink = if item.danger { t.danger } else { t.text }
+        let bg = if state.at == .Some(i) { ink.with_alpha(0.1) } else { ui.Color.clear() }
+        let st = v.style(ui.Style {
+            bg: .Some(bg), hover_bg: if item.disabled { .None } else { .Some(ink.with_alpha(0.1)) }
+            radius: t.radius, opacity: if item.disabled { 0.45 } else { 1.0 }, pad: ui.Insets.xy(8.0, 0.0)
+        })
+        v.row_ix(i, ui.Box { h: .Fixed(ITEM), align: .Center, gap: 8.0, style: st }) { mut v =>
+            if !item.disabled { v.on_click(send(PopupEvent { state: Popup {}, picked: .Some(i) })) }
+            v.describe_label(item.label)
+            let picked = chosen == .Some(i)
+            v.describe(ui.SELECTABLE | (if picked { ui.SELECTED } else { 0 }) | (if item.disabled { ui.DISABLED } else { 0 }), "")
+            line(mut v, "label", item.label, .Body, ink, t)
+            v.decorative()
+            if picked {
+                v.system_symbol("tick", "checkmark", 12.0, 10.0, 2, .Color(ink))
+                v.decorative()
+            }
+        }
+    }
+}

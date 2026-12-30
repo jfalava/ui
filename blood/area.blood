@@ -1,0 +1,467 @@
+/// A field of several lines. `ui` paints one on the desktop but does not edit it, so this wraps,
+/// draws and edits its own.
+namespace jfa_ui
+
+priv const AREA_LINE: f32 = 18.0
+priv const AREA_PAD_X: f32 = 10.0
+priv const AREA_PAD_Y: f32 = 7.0
+
+@derive(Copy, Eq)
+priv enum Clip { None, Copy, Cut, Paste }
+
+@derive(Copy, Eq)
+priv enum ImeStage { Off, Entered, On }
+
+/// What is typed in a `text_area`, with its selection, scroll position and undo history. Keep one
+/// in the app for each field, give `apply` its events, and call `sync` after each `Runner.next`.
+pub struct TextArea {
+    priv doc: ui.doc.Document
+    priv sel: ui.doc.Selection
+    priv scroll: f32 = 0.0
+    /// The caret is kept in view, until the wheel moves the text from under it.
+    priv follow: bool = true
+    /// Where Up and Down aim, so a short line between two long ones does not pull the caret left.
+    priv goal: Option<f32> = .None
+    priv focused: bool = false
+    priv pressed: bool = false
+    /// What an input method is composing, and the caret's place in it.
+    priv marked: str = ""
+    priv marked_at: u64 = 0
+    priv clip: Clip = .None
+    /// In the window, for the input method's panel.
+    priv caret: ui.Rect = ui.Rect.zero()
+    priv ime: ImeStage = .Off
+}
+
+/// Something done in a `text_area`. Give it to `TextArea.apply`.
+pub struct AreaEvent { priv act: AreaAct, priv scroll: f32, priv caret: ui.Rect }
+
+priv enum AreaAct {
+    Type { text: str }
+    Press { at: u64, extend: bool }
+    Release
+    Move { at: u64, extend: bool, goal: Option<f32> }
+    Select { lo: u64, hi: u64 }
+    Delete { to: u64 }
+    Undo
+    Redo
+    Clip { what: Clip }
+    Scroll { to: f32 }
+    Mark { text: str, at: u64 }
+    Focus { on: bool }
+}
+
+pub fn TextArea.new(move text: str) -> TextArea {
+    let end = text.len
+    TextArea { doc: ui.doc.Document.new(move text, ui.doc.HistoryLimit { edits: 1000 }), sel: ui.doc.Selection { anchor: end, caret: end } }
+}
+
+pub fn TextArea.text(a: TextArea) -> view str from { a } { a.doc.text() }
+
+pub fn TextArea.selected(a: TextArea) -> str { a.doc.text()[a.sel.start()..a.sel.end()].clone() }
+
+/// Puts `text` in place of the selection, as typing it does.
+pub fn TextArea.insert(mut a: TextArea, text: str) {
+    let sel = a.sel
+    match a.doc.apply(a.doc.rev(), .Replace { selection: sel, text: text.clone() }) {
+        .Some(d) => a.go(d.at + d.inserted_len, false)
+        .None => a.go(sel.end(), false)
+    }
+}
+
+priv fn TextArea.go(mut a: TextArea, at: u64, extend: bool) {
+    a.sel = ui.doc.Selection { anchor: if extend { a.sel.anchor } else { at }, caret: at }
+    a.goal = .None
+    a.follow = true
+}
+
+/// Does what the event says. True when it changed the text.
+pub fn TextArea.apply(mut a: TextArea, move e: AreaEvent) -> bool {
+    let rev = a.doc.rev()
+    a.scroll = e.scroll
+    a.caret = e.caret
+    match move e.act {
+        .Type { text } => {
+            a.marked = ""
+            a.insert(text)
+        }
+        .Press { at, extend } => {
+            a.go(at, extend)
+            a.pressed = true
+        }
+        .Release => { a.pressed = false }
+        .Move { at, extend, goal } => {
+            a.go(at, extend)
+            a.goal = goal
+        }
+        .Select { lo, hi } => { a.sel = ui.doc.Selection { anchor: lo, caret: hi } }
+        .Delete { to } => {
+            if a.sel.is_empty() { a.sel.anchor = to }
+            a.insert("")
+        }
+        .Undo => a.replay(true)
+        .Redo => a.replay(false)
+        .Clip { what } => { a.clip = what }
+        .Scroll { to } => {
+            a.scroll = to
+            a.follow = false
+        }
+        .Mark { text, at } => {
+            a.marked = move text
+            a.marked_at = at
+            a.follow = true
+        }
+        .Focus { on } => {
+            a.focused = on
+            a.pressed = false
+            a.marked = ""
+        }
+    }
+    a.doc.rev() != rev
+}
+
+/// Steps back or forward through the history, taking letters typed one after another a word at a time.
+priv fn TextArea.replay(mut a: TextArea, back: bool) {
+    let .Some(d) = a.step_history(back) else { return }
+    loop {
+        let end = d.at + d.inserted_len
+        let typed = if back { d.inserted_len == 0 && d.deleted_len <= 4 } else { d.deleted_len == 0 && d.inserted_len <= 4 }
+        if !typed || end == 0 || a.doc.text().byte(end - 1) is ' ' | '\n' { break }
+        let .Some(next) = a.step_history(back) else { break }
+        let joins = if back { next.inserted_len == 0 && next.deleted_len <= 4 && next.at + next.deleted_len == d.at }
+            else { next.deleted_len == 0 && next.inserted_len <= 4 && next.at == end }
+        if !joins {
+            let _ = a.step_history(!back)
+            break
+        }
+        d = next
+    }
+    a.go(d.at + d.inserted_len, false)
+}
+
+priv fn TextArea.step_history(mut a: TextArea, back: bool) -> Option<ui.doc.EditDelta> {
+    a.doc.apply(a.doc.rev(), if back { .Undo } else { .Redo })
+}
+
+/// Does what only the window can: copies, cuts and pastes, and turns on the system's input methods,
+/// without which dead keys (´ then a) and Chinese or Japanese cannot be typed. Call it after each
+/// `Runner.next`, with the window the field is in. True when it changed the text.
+pub fn TextArea.sync<WinId: std.Eq, Msg>(mut a: TextArea, mut r: ui.app.Runner<WinId, Msg>, id: WinId) -> bool needs { ui.WindowHost } {
+    let rev = a.doc.rev()
+    let clip = a.clip
+    a.clip = .None
+    let _ = r.with_window(id) { mut w =>
+        match clip {
+            .Copy => { let _ = w.clipboard_write(a.selected()) }
+            .Cut => { if w.clipboard_write(a.selected()) { a.insert("") } }
+            .Paste => { if w.clipboard_read() is .Some(s) { a.insert(s.replace("\r\n", "\n")) } }
+            .None => ()
+        }
+        if a.focused { let _ = w.set_ime_cursor(ui.ImeCursor.at(a.caret, 0, 0)) }
+        else if a.ime != .Off { let _ = w.set_ime_cursor(ui.ImeCursor.inactive()) }
+    }
+    // A field left for this one turns the input method off when the next frame is presented, so
+    // turn it on again after that frame instead of after the next key.
+    let again = a.focused && a.ime is .Off
+    a.ime = if !a.focused { .Off } else if again { .Entered } else { .On }
+    let changed = a.doc.rev() != rev
+    if changed || again {
+        r.invalidate(id)
+        r.wake_now()
+    }
+    changed
+}
+
+/// Ends typing. Call it, then `sync`, before the app drops the field, as when its dialog closes.
+pub fn TextArea.leave(mut a: TextArea) { a.focused = false }
+
+/// One drawn line: bytes `lo` to `hi`, without its line break. `soft` when it only wrapped.
+@derive(Copy)
+priv struct AreaLine { lo: u64, hi: u64, soft: bool, w: f32 }
+
+/// Lines, and where each byte's character starts in its line.
+priv struct AreaLayout { lines: Vec<AreaLine>, xs: Vec<f32> }
+
+priv fn area_layout<Msg: std.Storable>(mut v: ui.View<Msg>, s: str, font: ui.Font, width: f32) -> AreaLayout {
+    let ascii: Vec<f32> = Vec.filled(128, -1.0)
+    let xs: Vec<f32> = Vec.with_capacity<f32>(s.len + 1)
+    let lines: Vec<AreaLine> = []
+    let lo: u64 = 0
+    let x: f32 = 0.0
+    // The last place the line can break, and how wide it is up to there.
+    let cut: u64 = 0
+    let cut_x: f32 = 0.0
+    let p: u64 = 0
+    while p < s.len {
+        let b = s.byte(p)
+        let next = if b == '\n' { p + 1 } else { ui.next_utf8_cluster(s, p, s.len) }
+        if b == '\n' {
+            xs.push(x)
+            lines.push(AreaLine { lo, hi: p, soft: false, w: x })
+            lo = next
+            x = 0.0
+            cut = lo
+            p = next
+            continue
+        }
+        let w: f32 = if b < 128 && next == p + 1 {
+            let k = b.to_u64()
+            if ascii[k] < 0.0 { ascii[k] = v.measure_text(s[p..next], font) }
+            ascii[k]
+        } else { v.measure_text(s[p..next], font) }
+        if b != ' ' && x + w > width && p > lo {
+            if cut <= lo {
+                cut = p
+                cut_x = x
+            }
+            lines.push(AreaLine { lo, hi: cut, soft: true, w: cut_x })
+            for i in cut..p { xs[i] = xs[i] - cut_x }
+            x = x - cut_x
+            lo = cut
+        }
+        for _ in p..next { xs.push(x) }
+        x += w
+        p = next
+        if b == ' ' {
+            cut = p
+            cut_x = x
+        }
+    }
+    xs.push(x)
+    lines.push(AreaLine { lo, hi: s.len, soft: false, w: x })
+    AreaLayout { lines, xs }
+}
+
+priv fn AreaLayout.line_of(l: AreaLayout, at: u64) -> u64 {
+    let n = l.lines.len()
+    while n > 1 && l.lines[n - 1].lo > at { n -= 1 }
+    n - 1
+}
+
+priv fn AreaLayout.x_of(l: AreaLayout, line: u64, at: u64) -> f32 {
+    let r = l.lines[line]
+    if at >= r.hi { r.w } else { l.xs[at] }
+}
+
+/// The last place the caret can stand on a line. Where the text wrapped, the end is the next line's
+/// start, so it is one character before.
+priv fn AreaLayout.last(l: AreaLayout, s: str, line: u64) -> u64 {
+    let r = l.lines[line]
+    if r.soft && r.hi > r.lo { ui.edit_step(s, 0, s.len, r.hi, false, .Grapheme) } else { r.hi }
+}
+
+/// The line `y` points below the field's top edge.
+priv fn AreaLayout.under(l: AreaLayout, y: f32, scroll: f32) -> u64 {
+    std.num.min<u64>((std.num.max<f32>(0.0, y - AREA_PAD_Y + scroll) / AREA_LINE).to_u64(), l.lines.len() - 1)
+}
+
+/// The character boundary nearest to `x`.
+priv fn AreaLayout.hit(l: AreaLayout, s: str, line: u64, x: f32) -> u64 {
+    let end = l.last(s, line)
+    let p = l.lines[line].lo
+    while p < end {
+        let next = ui.next_utf8_cluster(s, p, s.len)
+        if x < (l.x_of(line, p) + l.x_of(line, next)) / 2.0 { return p }
+        p = next
+    }
+    end
+}
+
+/// Several lines to type in, `width` by `height`, which wrap and scroll. `area` holds the text; give
+/// `TextArea.apply` each event. Return starts a line; Tab, Escape and Return with Command are left
+/// to the app. The field's id, for `ui.Cmds.focus`, is `key`, then `"box"`, then `"field"`.
+pub fn text_area<Msg: std.Storable>(
+    mut v: ui.View<Msg>, key: str, spec: InputSpec, area: TextArea, width: f32, height: f32, t: Theme, send: |move AreaEvent| -> Msg,
+) {
+    field_frame(mut v, key, spec, t) { mut v =>
+        let font = input_font(t)
+        let room = width - 2.0 * AREA_PAD_X
+        let view = height - 2.0 * AREA_PAD_Y
+        // While something is being composed it is drawn in place of the selection.
+        let from = area.sel.start()
+        let text = area.doc.text()
+        let shown = if area.marked == "" { area.doc.to_str() } else { "${text[0..from]}${area.marked}${text[area.sel.end()..text.len]}" }
+        let caret = if area.marked == "" { area.sel.caret } else { from + area.marked_at }
+        let lay = area_layout(mut v, shown, font, room)
+        let row = lay.line_of(caret)
+        let most = std.num.max<f32>(0.0, lay.lines.len().to_f32() * AREA_LINE - view)
+        let scroll = std.num.clamp<f32>(area.scroll, 0.0, most)
+        if area.follow {
+            let top = row.to_f32() * AREA_LINE
+            if top < scroll { scroll = top }
+            if top + AREA_LINE > scroll + view { scroll = top + AREA_LINE - view }
+        }
+        let frame = field_style(spec, ui.Insets.zero(), t)
+        let box = v.style(ui.Style { clip_children: true, ..frame })
+        v.stack("box", ui.Box { w: .Fixed(width), h: .Fixed(height), style: box }) { mut v =>
+            if shown == "" && spec.placeholder != "" {
+                let quiet = v.style(ui.Style { font, color: .Some(t.muted), pad: ui.Insets.xy(AREA_PAD_X, AREA_PAD_Y) })
+                v.text_box("placeholder", spec.placeholder, .Fixed(width), .Fixed(height), quiet)
+                v.decorative()
+            }
+            area_lines(mut v, area, area.focused && !spec.disabled, shown, lay, row, caret, scroll, view, room, font, t)
+            // The toolkit's own field, seen only by the keyboard and by screen readers.
+            let ghost = v.style(ui.Style { font, color: .Some(ui.Color.clear()), caret_ink: .Some(ui.Color.clear()), bg: .Some(ui.Color.clear()), radius: t.radius })
+            v.platform_field("field", spec.label, text, area.sel, area.doc.rev(), true, ui.FieldSpec { w: .Fixed(width), h: .Fixed(height), style: ghost })
+            if spec.disabled { v.describe(ui.DISABLED | ui.READ_ONLY, text) }
+            else {
+                v.on_input() { move e =>
+                    let at = ui.Rect.new(
+                        e.rect.x + AREA_PAD_X + std.num.min<f32>(lay.x_of(row, caret), room)
+                        e.rect.y + AREA_PAD_Y + row.to_f32() * AREA_LINE - scroll, 1.5, AREA_LINE
+                    )
+                    match area_input(move e, area, shown, lay, row, scroll, most, view) {
+                        .Send(act) => .Send(send(AreaEvent { act: move act, scroll, caret: at }))
+                        .Take => .Take
+                        .Pass => .Pass
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// How far into its line, which starts at `lo`, byte `at` is drawn.
+priv fn ink_x<Msg: std.Storable>(mut v: ui.View<Msg>, s: str, lo: u64, at: u64, font: ui.Font, room: f32) -> f32 {
+    std.num.min<f32>(v.measure_text(s[lo..at], font), room)
+}
+
+/// The lines in view, each with its share of the composing underline and, while `live`, of the
+/// selection and the caret.
+priv fn area_lines<Msg: std.Storable>(
+    mut v: ui.View<Msg>, area: TextArea, live: bool, s: str, lay: AreaLayout, row: u64, caret: u64, scroll: f32, view: f32, room: f32, font: ui.Font, t: Theme,
+) {
+    let first = (scroll / AREA_LINE).to_u64()
+    let end = std.num.min<u64>(lay.lines.len(), ((scroll + view) / AREA_LINE).to_u64() + 2)
+    let mark = area.sel.start()
+    let mark_end = mark + area.marked.len
+    let ink = v.style(ui.Style { font, color: .Some(t.text) })
+    let pad = v.style(ui.Style { pad: ui.Insets.xy(AREA_PAD_X, AREA_PAD_Y) })
+    v.col("text", ui.Box { h: .Fill, style: pad }) { mut v =>
+        v.list("lines", ui.Box { h: .Fill }, ui.ListAt { first, end, anchor: first, top: first.to_f32() * AREA_LINE - scroll, sticky: .None, count: lay.lines.len() }) { mut v =>
+            for n in first..end {
+                let r = lay.lines[n]
+                v.stack_ix(n, ui.Box { h: .Fixed(AREA_LINE) }) { mut v =>
+                    v.decorative()
+                    if area.marked != "" {
+                        let (a, b) = (std.num.max<u64>(mark, r.lo), std.num.min<u64>(mark_end, r.hi))
+                        if a < b {
+                            let left = ink_x(mut v, s, r.lo, a, font, room)
+                            let _ = v.paint_rect(ui.PaintRect { at: ui.Rect.new(left, AREA_LINE - 1.5, ink_x(mut v, s, r.lo, b, font, room) - left, 1.5), fill: t.text })
+                        }
+                    } else if live && !area.sel.is_empty() && area.sel.start() <= r.hi && area.sel.end() > r.lo {
+                        let left = ink_x(mut v, s, r.lo, std.num.max<u64>(area.sel.start(), r.lo), font, room)
+                        let right = ink_x(mut v, s, r.lo, std.num.min<u64>(area.sel.end(), r.hi), font, room)
+                        // A selected line break shows as a little room after the line.
+                        let more: f32 = if area.sel.end() > r.hi && !r.soft { 4.0 } else { 0.0 }
+                        let _ = v.paint_rect(ui.PaintRect { at: ui.Rect.new(left, 0.0, right - left + more, AREA_LINE), fill: t.link.with_alpha(0.32) })
+                    }
+                    if live && n == row && (area.sel.is_empty() || area.marked != "") {
+                        let _ = v.paint_rect(ui.PaintRect { at: ui.Rect.new(ink_x(mut v, s, r.lo, caret, font, room), 1.0, 1.5, AREA_LINE - 2.0), fill: t.text })
+                    }
+                    // Wider than the field, so a line that fits by its letters is never wrapped again.
+                    v.text_box("line", s[r.lo..r.hi], .Fixed(room + AREA_PAD_X), .Fixed(AREA_LINE), ink)
+                    v.decorative()
+                }
+            }
+        }
+    }
+}
+
+priv fn area_input(
+    move e: ui.InputEvent, area: TextArea, shown: str, lay: AreaLayout, row: u64, scroll: f32, most: f32, view: f32,
+) -> ui.Reply<AreaAct> {
+    let text = area.doc.text()
+    let caret = area.sel.caret
+    let plain = !e.mods.cmd && !e.mods.ctrl && !e.mods.opt
+    // The lines are of what is shown, which is not the text while something is being composed.
+    let composing = area.marked != ""
+    match move e.kind {
+        .Text { text: s } => .Send(.Type { text: move s })
+        .Composing { text: s, caret: at } => .Send(.Mark { text: move s, at })
+        .Focus => .Send(.Focus { on: true })
+        .Blur => .Send(.Focus { on: false })
+        .Down { button, clicks } => {
+            if !(button is .Left) { return .Pass }
+            if composing { return .Take }
+            let at = lay.hit(shown, lay.under(e.y, scroll), e.x - AREA_PAD_X)
+            if clicks == 2 {
+                let (lo, hi) = ui.edit_run(text, 0, text.len, at)
+                return .Send(.Select { lo, hi })
+            }
+            if clicks > 2 {
+                let lo = at
+                while lo > 0 && text.byte(lo - 1) != '\n' { lo -= 1 }
+                let hi = at
+                while hi < text.len && text.byte(hi) != '\n' { hi += 1 }
+                return .Send(.Select { lo, hi })
+            }
+            .Send(.Press { at, extend: e.mods.shift })
+        }
+        .Move => {
+            if !area.pressed || composing { return .Pass }
+            let at = lay.hit(shown, lay.under(e.y, scroll), e.x - AREA_PAD_X)
+            if at == caret { .Take } else { .Send(.Move { at, extend: true, goal: .None }) }
+        }
+        .Up { .. } | .Cancel => if area.pressed { .Send(.Release) } else { .Pass }
+        .Wheel { dy, .. } => {
+            let to = std.num.clamp<f32>(scroll + dy, 0.0, most)
+            // At either end the wheel is left for whatever scrolls around the field.
+            if to == scroll { .Pass } else { .Send(.Scroll { to }) }
+        }
+        .Key { key, .. } => {
+            if composing { return .Take }
+            let line = lay.lines[row]
+            match ui.edit_key(key, e.mods) {
+                .Move { unit, right, extend } => {
+                    let at = if unit is .Line { if right { lay.last(shown, row) } else { line.lo } }
+                        else if unit is .Grapheme && !extend && !area.sel.is_empty() { if right { area.sel.end() } else { area.sel.start() } }
+                        else { ui.edit_step(text, 0, text.len, caret, right, unit) }
+                    return .Send(.Move { at, extend, goal: .None })
+                }
+                .Delete { unit, right } => {
+                    let to = if unit is .Line { if right { line.hi } else { line.lo } } else { caret }
+                    // At a line's edge there is nothing of it left to delete but its break.
+                    if to == caret { to = ui.edit_step(text, 0, text.len, caret, right, if unit is .Line { .Grapheme } else { unit }) }
+                    return .Send(.Delete { to })
+                }
+                .SelectAll => return .Send(.Select { lo: 0, hi: text.len })
+                .Undo => return .Send(.Undo)
+                .Redo => return .Send(.Redo)
+                .Copy => return if area.sel.is_empty() { .Take } else { .Send(.Clip { what: .Copy }) }
+                .Cut => return if area.sel.is_empty() { .Take } else { .Send(.Clip { what: .Cut }) }
+                .Paste => return .Send(.Clip { what: .Paste })
+                .Pass => ()
+            }
+            let page = std.num.max<u64>(1, (view / AREA_LINE).to_u64())
+            let rows: Option<(bool, u64)> = match key {
+                .Up => .Some((false, 1))
+                .Down => .Some((true, 1))
+                .PageUp => .Some((false, page))
+                .PageDown => .Some((true, page))
+                _ => .None
+            }
+            if rows is .Some((down, by)) {
+                if e.mods.ctrl || e.mods.opt { return .Pass }
+                let extend = e.mods.shift
+                let last = lay.lines.len() - 1
+                // Past the first or last line, and with Command, to that end of the text.
+                if e.mods.cmd || (down && row == last) || (!down && row == 0) {
+                    return .Send(.Move { at: if down { text.len } else { 0 }, extend, goal: .None })
+                }
+                let goal = area.goal ?? lay.x_of(row, caret)
+                let to = if down { std.num.min<u64>(row + by, last) } else { row.saturating_sub(by) }
+                return .Send(.Move { at: lay.hit(shown, to, goal), extend, goal: .Some(goal) })
+            }
+            if !plain { return .Pass }
+            match key {
+                .Enter => .Send(.Type { text: "\n" })
+                .Space => .Send(.Type { text: " " })
+                // Function keys arrive as characters from Unicode's private range.
+                .Char { ch } => if ch >= ' ' && ch != 127 && (ch < 0xF700 || ch > 0xF8FF) { .Send(.Type { text: std.text.from_scalar(ch) }) } else { .Pass }
+                _ => .Pass
+            }
+        }
+        _ => .Pass
+    }
+}

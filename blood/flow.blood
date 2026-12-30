@@ -1,0 +1,113 @@
+/// Things laid out over several lines. `ui` has no wrapping row, so these are told how wide they are.
+namespace jfa_ui
+
+/// Items in a row that goes on to another line where the next would pass `width`. `widths` has each
+/// item's, from `button_width`, `mark_width` or `ui.View.measure_text`; `item` draws one by its index.
+pub fn wrap<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, width: f32, gap: f32, widths: [f32], item: |mut ui.View<Msg>, u64| -> ()) {
+    let ends = wrap_lines(width, gap, widths)
+    v.col(key, ui.Box { gap }) { mut v =>
+        for n in 0..ends.len() {
+            v.row_ix(n, ui.Box { gap, align: .Center }) { mut v =>
+                for i in (if n == 0 { 0 } else { ends[n - 1] })..ends[n] { item(mut v, i) }
+            }
+        }
+    }
+}
+
+/// Where each line ends: the index after its last item. An item wider than `width` has its own line.
+priv fn wrap_lines(width: f32, gap: f32, widths: [f32]) -> Vec<u64> {
+    let ends: Vec<u64> = []
+    let x: f32 = 0.0
+    let start: u64 = 0
+    for i in 0..widths.len() {
+        if i > start && x + gap + widths[i] > width {
+            ends.push(i)
+            start = i
+            x = widths[i]
+        } else { x = if i == start { widths[i] } else { x + gap + widths[i] } }
+    }
+    if widths.len() > 0 { ends.push(widths.len()) }
+    ends
+}
+
+/// A run of words, or of code, on one line.
+struct Run { words: str, code: bool, spaced: bool }
+
+/// `Text.Body` that wraps at `width`, with what stands between backticks set in the mono face on the
+/// quiet fill. A backtick with no partner is drawn as it is, and a line break starts a new line.
+pub fn prose<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, s: str, width: f32, color: ui.Color, t: Theme) {
+    let body = Text.font(.Body, t)
+    let mono = Text.font(.Mono, t)
+    let space = v.measure_text("a a", body) - v.measure_text("aa", body)
+    let lines: Vec<Vec<Run>> = []
+    for paragraph in s.split("\n") {
+        let runs: Vec<Run> = []
+        let x: f32 = 0.0
+        for piece in pieces(paragraph) {
+            let w = v.measure_text(piece.words, if piece.code { mono } else { body }) + (if piece.code { 2.0 * CODE_PAD } else { 0.0 })
+            let lead = if piece.spaced && runs.len() > 0 { space } else { 0.0 }
+            // Half a point of slack: a line measured whole can round narrower than its words do.
+            if runs.len() > 0 && piece.spaced && x + lead + w > width - 0.5 {
+                lines.push(runs)
+                runs = []
+                x = 0.0
+                lead = 0.0
+            }
+            x += lead + w
+            let n = runs.len()
+            if n > 0 && !piece.code && !runs[n - 1].code {
+                if piece.spaced { runs[n - 1].words.push(" ") }
+                runs[n - 1].words.push(piece.words)
+            } else { runs.push(piece.clone()) }
+        }
+        lines.push(runs)
+    }
+    let said = s.replace("`", "")
+    v.col(key, ui.Box {}) { mut v =>
+        v.describe_label(said)
+        let ink = v.style(Text.style(.Body, t).with_color(color))
+        let chip = v.style(ui.Style { bg: .Some(t.fill), radius: 4.0, pad: ui.Insets.xy(CODE_PAD, 0.0) })
+        let code_ink = v.style(Text.style(.Mono, t).with_color(color))
+        for n in 0..lines.len() {
+            v.row_ix(n, ui.Box { h: .Fixed(20.0), align: .Center }) { mut v =>
+                v.decorative()
+                for i in 0..lines[n].len() {
+                    let run = lines[n][i]
+                    if run.spaced && i > 0 { v.spacer("s$i", .Fixed(space), .Fixed(1.0)) }
+                    if run.code { v.row("r$i", ui.Box { w: .Hug, style: chip }) { mut v => v.text("code", run.words, code_ink) } }
+                    else { v.text("r$i", run.words, ink) }
+                }
+            }
+        }
+    }
+}
+
+priv const CODE_PAD: f32 = 4.0
+
+/// A paragraph's words. Code keeps its spaces, so it never breaks across lines unless it is told to.
+priv fn pieces(s: str) -> Vec<Run> {
+    let out: Vec<Run> = []
+    let parts = s.split("`")
+    // With an even number of parts one backtick has no partner: the last part is text after it.
+    let odd = parts.len() % 2 == 0
+    let spaced = false
+    for i in 0..parts.len() {
+        let lone = odd && i == parts.len() - 1
+        if i % 2 == 1 && !lone {
+            out.push(Run { words: parts[i].clone(), code: true, spaced })
+            spaced = false
+            continue
+        }
+        let part = if lone { "`${parts[i]}" } else { parts[i].clone() }
+        for word in part.split(" ") {
+            if word != "" {
+                out.push(Run { words: word.clone(), code: false, spaced })
+                spaced = false
+            }
+            spaced = true
+        }
+        // `split` gives one word more than there are spaces, so the last one had none after it.
+        spaced = part.ends_with(" ")
+    }
+    out
+}

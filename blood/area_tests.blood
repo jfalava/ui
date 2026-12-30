@@ -1,0 +1,199 @@
+namespace jfa_ui.area_tests
+
+enum Msg { Area { e: jfa_ui.AreaEvent }, Press, Escape }
+
+struct Demo {
+    area: jfa_ui.TextArea
+    disabled: bool = false
+    escaped: bool = false
+}
+
+// Ten characters fit a line: without a window every one is 7.8 points wide, and 100 leaves 80.
+// Three lines of 18 points are in view, and the first one's top is at 7.
+priv fn draw(s: Demo, mut v: ui.View<Msg>) {
+    let t = jfa_ui.Theme.dark()
+    v.col("root", ui.Box { h: .Fill }) { mut v =>
+        v.key(.Escape, ui.Mods {}, .Escape)
+        jfa_ui.text_area(mut v, "a", jfa_ui.InputSpec { label: "Brief", placeholder: "Say something", disabled: s.disabled }, s.area, 100.0, 68.0, t, |move e| .Area { e: move e })
+        jfa_ui.button(mut v, "next", "Next", jfa_ui.ButtonStyle {}, t, .Press)
+    }
+}
+
+priv fn on(mut s: Demo, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    match move msg {
+        .Area { e } => { let _ = s.area.apply(move e) }
+        .Press => ()
+        .Escape => { s.escaped = true }
+    }
+    cmds
+}
+
+struct Rig { w: ui.Scene<Msg>, sh: ui.FakeShell, app: Demo }
+
+priv fn field() -> ui.Id { ui.key("root").child("a").child("box").child("field") }
+
+priv fn Rig.open(text: str) -> Rig {
+    let w = ui.Scene.open<Msg>(2048, 300.0, 200.0)
+    w.prefer(.Instant)
+    let r = Rig { w, sh: ui.FakeShell {}, app: Demo { area: jfa_ui.TextArea.new(text.clone()) } }
+    r.step()
+    r.send(.Focus { id: field() })
+    r
+}
+priv fn Rig.step(mut r: Rig) { let _ = r.w.step_with(r.app, mut r.sh, ui.OutlineText {}, draw) }
+/// Draws again after the test changed the app's state itself.
+priv fn Rig.redraw(mut r: Rig) {
+    r.w.invalidate()
+    r.step()
+}
+priv fn Rig.send(mut r: Rig, ev: ui.Input) {
+    r.w.input_with(mut r.app, ev, draw, on)
+    r.step()
+}
+priv fn Rig.key(mut r: Rig, key: ui.KeyIn) { r.send(.Key { key }) }
+priv fn Rig.chord(mut r: Rig, key: ui.KeyIn, mods: ui.Mods) { r.send(.Key { key, mods }) }
+priv fn Rig.write(mut r: Rig, text: str) { r.send(.Commit { text: text.clone(), composed: false }) }
+priv fn Rig.click(mut r: Rig, x: f32, y: f32) {
+    r.send(.Move { x, y })
+    r.send(.Down { x, y })
+    r.send(.Up { x, y })
+}
+
+priv const CMD: ui.Mods = ui.Mods { cmd: true }
+priv const SHIFT: ui.Mods = ui.Mods { shift: true }
+
+test "typing, Return, Space and Backspace edit at the caret" {
+    let r = Rig.open("ab")
+    r.key(.Left)
+    r.write("é")
+    r.key(.Enter)
+    r.key(.Space)
+    assert r.app.area.text() == "aé\n b"
+    r.key(.Backspace)
+    r.key(.Backspace)
+    r.key(.Backspace)
+    assert r.app.area.text() == "ab"
+    r.key(.Delete)
+    assert r.app.area.text() == "a"
+}
+
+test "Up and Down go by the lines drawn and keep their column past a short one" {
+    // Drawn as "one two " / "three" / "x" / "four five".
+    let r = Rig.open("one two three\nx\nfour five")
+    r.chord(.Up, CMD)
+    for _ in 0..4 { r.key(.Right) }
+    r.key(.Down)
+    r.write("1")
+    assert r.app.area.text() == "one two thre1e\nx\nfour five"
+    r.key(.Down)
+    r.key(.Down)
+    r.write("2")
+    assert r.app.area.text() == "one two thre1e\nx\nfour 2five"
+    r.key(.Up)
+    r.key(.Up)
+    r.key(.Up)
+    r.key(.Up)
+    r.write("3")
+    assert r.app.area.text().starts_with("3one")
+}
+
+test "Home, End and Command with an arrow stay on the line drawn" {
+    let r = Rig.open("one two three")
+    r.key(.Home)
+    r.write("-")
+    assert r.app.area.text() == "one two -three"
+    r.key(.Up)
+    r.key(.End)
+    r.write("+")
+    assert r.app.area.text() == "one two+ -three"
+}
+
+test "a press puts the caret nearest, Shift and a drag select, two presses take a word" {
+    let r = Rig.open("one two three")
+    // The second line's top is at 25. Its third letter starts at 10 + 2 * 7.8 = 25.6.
+    r.click(27.0, 30.0)
+    r.write("|")
+    assert r.app.area.text() == "one two th|ree"
+    r.send(.Down { x: 10.0, y: 12.0 })
+    r.send(.Move { x: 34.0, y: 12.0 })
+    r.send(.Up { x: 34.0, y: 12.0 })
+    assert r.app.area.selected() == "one"
+    r.send(.Move { x: 60.0, y: 12.0 })
+    assert r.app.area.selected() == "one"
+    r.write("1")
+    assert r.app.area.text() == "1 two th|ree"
+    r.send(.Tick { now_ns: 2_000_000_000 })
+    r.click(30.0, 12.0)
+    r.click(30.0, 12.0)
+    assert r.app.area.selected() == "two"
+}
+
+test "undo takes back a word at a time and redo returns it" {
+    let r = Rig.open("")
+    for c in ["o", "n", "e", " ", "t", "w", "o"] { r.write(c) }
+    r.chord(.Char { ch: 'z' }, CMD)
+    assert r.app.area.text() == "one "
+    r.chord(.Char { ch: 'z' }, CMD)
+    assert r.app.area.text() == ""
+    r.chord(.Char { ch: 'z' }, ui.Mods { cmd: true, shift: true })
+    assert r.app.area.text() == "one "
+    r.chord(.Char { ch: 'z' }, ui.Mods { cmd: true, shift: true })
+    assert r.app.area.text() == "one two"
+}
+
+test "undo keeps apart what was typed in two places" {
+    let r = Rig.open("ab")
+    r.write("x")
+    r.chord(.Up, CMD)
+    r.write("y")
+    r.chord(.Char { ch: 'z' }, CMD)
+    assert r.app.area.text() == "abx"
+}
+
+test "the caret stays in view, and the wheel stops at both ends" {
+    let r = Rig.open("1\n2\n3\n4\n5\n6")
+    let last = field_lines().index(5)
+    let .Some(at) = r.w.rect_of(last) else { assert false; return }
+    assert at.y + at.h == 61.0
+    r.send(.Wheel { x: 50.0, y: 30.0, dy: -1000.0 })
+    let .Some(first) = r.w.rect_of(field_lines().index(0)) else { assert false; return }
+    assert first.y == 7.0
+    r.write("7")
+    assert r.app.area.text().ends_with("67") && r.w.rect_of(last) is .Some(_)
+}
+
+priv fn field_lines() -> ui.Id { ui.key("root").child("a").child("box").child("text").child("lines") }
+
+test "composing changes nothing until it is committed over the selection" {
+    let r = Rig.open("ab")
+    r.chord(.Left, SHIFT)
+    r.send(.Preedit { text: "´", cursor_start: 2, cursor_end: 2 })
+    assert r.app.area.text() == "ab"
+    r.send(.Commit { text: "á", composed: true })
+    assert r.app.area.text() == "aá"
+}
+
+test "Tab and Escape are the app's, and leaving stops typing" {
+    let r = Rig.open("ab")
+    r.key(.Escape)
+    assert r.app.escaped
+    r.key(.Tab)
+    assert r.w.focused() == ui.key("root").child("next")
+    r.write("c")
+    assert r.app.area.text() == "ab"
+    r.chord(.Tab, SHIFT)
+    r.write("c")
+    assert r.app.area.text() == "abc"
+}
+
+test "a screen reader hears the label and the text, and a disabled field takes nothing" {
+    let r = Rig.open("ab")
+    let said = r.w.a11y.speak(field())
+    assert said.contains("Brief") && said.contains("ab")
+    r.app.disabled = true
+    r.redraw()
+    r.click(20.0, 12.0)
+    r.write("c")
+    assert r.app.area.text() == "ab"
+    assert r.w.a11y.speak(field()).contains("dimmed")
+}

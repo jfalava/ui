@@ -70,8 +70,14 @@ pub fn line<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, s: str, role: Text
 /// `line`, set to a side: for a table column that is not on the left.
 pub fn line_aligned<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, s: str, role: Text, color: ui.Color, align: ui.TextAlign, t: Theme) {
     let font = role.font(t)
-    let st = v.style(ui.Style { font: ui.Font { align, ..font }, color: .Some(color) })
+    let st = v.style(ui.Style { font: ui.Font { align, ..font }, color: .Some(color), text_trim: .Cap })
     v.text_box(key, cased(role, s, t), .Fill, .Fixed(font.line_height), st)
+}
+
+/// One line as wide as its words, centred as `line` is so the two sit level in a row.
+fn word<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, s: str, role: Text, color: ui.Color, t: Theme) {
+    let font = role.font(t)
+    v.text_box(key, s, .Hug, .Fixed(font.line_height), v.style(ui.Style { font, color: .Some(color), text_trim: .Cap }))
 }
 
 /// A dot for a state, 8 points across. Say the state in words beside it: a screen reader skips it.

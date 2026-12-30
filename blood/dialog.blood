@@ -1,0 +1,75 @@
+/// Modal dialogs, drawn over the window.
+namespace jfa_ui
+
+pub struct DialogSpec {
+    pub title: str
+    /// Under the title, wrapping. None for `""`.
+    pub description: str = ""
+    pub width: f32 = 420.0
+}
+
+/// A dialog over the whole window. Draw it while it is open, last in a `v.stack` that fills the
+/// window, and it keeps the pointer, Tab and window shortcuts from everything behind. Escape, or a
+/// press outside, sends `close`. A body taller than the window scrolls. To start typing in a field
+/// of it, send `ui.Cmds.focus` that field's id when it opens.
+pub fn dialog<Msg: std.Storable + std.Clone>(mut v: ui.View<Msg>, key: str, spec: DialogSpec, t: Theme, move close: Msg, body: |mut ui.View<Msg>| -> ()) {
+    let scrim = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(ui.Color.srgb(0u8, 0u8, 0u8, if t.dark { 0.56 } else { 0.32 })) })
+    v.stack(key, ui.Box { h: .Fill, style: scrim }) { mut v =>
+        v.key(.Escape, ui.Mods {}, close.clone())
+        v.rect("backdrop", ui.Box { h: .Fill, style: v.style(ui.Style { bg: .Some(ui.Color.clear()) }) })
+        v.on_click(move close)
+        v.decorative()
+        v.col("middle", ui.Box { h: .Fill, justify: .Center, align: .Center }) { mut v =>
+            let panel = v.style(ui.Style {
+                overlay: true, blocks_input: true, bg: .Some(t.surface), border_w: 1.0, border: .Some(t.border)
+                radius: t.radius + 4.0, shadow_blur: 24.0, shadow_dy: 8.0, shadow_alpha: 0.3, clip_children: true
+            })
+            let room = std.num.max<f32>(120.0, v.height() - 48.0)
+            v.col("panel", ui.Box { w: .Fixed(std.num.min<f32>(spec.width, v.width() - 32.0)), max_h: room, style: panel }) { mut v =>
+                v.describe_dialog()
+                v.describe_label(spec.title)
+                v.scroll("scroll", ui.Box { max_h: room, gap: 14.0, pad: ui.Insets.all(20.0) }) { mut v =>
+                    v.col("words", ui.Box { gap: 6.0 }) { mut v =>
+                        text(mut v, "title", spec.title, .Heading, t)
+                        if spec.description != "" { text_in(mut v, "description", spec.description, .Body, t.muted, t) }
+                    }
+                    body(mut v)
+                }
+            }
+        }
+    }
+}
+
+/// A dialog's buttons, on its right.
+pub fn dialog_buttons<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, body: |mut ui.View<Msg>| -> ()) {
+    v.row(key, ui.Box { gap: 8.0, align: .Center, justify: .End }) { mut v => body(mut v) }
+}
+
+pub struct ConfirmSpec {
+    pub dialog: DialogSpec
+    /// The button that goes ahead, such as "Delete".
+    pub confirm: str
+    pub danger: bool = true
+    /// Words to type before `confirm` can be pressed, such as the name of what is deleted. None for
+    /// `""`.
+    pub typed: str = ""
+}
+
+/// A dialog that asks before something is done. `value` is what has been typed so far; keep it in the
+/// app and replace it with what `edit` is given. Without `typed` in the spec, neither is used.
+pub fn confirm_dialog<Msg: std.Storable + std.Clone>(
+    mut v: ui.View<Msg>, key: str, spec: ConfirmSpec, value: str, t: Theme, move close: Msg, move confirm: Msg, edit: |move str| -> Msg,
+) {
+    let cancel = close.clone()
+    let ready = spec.typed == "" || value == spec.typed
+    dialog(mut v, key, spec.dialog, t, move close) { mut v =>
+        if spec.typed != "" {
+            text_input(mut v, "typed", InputSpec { label: "Type ${spec.typed} to confirm", show_label: true }, value, t, edit)
+            if ready { v.key(.Enter, ui.Mods {}, confirm.clone()) }
+        }
+        dialog_buttons(mut v, "buttons") { mut v =>
+            button(mut v, "cancel", "Cancel", ButtonStyle {}, t, cancel.clone())
+            button(mut v, "confirm", spec.confirm, ButtonStyle { kind: if spec.danger { .Danger } else { .Contrast }, disabled: !ready }, t, confirm.clone())
+        }
+    }
+}

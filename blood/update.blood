@@ -1,0 +1,91 @@
+/// The update badge: a pill in the window's bottom right that offers a newer release, shows the
+/// update at work, and says how it went.
+namespace jfa_ui
+
+/// Where an update stands.
+@derive(Eq, Show)
+pub enum UpdateState {
+    /// A newer release, offered with Update.
+    Available { version: str }
+    /// Downloading: the part done from 0 to 1, or none while the size is not known.
+    Progress { done: Option<f32> }
+    /// Unpacking and replacing, which has no percentage.
+    Installing
+    /// Updated, offered with Relaunch.
+    Done { version: str }
+    /// It failed: Details says why, and Try again sends `Update`.
+    Failed
+}
+
+@derive(Copy, Eq, Show)
+pub enum UpdateAction { Update, Relaunch, Details, Close }
+
+pub struct UpdateBadge {
+    pub state: UpdateState
+    /// The app's name, which "clanka 0.7.0 is available" starts with.
+    pub app: str
+    /// Words in place of the state's own. None for `""`.
+    pub title: str = ""
+    /// Shown over the pill while the pointer is on one of its buttons. None for `""`.
+    pub help: str = ""
+    /// How far in from the window's right and bottom edges.
+    pub inset: f32 = 16.0
+}
+
+priv fn UpdateBadge.words(b: UpdateBadge) -> str {
+    if b.title != "" { return b.title.clone() }
+    match b.state {
+        .Available { version } => "${b.app} $version is available"
+        .Progress { done } => if done is .Some(d) && std.f32.is_finite(d) { "Downloading update ${percent(ui.clamp01(d))}" } else { "Downloading update…" }
+        .Installing => "Installing update…"
+        .Done { version } => "Updated to $version"
+        .Failed => "Update failed"
+    }
+}
+
+/// Draw it in a `v.stack` that fills the window, before any dialog. Only the pill takes the pointer.
+pub fn update_badge<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, badge: UpdateBadge, t: Theme, send: |UpdateAction| -> Msg) {
+    let words = badge.words()
+    let tone: Tone = match badge.state { .Done => .Success, .Failed => .Danger, _ => .Accent }
+    let working = badge.state is .Progress | .Installing
+    let ink = tone.ink(t)
+    let id = v.scope_id().child(key)
+    let over = v.style(ui.Style { overlay: true, blocks_input: false })
+    v.col(key, ui.Box { h: .Fill, gap: 6.0, align: .End, justify: .End, style: over, pad: ui.Insets.all(badge.inset) }) { mut v =>
+        if badge.help != "" && v.hover_within(id.child("pill")) {
+            let tip = v.style(ui.Style { bg: .Some(t.surface), border_w: 1.0, border: .Some(t.border), radius: t.radius, pad: ui.Insets.xy(8.0, 5.0) })
+            v.col("help", ui.Box { w: .Hug, max_w: 320.0, style: tip }) { mut v =>
+                v.decorative()
+                v.text("words", badge.help, v.style(Text.style(.Meta, t).with_color(t.text)))
+            }
+        }
+        let st = v.style(ui.Style {
+            bg: .Some(ui.Color.over_srgb(t.surface, ink, 0.06)), border_w: 1.0, border: .Some(ui.Color.over_srgb(t.surface, ink, 0.3))
+            corners: .Capsule, shadow_blur: 12.0, shadow_dy: 3.0, shadow_alpha: 0.2
+            pad: ui.Insets { left: 12.0, top: 0.0, right: if working { 14.0 } else { 5.0 }, bottom: 0.0 }
+        })
+        v.row("pill", ui.Box { w: .Hug, h: .Fixed(34.0), gap: 8.0, align: .Center, style: st }) { mut v =>
+            v.describe_label(words)
+            v.describe(0, badge.help)
+            v.describe_live_polite()
+            if working { spinner(mut v, "work", 14.0, ink) }
+            else {
+                v.system_symbol("icon", match badge.state { .Done => "checkmark.circle", .Failed => "xmark.circle", _ => "arrow.down.to.line" }, 16.0, 13.0, 1, .Color(ink))
+                v.decorative()
+            }
+            word(mut v, "title", words, .Strong, t.text, t)
+            v.decorative()
+            let go = ButtonStyle { kind: .Contrast, size: .Small }
+            match badge.state {
+                .Available => button(mut v, "update", "Update", go, t, send(.Update))
+                .Done => button(mut v, "relaunch", "Relaunch", go, t, send(.Relaunch))
+                .Failed => {
+                    button(mut v, "details", "Details", ButtonStyle { kind: .Ghost, size: .Small }, t, send(.Details))
+                    button(mut v, "update", "Try again", go, t, send(.Update))
+                }
+                _ => ()
+            }
+            if !working { icon_button(mut v, "close", "Dismiss", "xmark", ButtonStyle { kind: .Ghost, size: .Small }, t, send(.Close)) }
+        }
+    }
+}

@@ -3,14 +3,20 @@
 namespace jfa_ui.gallery
 
 @derive(Copy, Eq)
-enum Page { Basics, Table }
+enum Page { Basics, Table, Controls, Inputs, Flow, Select, Menu, Dialog, Confirm, Update }
 
-const PAGES: [Page; 2] = [.Basics, .Table]
-const NAMES: [str; 2] = ["Basics", "Table"]
+const PAGES: [Page; 10] = [.Basics, .Table, .Controls, .Inputs, .Flow, .Select, .Menu, .Dialog, .Confirm, .Update]
+const NAMES: [str; 10] = ["Basics", "Table", "Controls", "Inputs", "Flow", "Select", "Menu", "Dialog", "Confirm", "Update"]
 
-@derive(Copy)
 enum Msg {
     Nop
+    Toggle
+    Tab { i: u64 }
+    Text { s: str }
+    Area { i: u64, e: jfa_ui.AreaEvent }
+    Select { e: jfa_ui.PopupEvent }
+    Menu { e: jfa_ui.PopupEvent }
+    Update { a: jfa_ui.UpdateAction }
     Page { page: Page }
     Theme
     Pane { pane: jfa_ui.Pane }
@@ -25,19 +31,33 @@ struct State {
     table: jfa_ui.TableState = jfa_ui.TableState.new()
     selected: Option<u64> = .Some(2)
     sort: Option<jfa_ui.Sort> = .Some(jfa_ui.Sort { column: 1 })
+    on: bool = true
+    tab: u64 = 1
+    typed: str = ""
+    brief: jfa_ui.TextArea = jfa_ui.TextArea.new("")
+    notes: jfa_ui.TextArea
+    select: jfa_ui.Popup = jfa_ui.Popup {}
+    chosen: Option<u64> = .Some(1)
+    menu: jfa_ui.Popup = jfa_ui.Popup {}
     ticked: Set<u64> = Set.new<u64>()
 }
 
 fn draw(s: State, mut v: ui.View<Msg>) {
     let t = if s.light { jfa_ui.Theme.light() } else { jfa_ui.Theme.dark() }
-    jfa_ui.split_view(mut v, "split", s.pane, 8.0, t, |pane| .Pane { pane },
-        { mut v => sidebar(s, mut v, t) },
-        { mut v =>
-            match s.page {
-                .Basics => basics(s, mut v, t)
-                .Table => table(s, mut v, t)
-            }
-        })
+    v.stack("root", ui.Box { h: .Fill }) { mut v =>
+        jfa_ui.split_view(mut v, "split", s.pane, 8.0, t, |pane| .Pane { pane },
+            { mut v => sidebar(s, mut v, t) },
+            { mut v =>
+                match s.page {
+                    .Basics | .Dialog | .Confirm | .Update => basics(s, mut v, t)
+                    .Table => table(s, mut v, t)
+                    .Inputs => inputs(s, mut v, t)
+                    .Flow => flow(s, mut v, t)
+                    .Controls | .Select | .Menu => controls(s, mut v, t)
+                }
+            })
+        overlays(s, mut v, t)
+    }
 }
 
 fn sidebar(s: State, mut v: ui.View<Msg>, t: jfa_ui.Theme) {
@@ -114,9 +134,111 @@ fn table(s: State, mut v: ui.View<Msg>, t: jfa_ui.Theme) {
     }
 }
 
-fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+fn overlays(s: State, mut v: ui.View<Msg>, t: jfa_ui.Theme) {
+    match s.page {
+        .Update => {
+            let states: [jfa_ui.UpdateState; 6] = [.Available { version: "0.7.0" }, .Progress { done: .Some(0.996) }, .Progress { done: .None }, .Installing, .Done { version: "0.7.0" }, .Failed]
+            for i in 0..states.len() {
+                let inset = 24.0 + i.to_f32() * 44.0
+                jfa_ui.update_badge(mut v, "update$i", jfa_ui.UpdateBadge { state: states[i].clone(), app: "clanka", inset, help: "This will restart Hermes' gateway" }, t, |a| .Update { a })
+            }
+        }
+        .Dialog => jfa_ui.dialog(mut v, "dialog", jfa_ui.DialogSpec { title: "clanka is up to date", description: "0.6.2 is the latest release. This description is long enough that it has to wrap on to a second line." }, t, .Page { page: .Basics }) { mut v =>
+            jfa_ui.text_input(mut v, "name", jfa_ui.InputSpec { label: "Name", show_label: true, placeholder: "Something short" }, s.typed, t, |move s| .Text { s })
+            jfa_ui.dialog_buttons(mut v, "buttons") { mut v => jfa_ui.button(mut v, "ok", "OK", jfa_ui.ButtonStyle { kind: .Contrast }, t, .Page { page: .Basics }) }
+        }
+        .Confirm => jfa_ui.confirm_dialog(mut v, "confirm", jfa_ui.ConfirmSpec { dialog: jfa_ui.DialogSpec { title: "Delete hermes?", description: "Its memories go with it, and nothing brings them back." }, confirm: "Delete", typed: "hermes" }, s.typed, t, .Page { page: .Basics }, .Nop, |move s| .Text { s })
+        _ => ()
+    }
+}
+
+fn controls(s: State, mut v: ui.View<Msg>, t: jfa_ui.Theme) {
+    v.scroll("controls", ui.Box { h: .Fill, gap: 16.0, pad: ui.Insets.all(20.0) }) { mut v =>
+        jfa_ui.tabs(mut v, "tabs", ["Memories", "Soul", "Settings"], s.tab, t, |i| .Tab { i })
+        jfa_ui.segments(mut v, "segments", "Appearance", ["System", "Light", "Dark"], s.tab, t, |i| .Tab { i })
+        jfa_ui.settings_group(mut v, "group", "Toggles", t) { mut v =>
+            jfa_ui.settings_row(mut v, "a", jfa_ui.SettingsRow { title: "On" }, t) { mut v => jfa_ui.switch(mut v, "s", "On", jfa_ui.Toggle { on: s.on }, t, .Toggle) }
+            jfa_ui.settings_row(mut v, "b", jfa_ui.SettingsRow { title: "Off" }, t) { mut v => jfa_ui.switch(mut v, "s", "Off", jfa_ui.Toggle { on: !s.on }, t, .Toggle) }
+            jfa_ui.settings_row(mut v, "c", jfa_ui.SettingsRow { title: "Disabled" }, t) { mut v => jfa_ui.switch(mut v, "s", "Disabled", jfa_ui.Toggle { on: true, disabled: true }, t, .Nop) }
+            jfa_ui.settings_row(mut v, "d", jfa_ui.SettingsRow { title: "Model", description: "Its list opens over the rows under it" }, t) { mut v =>
+                v.col("w", ui.Box { w: .Fixed(180.0) }) { mut v =>
+                    jfa_ui.select(mut v, "select", "Model", ["Small", "Medium", "Large"], s.chosen, s.select, false, t, |e| .Select { e })
+                }
+            }
+            jfa_ui.settings_row(mut v, "e", jfa_ui.SettingsRow { title: "Actions" }, t) { mut v =>
+                jfa_ui.menu(mut v, "menu", "More", "ellipsis", [
+                    jfa_ui.MenuItem { label: "Rename" }, jfa_ui.MenuItem { label: "Export", disabled: true },
+                    jfa_ui.MenuItem { label: "Delete", danger: true, apart: true },
+                ], s.menu, 180.0, true, jfa_ui.ButtonStyle { kind: .Ghost }, t, |e| .Menu { e })
+            }
+        }
+        jfa_ui.checkbox(mut v, "c1", "Checked", .On, false, t, .Nop)
+        jfa_ui.checkbox(mut v, "c2", "Unchecked", .Off, false, t, .Nop)
+        jfa_ui.checkbox(mut v, "c3", "Some of them", .Mixed, false, t, .Nop)
+        jfa_ui.checkbox(mut v, "c4", "Disabled", .On, true, t, .Nop)
+        jfa_ui.progress(mut v, "progress", "Importing memories", 0.62, t)
+        v.row("busy", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+            jfa_ui.spinner(mut v, "spin", 14.0, t.muted)
+            jfa_ui.text(mut v, "words", "Checking for updates…", .Meta, t)
+        }
+        jfa_ui.kbd(mut v, "kbd", ["⇧", "⌘", "K"], t)
+    }
+}
+
+const NOTES: str = "Several lines wrap at the width the field is given, and Return starts another.\n\nThe text scrolls once there is more of it than fits: este párrafo lleva tildes, 日本語 and 👩‍👩‍👧 too, and a word longer than the field, https://example.com/a/very/long/path/without/any/space/to/break/at/in/the/whole/of/its/length, is broken where it must be."
+
+fn inputs(s: State, mut v: ui.View<Msg>, t: jfa_ui.Theme) {
+    v.scroll("inputs", ui.Box { h: .Fill, gap: 16.0, pad: ui.Insets.all(20.0) }) { mut v =>
+        jfa_ui.text_input(mut v, "a", jfa_ui.InputSpec { label: "Empty", show_label: true, placeholder: "A placeholder" }, s.typed, t, |move s| .Text { s })
+        jfa_ui.text_input(mut v, "b", jfa_ui.InputSpec { label: "Filled", show_label: true }, "What was typed", t, |move s| .Text { s })
+        jfa_ui.text_input(mut v, "c", jfa_ui.InputSpec { label: "Wrong", show_label: true, error: "A companion with this name exists." }, "hermes", t, |move s| .Text { s })
+        jfa_ui.text_area(mut v, "e", jfa_ui.InputSpec { label: "Several lines", show_label: true, placeholder: "What it should do, in a few lines" }, s.brief, 460.0, 68.0, t, |move e| .Area { i: 0, e: move e })
+        jfa_ui.text_area(mut v, "f", jfa_ui.InputSpec { label: "Filled, and wrong", show_label: true, error: "Too long by 12 words." }, s.notes, 460.0, 122.0, t, |move e| .Area { i: 1, e: move e })
+        jfa_ui.text_area(mut v, "g", jfa_ui.InputSpec { label: "Several lines, disabled", show_label: true, disabled: true }, s.brief, 460.0, 50.0, t, |move e| .Area { i: 0, e: move e })
+        jfa_ui.text_input(mut v, "d", jfa_ui.InputSpec { label: "Disabled", show_label: true, disabled: true }, "Not now", t, |move s| .Text { s })
+    }
+}
+
+const CHIPS: [str; 9] = ["preference", "fact", "decision", "person", "project", "place", "reminder", "reference", "something longer"]
+
+fn flow(s: State, mut v: ui.View<Msg>, t: jfa_ui.Theme) {
+    let width = v.width() - s.pane.width - 16.0 - 42.0
+    v.scroll("flow", ui.Box { h: .Fill, gap: 16.0, pad: ui.Insets.all(20.0) }) { mut v =>
+        jfa_ui.prose(mut v, "prose", "Run `clanka doctor --fix` to repair it, or open `~/.clanka/souls/hermes.md` yourself. Text with code between backticks still wraps at the width it is told, and (`punctuation`) stays beside its code. A lone ` is drawn.", width, t.text, t)
+        v.row("half", ui.Box { gap: 16.0 }) { mut v =>
+            v.col("w", ui.Box { w: .Fixed(260.0) }) { mut v => jfa_ui.prose(mut v, "narrow", "The same in a narrow column: `memory add` takes the text, then `--kind` and `--level`.", 260.0, t.muted, t) }
+        }
+        let widths: Vec<f32> = [jfa_ui.mark_width(mut v, c, t) for c in CHIPS]
+        v.col("w2", ui.Box { w: .Fixed(320.0) }) { mut v =>
+            jfa_ui.wrap(mut v, "wrap", 320.0, 6.0, widths) { mut v, i => jfa_ui.mark(mut v, "m$i", CHIPS[i], .Neutral, t) }
+        }
+        jfa_ui.disclosure(mut v, "open", "Details", s.on, t, .Toggle) { mut v => jfa_ui.text(mut v, "in", "What the line above hides.", .Body, t) }
+        jfa_ui.disclosure(mut v, "shut", "Closed", !s.on, t, .Toggle) { mut v => jfa_ui.text(mut v, "in", "What the line above hides.", .Body, t) }
+        jfa_ui.link(mut v, "link", "Read the release notes", t, .Nop)
+        jfa_ui.placeholder(mut v, "gap", "following the system's light or dark setting", t)
+        v.col("nav", ui.Box { w: .Fixed(240.0), gap: 2.0 }) { mut v =>
+            jfa_ui.section_header(mut v, "head", "Companions", true, t, .Nop) { mut v => jfa_ui.icon_button(mut v, "add", "New companion", "plus", jfa_ui.ButtonStyle { kind: .Ghost, size: .Small }, t, .Nop) }
+            jfa_ui.nav_row(mut v, "a", jfa_ui.NavRow { title: "Overview", symbol: "house" }, t, .Nop)
+            jfa_ui.nav_row(mut v, "b", jfa_ui.NavRow { title: "Memories", symbol: "tray.full", detail: "1,204", selected: true }, t, .Nop)
+            jfa_ui.nav_row(mut v, "c", jfa_ui.NavRow { title: "hermes", symbol: "person", subtitle: "on this Mac, seen a minute ago", badge: "3 issues", badge_tone: .Warning }, t, .Nop)
+            jfa_ui.section_header(mut v, "head2", "Tools", false, t, .Nop) { _ => }
+        }
+    }
+}
+
+fn on(mut s: State, move msg: Msg, mut _cmds: ui.Cmds<Msg>) {
     match move msg {
         .Nop => ()
+        .Toggle => { s.on = !s.on }
+        .Tab { i } => { s.tab = i }
+        .Area { i, e } => { let _ = if i == 0 { s.brief.apply(move e) } else { s.notes.apply(move e) } }
+        .Text { s: typed } => { s.typed = move typed }
+        .Select { e } => {
+            s.select = e.state
+            if e.picked is .Some { s.chosen = e.picked }
+        }
+        .Menu { e } => { s.menu = e.state }
+        .Update { a } => { if a is .Close { s.page = .Basics } }
         .Page { page } => { s.page = page }
         .Theme => { s.light = !s.light }
         .Pane { pane } => { s.pane = pane }
@@ -130,15 +252,22 @@ fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
             }
         }
     }
-    cmds
 }
 
 pub fn main() -> u8 {
     provide { ui.WindowHost, std.sys.Host } {
-        let s = State { light: std.sys.Env.var("GALLERY_THEME") == .Some("light") }
+        let s = State { light: std.sys.Env.var("GALLERY_THEME") == .Some("light"), notes: jfa_ui.TextArea.new(NOTES.clone()) }
         if std.sys.Env.var("GALLERY_PAGE") is .Some(name) {
             for i in 0..PAGES.len() { if NAMES[i] == name { s.page = PAGES[i] } }
         }
-        ui.run("jfa_ui", 860.0, 860.0, s, draw, on)
+        if s.page is .Select { s.select = jfa_ui.Popup { open: true, at: .Some(2) } }
+        if s.page is .Menu { s.menu = jfa_ui.Popup { open: true, at: .Some(0), up: true } }
+        let r = ui.app.Runner.open<ui.app.Main, Msg>()
+        defer r.close()
+        while r.next(mut s, { _, mut sh => sh.window(ui.app.MAIN, "jfa_ui", 860.0, 860.0) }, { _, s, mut v => draw(s, mut v) }, on) {
+            let _ = s.brief.sync(mut r, ui.app.MAIN)
+            let _ = s.notes.sync(mut r, ui.app.MAIN)
+        }
+        0
     }
 }

@@ -1,0 +1,59 @@
+/// Fields to type in.
+namespace jfa_ui
+
+pub struct InputSpec {
+    /// What the field is for. A screen reader always says it; `show_label` draws it above.
+    pub label: str
+    pub show_label: bool = false
+    /// Drawn while the field is empty.
+    pub placeholder: str = ""
+    pub disabled: bool = false
+    /// Drawn under the field in the danger ink, with the border. None for `""`.
+    pub error: str = ""
+}
+
+/// The label above, the error under and, between them, the field `body` draws.
+priv fn field_frame<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, spec: InputSpec, t: Theme, body: |mut ui.View<Msg>| -> ()) {
+    v.col(key, ui.Box { gap: 6.0 }) { mut v =>
+        if spec.show_label {
+            text(mut v, "label", spec.label, .Strong, t)
+            v.decorative()
+        }
+        body(mut v)
+        if spec.error != "" {
+            text_in(mut v, "error", spec.error, .Meta, t.danger, t)
+            v.describe_live_polite()
+        }
+    }
+}
+
+priv fn field_style(spec: InputSpec, pad: ui.Insets, t: Theme) -> ui.Style {
+    ui.Style {
+        bg: .Some(t.page), border_w: 1.0, border: .Some(if spec.error != "" { t.danger } else { t.border })
+        radius: t.radius, pad, color: .Some(t.text), caret_ink: .Some(t.text), font: input_font(t)
+        opacity: if spec.disabled { 0.45 } else { 1.0 }
+    }
+}
+
+priv fn input_font(t: Theme) -> ui.Font { ui.Font { line_height: 18.0, trim_line_height: false, ..ui.Font.sized(13.0, t.faces.input) } }
+
+/// One line to type in. `send` is given the whole text after each change; keep it in the app and pass
+/// it back as `value`. The field's id is `key`'s child `"field"`.
+pub fn text_input<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, spec: InputSpec, value: str, t: Theme, send: |move str| -> Msg) {
+    field_frame(mut v, key, spec, t) { mut v =>
+        let st = field_style(spec, ui.Insets.xy(10.0, 0.0), t)
+        if spec.disabled {
+            v.row("field", ui.Box { h: .Fixed(30.0), align: .Center, style: v.style(st) }) { mut v =>
+                v.describe(ui.DISABLED, value)
+                v.describe_label(spec.label)
+                line(mut v, "value", if value == "" { spec.placeholder } else { value }, .Body, if value == "" { t.muted } else { t.text }, t)
+                v.decorative()
+            }
+        } else {
+            // The toolkit draws a field's label as its placeholder, so the label is said separately.
+            let ink = if value == "" { t.muted } else { t.text }
+            v.field("field", spec.placeholder, value, ui.FieldSpec { h: .Fixed(30.0), style: v.style(st.with_color(ink)) }, send)
+            v.describe_label(spec.label)
+        }
+    }
+}
