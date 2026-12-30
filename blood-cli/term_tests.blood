@@ -1,0 +1,204 @@
+namespace jfa_cli
+
+/// A terminal kept in memory, with nothing in its environment and no fonts.
+priv bundle Bench = { std.sys.Clock.Test, std.sys.Env.Test, std.sys.MemFs, std.sys.Stdio.Capture, std.sys.Tty.Live, Cleanup.None }
+
+priv fn on_terminal() -> Term needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.Stdio.CaptureControl, std.sys.Tty } {
+    std.sys.Stdio.Capture.set_tty(true)
+    Term.open("clanka", "CLANKA_PROGRAM_STATUS", .Auto)
+}
+
+/// What stderr was sent since the last call.
+priv fn sent() -> str needs { std.sys.Stdio.CaptureControl } {
+    let text = std.sys.Stdio.Capture.stderr_text() ?? "not UTF-8"
+    std.sys.Stdio.Capture.clear_stderr()
+    text
+}
+
+// The base64 in these tests was made with `printf '%s' … | base64`, not by this code.
+
+test "a run reports each step and how it ended" {
+    provide { Bench } {
+        let t = on_terminal()
+        t.phase("Re-reading memories")
+        assert sent() == "\x1b]2;clanka: Re-reading memories\x1b\\\x1b]7501;state=working:app=clanka:title=Y2xhbmthOiBSZS1yZWFkaW5nIG1lbW9yaWVz:msg=UmUtcmVhZGluZyBtZW1vcmllcw==\x1b\\"
+        // 40 of 120 is 33.3%: the percentage is floored, in the title too.
+        t.progress(40, 120)
+        t.count("model call")
+        t.tick()
+        t.tick()
+        let _ = sent()
+        t.tick()
+        assert sent() == "\x1b]2;clanka: Re-reading memories 33%\x1b\\\x1b]7501;state=working:app=clanka:title=Y2xhbmthOiBSZS1yZWFkaW5nIG1lbW9yaWVzIDMzJQ==:msg=bW9kZWwgY2FsbCAz:progress=33\x1b\\"
+        // A request waiting on a retry shows over the detail, which comes back.
+        t.retrying("HTTP 529; trying again in 2.0s")
+        assert sent().contains(":msg=SFRUUCA1Mjk7IHRyeWluZyBhZ2FpbiBpbiAyLjBz:")
+        t.retrying("")
+        assert sent().contains(":msg=bW9kZWwgY2FsbCAz:")
+        // More than the whole is the whole, and a repeat is not sent twice.
+        t.progress(500, 120)
+        assert sent().ends_with(":progress=100\x1b\\")
+        t.progress(120, 120)
+        t.detail("model call 3")
+        assert sent() == ""
+        // A finished run carries no percentage, gives the title back, and nothing follows it.
+        t.summary("12 memories re-read")
+        t.close(.Done)
+        assert sent() == "\x1b]7501;state=done:app=clanka:title=Y2xhbmthOiBEb25l:msg=MTIgbWVtb3JpZXMgcmUtcmVhZA==\x1b\\\x1b]2;\x1b\\"
+        t.phase("More")
+        t.progress(1, 2)
+        t.child("reflect", .Working, "Reflecting", "")
+        t.close(.Error("late"))
+        assert sent() == ""
+    }
+}
+
+test "nothing is reported before the first step" {
+    provide { Bench } {
+        let t = on_terminal()
+        t.progress(1, 2)
+        t.detail("round 1")
+        t.count("model call")
+        t.tick()
+        t.retrying("HTTP 503")
+        t.child("reflect", .Working, "Reflecting", "turns 1–2")
+        t.clear("reflect")
+        t.summary("Created Nova")
+        t.close(.Error("no such file"))
+        assert sent() == ""
+    }
+}
+
+test "a run ends as failed with what went wrong, or as stopped" {
+    provide { Bench } {
+        let t = on_terminal()
+        t.phase("Downloading model.onnx")
+        t.close(.Error("HTTP 404\nnot found"))
+        assert sent().ends_with("\x1b]7501;state=error:app=clanka:title=Y2xhbmthOiBGYWlsZWQ=:msg=SFRUUCA0MDQgbm90IGZvdW5k\x1b\\\x1b]2;\x1b\\")
+        let chat = on_terminal()
+        chat.report(.Idle, "Chatting with Nova", "")
+        chat.close(.Idle)
+        assert sent().ends_with("\x1b]7501;state=idle:app=clanka:title=Y2xhbmthOiBTdG9wcGVk:msg=U3RvcHBlZA==\x1b\\\x1b]2;\x1b\\")
+    }
+}
+
+test "a new step drops the wait and the amount of the one before; the same step keeps them" {
+    provide { Bench } {
+        let t = on_terminal()
+        t.phase("Asking the model")
+        t.progress(1, 4)
+        t.retrying("HTTP 529; trying again in 2.0s")
+        let waiting = sent()
+        t.phase("Asking the model")
+        // Nothing changed, so nothing is said.
+        assert waiting.contains(":progress=25") && sent() == ""
+        // Q29tcGFjdGluZyB0aGUgZGF0YWJhc2U= is "Compacting the database".
+        t.phase("Compacting the database")
+        assert sent().ends_with(":msg=Q29tcGFjdGluZyB0aGUgZGF0YWJhc2U=\x1b\\")
+    }
+}
+
+test "a child record is reported beside the run and cleared" {
+    provide { Bench } {
+        let t = on_terminal()
+        t.report(.Idle, "Chatting with Nova", "")
+        let _ = sent()
+        t.child("reflect", .Working, "Reflecting", "Turns 3–4")
+        assert sent() == "\x1b]7501;state=working:id=reflect:app=clanka:title=UmVmbGVjdGluZw==:msg=VHVybnMgM+KAkzQ=\x1b\\"
+        t.clear("reflect")
+        assert sent() == "\x1b]7501;state=clear:id=reflect\x1b\\"
+        // A record under another: up to 8 names of up to 32 characters.
+        t.clear("1/2/3/4/5/6/7/reflect_turn-3.a+bcdefghijklmnop")
+        assert sent() == "\x1b]7501;state=clear:id=1/2/3/4/5/6/7/reflect_turn-3.a+bcdefghijklmnop\x1b\\"
+        // The id goes out as it is, so one that could end the sequence or add a pair to it is not
+        // sent, nor one a terminal would ignore.
+        for id in ["", "two words", "a:state=error", "a\x1b\\\x1b]2;owned", "a//b", "/a", "é", "1/2/3/4/5/6/7/8/9", "abcdefghijklmnopqrstuvwxyz1234567"] {
+            t.child(id, .Working, "Reflecting", "Turns 3–4")
+            t.clear(id)
+            assert sent() == ""
+        }
+    }
+}
+
+test "a long title is cut on a character, with room left for the percentage" {
+    provide { Bench } {
+        let t = on_terminal()
+        let label = ""
+        for _ in 0..150 { label.push("é") }
+        t.phase(label)
+        let _ = sent()
+        t.progress(1, 2)
+        // 192 bytes less " 50%" is 188: "clanka: " and 90 two-byte letters.
+        let title = "clanka: ${label[..180]} 50%"
+        assert sent().starts_with("\x1b]2;$title\x1b\\")
+    }
+}
+
+test "text from a model cannot carry terminal commands" {
+    assert plain("  HTTP 500:\n\x1b]2;owned\x07\tbody \u{202e}reversed\u{2069} \u{9c}end ", 2048) == "HTTP 500: ]2;owned body reversed end"
+    // 2 bytes a letter: a cut at 5 bytes keeps two whole letters, not half of the third.
+    assert plain("ééé", 5) == "éé"
+    assert plain("a b", 2) == "a"
+    // White space beyond ASCII collapses as well, and so does a byte order mark.
+    assert plain("\u{feff}a\u{feff}b\u{3000}\u{2028}c", 2048) == "a b c"
+}
+
+test "reports need a terminal, and the program's variable turns them off" {
+    provide { Bench } {
+        for (term, setting, wanted) in [("xterm-ghostty", "", true), ("", "1", true), ("dumb", "", false), ("xterm-ghostty", "0", false)].to_vec() {
+            std.sys.Env.Test.set("TERM", term)
+            std.sys.Env.Test.set("CLANKA_PROGRAM_STATUS", setting)
+            let t = on_terminal()
+            assert t.reports == wanted
+        }
+        std.sys.Env.Test.set("TERM", "xterm-ghostty")
+        std.sys.Env.Test.set("CLANKA_PROGRAM_STATUS", "")
+        std.sys.Stdio.Capture.set_tty(false)
+        let piped = Term.open("clanka", "CLANKA_PROGRAM_STATUS", .Auto)
+        piped.phase("Re-reading memories")
+        piped.warning("Slow")
+        piped.error("no\nway")
+        piped.note("Later")
+        piped.success("Saved")
+        // For the agents and logs that read it: words or ASCII, no color, no reports.
+        assert sent() == "warning: Slow\nError: no\nway\n  - Later\n" && std.sys.Stdio.Capture.stdout_text()? == "+ Saved\n"
+    }
+}
+
+test "lines are marked and colored on a terminal, unless NO_COLOR is set" {
+    provide { Bench } {
+        let t = on_terminal()
+        t.success("Saved")
+        t.error("no\nway")
+        assert std.sys.Stdio.Capture.stdout_text()? == "\x1b[32m✓\x1b[0m Saved\n" && sent() == "  \x1b[31m✗\x1b[0m no\n    way\n"
+        std.sys.Env.Test.set("NO_COLOR", "1")
+        let bare = on_terminal()
+        bare.error("no")
+        assert sent() == "  ✗ no\n"
+        std.sys.Env.Test.set("NO_COLOR", "")
+        assert on_terminal().err.color
+    }
+}
+
+/// A terminal that went away.
+priv layer Gone: std.sys.Stdio needs { std.sys.Stdio } {
+    fn write_out(bytes: [u8]) fails { std.sys.IoError } { fail std.sys.io_of(std.os.EPIPE, "<stdout>") }
+    fn write_err_bytes(bytes: [u8]) fails { std.sys.IoError } { fail std.sys.io_of(std.os.EPIPE, "<stderr>") }
+    fn write_out_no_sigpipe(bytes: [u8]) fails { std.sys.IoError } { fail std.sys.io_of(std.os.EPIPE, "<stdout>") }
+    fn write_err_bytes_no_sigpipe(bytes: [u8]) fails { std.sys.IoError } { fail std.sys.io_of(std.os.EPIPE, "<stderr>") }
+    ..
+}
+
+test "a terminal that went away ends the reports without failing the program" {
+    provide { Bench } {
+        let t = on_terminal()
+        provide { Gone } {
+            assert t.reports
+            t.print("one")
+            t.phase("Re-reading memories")
+            assert !t.reports
+            t.close(.Done)
+        }
+        assert sent() == ""
+    }
+}

@@ -1,0 +1,147 @@
+/// Program status over OSC 7501 revision 0.4
+/// (<https://www.superlogical.com/rex/docs/build/program-status>): what the program is doing, for
+/// a terminal that shows it, such as Rex on its tabs. A terminal that doesn't know the sequence
+/// ignores it.
+namespace jfa_cli
+
+/// Most bytes of a decoded title and message a terminal accepts; a longer one loses the report.
+const TITLE_LIMIT: u64 = 192
+const MSG_LIMIT: u64 = 2048
+
+@derive(Copy, Eq, Show)
+pub enum State {
+    /// At rest, waiting for the user.
+    Idle
+    Working
+    /// A result is ready that the user may not have seen.
+    Done
+    Error
+}
+
+priv fn state_name(s: State) -> str {
+    match s {
+        .Idle => "idle"
+        .Working => "working"
+        .Done => "done"
+        .Error => "error"
+    }
+}
+
+/// How a run ended.
+pub enum Outcome {
+    /// With `Term.summary` as its message, if one was given.
+    Done
+    /// Interrupted or left: nothing for the user to look at.
+    Idle
+    /// With what went wrong.
+    Error(str)
+}
+
+/// How far a step is: `done` of `total`, things or bytes. A `total` of 0 means there is no telling.
+@derive(Copy, Eq, Show)
+pub struct Amount {
+    pub done: u64
+    pub total: u64
+    pub bytes: bool = false
+}
+
+/// Floored, so 100 is said only of the whole.
+pub fn Amount.percent(a: Amount) -> Option<u64> {
+    if a.total == 0 { return .None }
+    if a.done >= a.total { return .Some(100) }
+    // One digit at a time: `done * 100` overflows past 184 PB, which a server can claim to send.
+    let (tens, rest) = tenth(a.done, a.total)
+    let (ones, _) = tenth(rest, a.total)
+    .Some(tens * 10 + ones)
+}
+
+/// `part * 10 / whole` and what is left of it, for a `part` below `whole`.
+priv fn tenth(part: u64, whole: u64) -> (u64, u64) {
+    let digit: u64 = 0
+    let left: u64 = 0
+    for _ in 0..10 {
+        // `left + part` without passing `whole`.
+        if left >= whole - part {
+            left = left - (whole - part)
+            digit += 1
+        } else {
+            left += part
+        }
+    }
+    (digit, left)
+}
+
+/// ` · 40/120 · 33%`, after a step's name; empty when there is nothing to say.
+priv fn how_far(amount: Option<Amount>) -> str {
+    let .Some(a) = amount else { return "" }
+    let done = if a.total > 0 { std.num.min(a.done, a.total) } else { a.done }
+    let percent = a.percent()
+    if !a.bytes {
+        // A count of no known total says nothing the row doesn't.
+        let .Some(p) = percent else { return "" }
+        return " · $done/${a.total} · $p%"
+    }
+    // The unit is the whole file's, not what has arrived of it.
+    let mega = std.num.max(done, a.total) >= 1_000_000
+    let unit = if mega { "MB" } else { "kB" }
+    let size: f64 = if mega { 1e6 } else { 1e3 }
+    let had = std.text.fmt_f64_fixed_ties_even(done.to_f64() / size, 1)
+    let .Some(p) = percent else { return " · $had $unit" }
+    " · $had/${std.text.fmt_f64_fixed_ties_even(a.total.to_f64() / size, 1)} $unit · $p%"
+}
+
+/// `raw` as one line a terminal accepts: control characters and the bidi overrides become spaces
+/// (a model's or a provider's text must not carry terminal commands), runs of space collapse, and
+/// it stops at the last whole character within `limit` bytes.
+pub fn plain(raw: str, limit: u64) -> str {
+    let s = ""
+    let gap = false
+    for c in raw.chars() {
+        let control = c < 0x20 || (c >= 0x7f && c <= 0x9f)
+        let bidi = (c >= 0x202a && c <= 0x202e) || (c >= 0x2066 && c <= 0x2069) || c == 0xfeff
+        if control || bidi || std.text.is_whitespace(c) {
+            gap = true
+            continue
+        }
+        if gap && !s.is_empty() { s.push(" ") }
+        gap = false
+        s.push_char(c)
+    }
+    std.text.trim_end(s[..s.floor_char_boundary(std.num.min(limit, s.len()))])
+}
+
+/// One report. `id` is empty for the run itself.
+priv fn record(app: str, state: State, id: str, title: str, msg: str, percent: Option<u64>) -> str {
+    let s = "\x1b]7501;state=${state_name(state)}"
+    if !id.is_empty() { s.push(":id=$id") }
+    s.push(":app=$app:title=${std.enc.base64_str(title, .Standard)}")
+    if !msg.is_empty() { s.push(":msg=${std.enc.base64_str(msg, .Standard)}") }
+    if percent is .Some(p) { s.push(":progress=$p") }
+    s.push("\x1b\\")
+    s
+}
+
+/// The window title. An empty one gives it back to the terminal.
+priv fn window_title(title: str) -> str { "\x1b]2;$title\x1b\\" }
+
+/// Whether `name` is an OSC 7501 `app` or one part of an `id`: `[A-Za-z0-9_.+-]{1,32}`.
+priv fn valid_name(name: str) -> bool {
+    if name.is_empty() || name.len() > 32 { return false }
+    for c in name.chars() {
+        let letter = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+        let digit = c >= '0' && c <= '9'
+        if !(letter || digit || c == '_' || c == '.' || c == '+' || c == '-') { return false }
+    }
+    true
+}
+
+/// Whether `id` names a record: up to 8 names joined by `/`, in 128 bytes. It goes into the
+/// sequence as it is, so anything else could end the sequence or add a pair to it.
+priv fn valid_id(id: str) -> bool {
+    let names = id.split("/")
+    if id.len() > 128 || names.len() > 8 { return false }
+    for name in names {
+        if !valid_name(name) { return false }
+    }
+    true
+}

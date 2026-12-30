@@ -1,5 +1,5 @@
 {
-  "$comment": "What @jfalava/ui-effect-cli's makeUi and jfalava-ui-clap's style::Ui write, read by test/lines.test.ts and clap/tests/parity.rs. Written by hand from the formats, not by either implementation. A case without colour compares the whole string; one with colour compares runs of text and the styles on them, so each side may end a style its own way. Styles are sorted.",
+  "$comment": "What @jfalava/ui-effect-cli's makeUi, jfalava-ui-clap's style::Ui and jfa_cli's Ui write, read by test/lines.test.ts, clap/tests/parity.rs and blood-cli/parity_tests.blood. Written by hand from the formats, not by any implementation. A case without colour compares the whole string; one with colour compares runs of text and the styles on them, so each side may end a style its own way. Styles are sorted.",
   "cases": [
     {
       "set": "ascii",

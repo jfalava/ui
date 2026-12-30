@@ -1,0 +1,32 @@
+/// What one stream gets beyond the plain line, and the colors it is drawn in: the 16 ANSI ones,
+/// so the terminal's theme decides the shades.
+namespace jfa_cli
+
+pub const BOLD: str = "1"
+pub const DIM: str = "2"
+pub const RED: str = "31"
+pub const GREEN: str = "32"
+pub const YELLOW: str = "33"
+pub const BLUE: str = "34"
+pub const CYAN: str = "36"
+
+/// Both false is a pipe: plain lines.
+@derive(Copy, Eq, Show)
+pub struct Paint {
+    /// Marks before lines: the stream is a terminal that draws them.
+    pub marks: bool = false
+    /// Colors as well: `NO_COLOR` isn't set.
+    pub color: bool = false
+}
+
+/// For a stream, from whether it is a terminal, `TERM` and `NO_COLOR`.
+pub fn Paint.of(terminal: bool, term: str, no_color: str) -> Paint {
+    let marks = terminal && term != "dumb"
+    // https://no-color.org: set and not empty, whatever it holds.
+    Paint { marks, color: marks && no_color.is_empty() }
+}
+
+/// `text` in the style `code` names, such as `GREEN` or `"1;31"`, or as it is without color.
+pub fn Paint.with(p: Paint, code: str, text: str) -> str {
+    if p.color { "\x1b[${code}m$text\x1b[0m" } else { text.clone() }
+}

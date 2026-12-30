@@ -1,0 +1,268 @@
+/// A run's output: lines on stdout and stderr, what the terminal is told the program is doing
+/// (`status.blood`), and a live row that shows a person the same.
+namespace jfa_cli
+
+/// What `Term` runs on. A program that names steps also needs `Cleanup`, for `watch` and
+/// `close`, and `std.tasks.PoolTasks` for `watch`.
+pub bundle Machine = { std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.Tty }
+
+/// The step a run is on.
+priv struct Step {
+    state: State = .Idle
+    label: str = ""
+    amount: Option<Amount> = .None
+    detail: str = ""
+    /// Shown instead of the detail while a request waits to be retried.
+    retry: str = ""
+    /// What this step counts, and how many so far.
+    noun: str = ""
+    counted: u64 = 0
+    began: u64 = 0
+}
+
+pub struct Term {
+    pub out: Paint = Paint {}
+    pub err: Paint = Paint {}
+    /// Whether reports go to the terminal. A write that fails ends them.
+    pub reports: bool = false
+    /// OSC 7501's `app` and the window title's prefix.
+    priv app: str = ""
+    priv glyphs: Sought = .Known(.Ascii)
+    /// The terminal's width when the run began; 0 is unknown.
+    priv cols: u64 = 0
+    priv step: Step = Step {}
+    /// A step was named, and the run isn't closed.
+    priv begun: bool = false
+    priv closed: bool = false
+    /// `watch` is drawing the row.
+    priv watched: bool = false
+    /// The step has printed, or is about to: its row stays away.
+    priv quieted: bool = false
+    /// The row is on the screen, with the cursor at its start.
+    priv drawn: bool = false
+    priv said: str = ""
+    priv last: str = ""
+}
+
+/// This process's output, as `app`: 1 to 32 of `[A-Za-z0-9_.+-]`, or it traps. The environment
+/// variable `opt_out`, such as `CLANKA_PROGRAM_STATUS`, turns the reports off at `0`.
+pub fn Term.open(app: str, opt_out: str, setting: GlyphSetting) -> Term needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.Tty } {
+    assert valid_name(app)
+    let term = variable("TERM")
+    let no_color = variable("NO_COLOR")
+    let err = Paint.of(std.sys.Stdio.is_tty(2), term, no_color)
+    Term {
+        out: Paint.of(std.sys.Stdio.is_tty(1), term, no_color)
+        err
+        reports: err.marks && variable(opt_out) != "0"
+        app: app.clone()
+        glyphs: sought(setting)
+        cols: if err.marks { width() } else { 0 }
+    }
+}
+
+/// The terminal's width in cells, or 0. `Tty` answers only for a descriptor it is lent, and the
+/// standard ones can't be, so this opens the terminal by its name.
+priv fn width() -> u64 needs { std.sys.Fs, std.sys.Tty } {
+    try {
+        let tty = std.sys.Fs.open("/dev/tty", .Read)?
+        defer std.sys.Fs.close_quiet(move tty)
+        std.sys.Tty.winsize(tty)?.cols.to_u64()
+    } catch {
+        std.sys.IoError { .. } => 0
+    }
+}
+
+/// The set a terminal is drawn in. Looked up once, and only when something is about to be marked:
+/// it may go through the font directories.
+priv fn set_of(mut t: Term) -> GlyphSet needs { std.sys.Fs } {
+    let set = found(t.glyphs)
+    t.glyphs = .Known(set)
+    set
+}
+
+/// Lines for stdout: in ASCII where it is piped, for the agents and logs that read it.
+pub fn Term.ui_out(mut t: Term) -> Ui needs { std.sys.Fs } { ui_for(mut t, t.out) }
+
+/// Lines for stderr.
+pub fn Term.ui_err(mut t: Term) -> Ui needs { std.sys.Fs } { ui_for(mut t, t.err) }
+
+priv fn ui_for(mut t: Term, paint: Paint) -> Ui needs { std.sys.Fs } {
+    let set = if paint.marks { set_of(mut t) } else { GlyphSet.Ascii }
+    Ui { glyphs: set.glyphs(), paint }
+}
+
+/// A line on stdout, above the row if one is up.
+pub fn Term.print(mut t: Term, line: str) needs { std.sys.Clock, std.sys.Fs, std.sys.Stdio } {
+    let up = lift(mut t)
+    write_out("$line\n")
+    if up { draw(mut t) }
+}
+
+/// A line on stderr, above the row if one is up.
+pub fn Term.log(mut t: Term, line: str) needs { std.sys.Clock, std.sys.Fs, std.sys.Stdio } {
+    let up = lift(mut t)
+    let _ = write_err("$line\n")
+    if up { draw(mut t) }
+}
+
+/// Text on stdout as it is, with no line end. The row stays away until the next step.
+pub fn Term.put(mut t: Term, text: str) needs { std.sys.Stdio } {
+    t.quiet()
+    write_out(text)
+}
+
+/// A prompt on stderr, for the program to read its answer after. The row stays away until the
+/// next step.
+pub fn Term.prompt(mut t: Term, text: str) needs { std.sys.Stdio } {
+    t.quiet()
+    let _ = write_err(t.err.with(BOLD, text))
+}
+
+/// `✓ message` on stdout: what a command did.
+pub fn Term.success(mut t: Term, message: str) needs { std.sys.Clock, std.sys.Fs, std.sys.Stdio } { t.print(t.ui_out().success(message)) }
+
+/// Status lines on stderr, as `Ui` writes them.
+pub fn Term.info(mut t: Term, message: str) needs { std.sys.Clock, std.sys.Fs, std.sys.Stdio } { t.log(t.ui_err().info(message)) }
+pub fn Term.note(mut t: Term, message: str) needs { std.sys.Clock, std.sys.Fs, std.sys.Stdio } { t.log(t.ui_err().note(message)) }
+pub fn Term.warning(mut t: Term, message: str) needs { std.sys.Clock, std.sys.Fs, std.sys.Stdio } { t.log(t.ui_err().warning(message)) }
+pub fn Term.error(mut t: Term, message: str) needs { std.sys.Clock, std.sys.Fs, std.sys.Stdio } { t.log(t.ui_err().error(message)) }
+pub fn Term.failed(mut t: Term, title: str) needs { std.sys.Clock, std.sys.Fs, std.sys.Stdio } { t.log(t.ui_err().failed(title)) }
+pub fn Term.hint(mut t: Term, text: str) needs { std.sys.Clock, std.sys.Fs, std.sys.Stdio } { t.log(t.ui_err().hint(text)) }
+
+// A reader that went away, as `head` does after its lines, is not this program's failure.
+priv fn write_out(text: str) needs { std.sys.Stdio } {
+    std.sys.Stdio.write_out_no_sigpipe(text) ?? ()
+}
+
+/// Whether it was written.
+priv fn write_err(text: str) -> bool needs { std.sys.Stdio } {
+    (try std.sys.Stdio.write_err_bytes_no_sigpipe(text)) is .Ok(_)
+}
+
+/// Starts a step: `working` under `label`, with no amount or detail yet.
+pub fn Term.phase(mut t: Term, label: str) needs { std.sys.Clock, std.sys.Stdio } { t.report(.Working, label, "") }
+
+/// The run's state, its label and a line of detail, which may be empty. The first call is what
+/// turns reporting on: a command that answers at once stays silent.
+pub fn Term.report(mut t: Term, state: State, label: str, detail: str) needs { std.sys.Clock, std.sys.Stdio } {
+    if t.closed { return }
+    t.begun = true
+    set_step(mut t, state, label, detail)
+}
+
+priv fn set_step(mut t: Term, state: State, name: str, detail: str) needs { std.sys.Clock, std.sys.Stdio } {
+    let label = plain(name, TITLE_LIMIT)
+    // The same step said again keeps its amount, its count and its wait.
+    if state != t.step.state || label != t.step.label { t.step = Step { state, label, began: std.sys.Clock.now() } }
+    if t.quieted { t.step.began = std.sys.Clock.now() }
+    t.quieted = false
+    t.step.detail = plain(detail, MSG_LIMIT)
+    if state != .Working { let _ = lift(mut t) }
+    send_step(mut t)
+}
+
+/// How far the step is. A `total` of 0 means there is no telling.
+pub fn Term.progress(mut t: Term, done: u64, total: u64) needs { std.sys.Stdio } { set_amount(mut t, Amount { done, total }) }
+
+/// `progress` for a download: the row shows kilobytes or megabytes.
+pub fn Term.bytes(mut t: Term, done: u64, total: u64) needs { std.sys.Stdio } { set_amount(mut t, Amount { done, total, bytes: true }) }
+
+priv fn set_amount(mut t: Term, amount: Amount) needs { std.sys.Stdio } {
+    if !t.begun || t.step.state != .Working { return }
+    t.step.amount = .Some(amount)
+    send_step(mut t)
+}
+
+/// A line under the step's label; an empty one clears it.
+pub fn Term.detail(mut t: Term, text: str) needs { std.sys.Stdio } {
+    if !t.begun { return }
+    t.step.detail = plain(text, MSG_LIMIT)
+    send_step(mut t)
+}
+
+/// Makes this step's detail a count of `noun`s, such as `model call 3`, which each `tick` raises.
+/// The next step stops counting.
+pub fn Term.count(mut t: Term, noun: str) {
+    t.step.noun = noun.clone()
+    t.step.counted = 0
+}
+
+/// One more of what the step counts.
+pub fn Term.tick(mut t: Term) needs { std.sys.Stdio } {
+    if t.step.noun.is_empty() { return }
+    t.step.counted += 1
+    t.detail("${t.step.noun} ${t.step.counted}")
+}
+
+/// A request failed and waits to be tried again; empty once it is through or given up on.
+pub fn Term.retrying(mut t: Term, why: str) needs { std.sys.Stdio } {
+    if !t.begun { return }
+    t.step.retry = plain(why, MSG_LIMIT)
+    send_step(mut t)
+}
+
+/// What a run that ends well says it did.
+pub fn Term.summary(mut t: Term, text: str) { t.said = text.clone() }
+
+/// A record beside the run's, for work that goes on while the run is busy with something else.
+/// `id` is up to 32 letters, digits and `_.+-`, or up to 8 such names joined by `/` for a record
+/// under another. A terminal ignores any other id, so a report with one is not sent.
+pub fn Term.child(mut t: Term, id: str, state: State, title: str, text: str) needs { std.sys.Stdio } {
+    if t.begun && valid_id(id) { send(mut t, record(t.app, state, id, plain(title, TITLE_LIMIT), plain(text, MSG_LIMIT), .None)) }
+}
+
+/// Removes a `child` record, and every record under it.
+pub fn Term.clear(mut t: Term, id: str) needs { std.sys.Stdio } {
+    if t.begun && valid_id(id) { send(mut t, "\x1b]7501;state=clear:id=$id\x1b\\") }
+}
+
+/// Takes the row off the screen until the next step: this one is over, or what it writes from
+/// here on is its own to show.
+pub fn Term.quiet(mut t: Term) needs { std.sys.Stdio } {
+    let _ = lift(mut t)
+    t.quieted = true
+}
+
+/// The run's last report; only the first counts. It gives the window title back to the terminal:
+/// one left behind would name the tab after this program until some other program set one. Call it
+/// on every way out of a program that named a step. Nothing does when `main` only returns.
+pub fn Term.close(mut t: Term, outcome: Outcome) needs { Cleanup, std.sys.Clock, std.sys.Stdio } {
+    Cleanup.disarm()
+    if !t.begun {
+        t.closed = true
+        return
+    }
+    t.closed = true
+    // The wait and the count were the last step's, whatever it was called.
+    t.step = Step {}
+    match outcome {
+        .Done => set_step(mut t, .Done, "Done", t.said.clone())
+        .Idle => set_step(mut t, .Idle, "Stopped", "")
+        .Error(why) => set_step(mut t, .Error, "Failed", why)
+    }
+    t.begun = false
+}
+
+/// Sends the step's record. A report replaces its record, so each carries everything. The window
+/// title says the same while the run lasts.
+priv fn send_step(mut t: Term) needs { std.sys.Stdio } {
+    if !t.reports { return }
+    let percent: Option<u64> = if t.step.amount is .Some(a) { a.percent() } else { .None }
+    let suffix = if percent is .Some(p) { " $p%" } else { "" }
+    let title = plain("${t.app}: ${t.step.label}", TITLE_LIMIT - suffix.len())
+    title.push(suffix)
+    let text = under(t.step)
+    let sent = record(t.app, t.step.state, "", title, if text.is_empty() { t.step.label.clone() } else { text }, percent)
+    send(mut t, if t.closed { "$sent${window_title("")}" } else { "${window_title(title)}$sent" })
+}
+
+/// The line under a step: its wait if it has one, else its detail.
+priv fn under(s: Step) -> str { if s.retry.is_empty() { s.detail.clone() } else { s.retry.clone() } }
+
+/// Writes a report unless it repeats the last one.
+priv fn send(mut t: Term, report: str) needs { std.sys.Stdio } {
+    if !t.reports || report == t.last { return }
+    t.reports = write_err(report)
+    t.last = report.clone()
+}

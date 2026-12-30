@@ -1,0 +1,189 @@
+/// The symbols lines and the live row are drawn with, in three sets. They are `effect-cli/`'s
+/// `glyphSets`, field for field, which `parity_tests.blood` checks.
+namespace jfa_cli
+
+/// One set of symbols. Those before a status line are one cell wide.
+pub struct Glyphs {
+    pub success: str
+    pub failure: str
+    pub info: str
+    pub note: str
+    pub warning: str
+    pub error: str
+    /// The step a live row is on.
+    pub activity: str
+    /// The current item, one level below the step.
+    pub item: str
+    /// The current detail, one level below the item.
+    pub detail: str
+    pub bullet: str
+    pub bar_complete: str
+    pub bar_incomplete: str
+    pub ellipsis: str
+    /// An empty value, such as a blank table cell.
+    pub none: str
+    pub pointer: str
+    pub pointer_small: str
+    pub checkbox_on: str
+    pub checkbox_off: str
+    pub arrow_up: str
+    pub arrow_down: str
+    /// Table borders use Unicode box drawing rather than `+`, `-` and `|`.
+    pub box_drawing: bool
+}
+
+@derive(Copy, Eq, Show)
+pub enum GlyphSet {
+    /// From a Nerd Font's private-use range: boxes in a font without them.
+    Nerd
+    /// In nearly every monospace font.
+    Unicode
+    /// For output that agents and logs read.
+    Ascii
+}
+
+pub fn GlyphSet.glyphs(s: GlyphSet) -> Glyphs {
+    match s {
+        .Nerd => Glyphs {
+            info: "\u{f02fc}"
+            note: "\u{f039e}"
+            warning: "\u{f002a}"
+            error: "\u{f015a}"
+            activity: "\u{f051b}"
+            item: "\u{f0317}"
+            detail: "\u{f0493}"
+            checkbox_on: "\u{f0132}"
+            checkbox_off: "\u{f0131}"
+            ..unicode()
+        }
+        .Unicode => unicode()
+        .Ascii => Glyphs {
+            success: "+"
+            failure: "x"
+            info: "i"
+            note: "-"
+            warning: "!"
+            error: "x"
+            activity: "*"
+            item: ">"
+            detail: "-"
+            bullet: "-"
+            bar_complete: "#"
+            bar_incomplete: "-"
+            ellipsis: "..."
+            none: "-"
+            pointer: ">"
+            pointer_small: ">"
+            checkbox_on: "[x]"
+            checkbox_off: "[ ]"
+            arrow_up: "^"
+            arrow_down: "v"
+            box_drawing: false
+        }
+    }
+}
+
+priv fn unicode() -> Glyphs {
+    Glyphs {
+        success: "✓"
+        failure: "✗"
+        info: "ℹ"
+        note: "›"
+        warning: "⚠"
+        error: "✗"
+        activity: "◆"
+        item: "↳"
+        detail: "·"
+        bullet: "•"
+        bar_complete: "━"
+        bar_incomplete: "─"
+        ellipsis: "…"
+        none: "—"
+        pointer: "❯"
+        pointer_small: "›"
+        checkbox_on: "☒"
+        checkbox_off: "☐"
+        arrow_up: "↑"
+        arrow_down: "↓"
+        box_drawing: true
+    }
+}
+
+/// What a program's own config asks for.
+@derive(Copy, Eq, Show)
+pub enum GlyphSetting {
+    /// Nerd Font symbols where they will draw, plain Unicode elsewhere.
+    Auto
+    Only(GlyphSet)
+}
+
+/// The setting a config file names: `auto`, `nerd`, `unicode` or `ascii`.
+pub fn GlyphSetting.parse(name: str) -> Option<GlyphSetting> {
+    match name {
+        "auto" => .Some(.Auto)
+        "nerd" => .Some(.Only(.Nerd))
+        "unicode" => .Some(.Only(.Unicode))
+        "ascii" => .Some(.Only(.Ascii))
+        _ => .None
+    }
+}
+
+/// Which set a terminal gets, or where to look for the answer.
+priv enum Sought {
+    Known(GlyphSet)
+    /// Nerd if a font named as one is under these.
+    Fonts(Vec<str>)
+}
+
+/// What `setting` means here. No escape sequence asks a terminal for its font, so `Auto` goes by
+/// what can be told: a terminal that draws Nerd Font symbols itself whatever its font (Ghostty,
+/// kitty, WezTerm and Rex), or a Nerd Font installed on this machine. Over SSH the font is on the
+/// other machine, so only the terminal counts.
+priv fn sought(setting: GlyphSetting) -> Sought needs { std.sys.Env } {
+    if setting is .Only(set) { return .Known(set) }
+    let term = variable("TERM")
+    let program = variable("TERM_PROGRAM")
+    let draws_them = term == "xterm-ghostty" || term == "xterm-kitty" || term == "xterm-rex"
+        || program == "ghostty" || program == "WezTerm"
+        || !variable("KITTY_WINDOW_ID").is_empty() || !variable("REX_SESSION").is_empty()
+    if draws_them { return .Known(.Nerd) }
+    if !variable("SSH_CONNECTION").is_empty() { return .Known(.Unicode) }
+    let dirs = ["/Library/Fonts", "/usr/share/fonts", "/usr/local/share/fonts"].to_vec()
+    let home = variable("HOME")
+    if !home.is_empty() {
+        for dir in ["Library/Fonts", ".local/share/fonts", ".fonts"] { dirs.push(std.path.join(home, dir)) }
+    }
+    .Fonts(dirs)
+}
+
+/// An environment variable, empty when it isn't set.
+priv fn variable(name: str) -> str needs { std.sys.Env } { std.sys.Env.var(name) ?? "" }
+
+/// How far below a font directory packages put their files.
+const FONT_DEPTH: u64 = 3
+
+priv fn found(where_to: Sought) -> GlyphSet needs { std.sys.Fs } {
+    match where_to {
+        .Known(set) => set
+        .Fonts(dirs) => {
+            for dir in dirs {
+                if has_nerd_font(dir, FONT_DEPTH) { return .Nerd }
+            }
+            .Unicode
+        }
+    }
+}
+
+/// Whether a file named as a Nerd Font is in `dir`, at most `depth` deep. The patched fonts and
+/// the symbols-only one all have `Nerd` in their names.
+priv fn has_nerd_font(dir: str, depth: u64) -> bool needs { std.sys.Fs } {
+    let entries = std.sys.Fs.list(dir) ?? []
+    for entry in entries {
+        if entry.name.contains("Nerd") { return true }
+    }
+    if depth == 0 { return false }
+    for entry in entries {
+        if entry.kind is .Dir && has_nerd_font(std.path.join(dir, entry.name), depth - 1) { return true }
+    }
+    false
+}

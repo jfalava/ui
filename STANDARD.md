@@ -11,3 +11,5 @@ Exceptions to [@jfalava/ts-standard](https://github.com/jfalava/ts-standard) dec
 It also adds the `rune` job and filter: fmt, clippy and test for `rune/` (`jfalava-ui-rune`), its own Cargo workspace, on macOS, and headless renders of its gallery uploaded as the `rune-gallery` artifact. The filter adds the brand's tokens and TTFs, which the crate reads at compile time.
 
 The `blood` job and filter do the same for `blood/` (`jfa_ui`), a Blood workspace: check, lint and test on macOS, and headless renders of its gallery uploaded as the `blood-gallery` artifact.
+
+The `blood-cli` job and filter check, lint and test `blood-cli/` (`jfa_cli`), a Blood package of its own, on Linux. The filter adds the glyph sets and lines fixture its parity tests read from `effect-cli/`.

@@ -32,6 +32,7 @@ jobs:
       rust: ${{ steps.filter.outputs.rust }}
       rune: ${{ steps.filter.outputs.rune }}
       blood: ${{ steps.filter.outputs.blood }}
+      blood-cli: ${{ steps.filter.outputs.blood-cli }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
@@ -68,6 +69,12 @@ jobs:
             # blood: blood/'s own workspace, which reads nothing outside it.
             blood:
               - "blood/**"
+              - ".github/workflows/**"
+            # blood-cli: the package, and what its parity_tests.blood reads from effect-cli.
+            blood-cli:
+              - "blood-cli/**"
+              - "effect-cli/src/style.ts"
+              - "effect-cli/test/fixtures/lines.json"
               - ".github/workflows/**"
 
   check:
@@ -181,3 +188,23 @@ jobs:
         with:
           name: blood-gallery
           path: blood/target/renders
+
+  # jfa_cli, a Blood package of its own, skipped only when `changes` reports `blood-cli` as false.
+  blood-cli:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.blood-cli != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: blood-cli
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Installs the version package.blood pins. It needs Clang, which the runner image has.
+      - uses: anomalyco/blood/.github/actions/setup-blood@635fdfc3b31d20361847ba01d5da6d3fd8193937 # v0.0.27
+        with:
+          working-directory: blood-cli
+      - run: blood check --all-errors
+      - run: blood lint
+      # parity_tests.blood reads effect-cli's glyph sets and lines from this checkout.
+      - run: blood test

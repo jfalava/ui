@@ -1,6 +1,6 @@
 # Architecture
 
-jfalava's shared UI, one source of design for every site, CLI and app: the brand's CSS, tokens and fonts come first, and each surface (Astro docs, Effect web apps, share cards, Effect and clap terminals, Rune apps) reads them and adds its own components. `blood/`, for native apps on Blood, is the exception: it has a neutral theme and does not read the brand. It is a Bun workspace of npm packages and the Branding site that shows them, a Cargo workspace with one published crate, a second Cargo workspace for the Rune theme, and a Blood workspace.
+jfalava's shared UI, one source of design for every site, CLI and app: the brand's CSS, tokens and fonts come first, and each surface (Astro docs, Effect web apps, share cards, Effect, clap and Blood terminals, Rune apps) reads them and adds its own components. `blood/`, for native apps on Blood, is the exception: it has a neutral theme and does not read the brand. It is a Bun workspace of npm packages and the Branding site that shows them, a Cargo workspace with one published crate, a second Cargo workspace for the Rune theme, a Blood workspace and a separate Blood package.
 
 ## Packages
 
@@ -17,6 +17,7 @@ jfalava's shared UI, one source of design for every site, CLI and app: the brand
 - `iac/` (`@jfalava/ui-iac`, private): the Alchemy stack in `iac/alchemy.run.ts` that builds `site/` and serves it as static assets from one Worker on ui.jfa.dev.
 - `rune/` (`jfalava-ui-rune`, a crate that is `publish = false` and used from git): the brand for Rune apps, a rune-kit theme with an update badge, callouts and other components. `rune/src/lib.rs` embeds `brand/tokens.json` and the fonts in `brand/ttf/` at compile time. It is a Cargo workspace of its own, excluded from the root one, so Rune's wgpu and winit stay out of `clap/`'s lockfile and Linux build.
 - `blood/` (`jfa_ui`, a Blood package used from git): components for native apps on Blood's `ui`, the counterpart of `rune/`. Every component draws from the `Theme` value in `blood/theme.blood` that the app passes in. `blood/gallery/` (`jfa_ui.gallery`) is a program that shows them all, a workspace member of its own. Depends on no other package here.
+- `blood-cli/` (`jfa_cli`, a Blood package used from git): terminal UI for Blood CLIs, the counterpart of `clap/`: glyph sets and status lines, OSC 7501 status, a live row and help colours. `blood-cli/term.blood` has the `Term` a program holds, and `Term.watch` in `row.blood` draws the row. `blood-cli/parity_tests.blood` fails when its glyphs or lines drift from `effect-cli/`'s. It pins its own compiler and is not a member of `blood/`'s workspace, so a CLI does not fetch `ui`.
 
 ```text
 brand/ ──► astro/
@@ -25,7 +26,7 @@ brand/ ──► astro/
    │  └───► rune/      (compile-time include of tokens and fonts)
 effect-ui/            (no dependency here)
 blood/                (no dependency here)
-effect-cli/ ◄── parity ──► clap/
+effect-cli/ ◄── parity ──► clap/, blood-cli/
 
 site/ ◄── every web package, from source ──  iac/ deploys site/ to ui.jfa.dev
 ```
@@ -47,7 +48,7 @@ The repo keeps no runtime state. Generated files are tracked and have one writer
 - Each npm package's `exports` in its `package.json`: `brand/`, `look/` and the themes are CSS, `effect-cli/`, `effect-ui/` and `og/` are modules built into a dist folder by `build:npm`.
 - `site/src/main.ts`: Branding's browser entry; `bun run dev` serves it, `bun run build` in `site/` writes the static site to its dist folder.
 - `iac/alchemy.run.ts`: the deploy. Root `ci:build` and `ci:deploy` are what Cloudflare Workers Builds runs on a push to `main`.
-- `.github/workflows/ci.yml`: the `changes` job decides which of `check` (Bun gate), `rust` (`clap/` crate gate), `rune` and `blood` (each a macOS gate and gallery renders) run.
+- `.github/workflows/ci.yml`: the `changes` job decides which of `check` (Bun gate), `rust` (`clap/` crate gate), `rune` and `blood` (each a macOS gate and gallery renders) and `blood-cli` (its gate, on Linux) run.
 - `.github/workflows/release.yml`: on a push to `main` that changes a `package.json` or `Cargo.toml`, publishes each package to npm and each crate to crates.io whose version is not on its registry yet. Each package has its own version.
 - `rune/examples/gallery.rs`: opens the Rune gallery, or renders its scenes to PNGs headless.
 - `blood/gallery/main.blood`: opens the Blood gallery, or renders one of its pages to a PNG headless.
@@ -57,5 +58,5 @@ The repo keeps no runtime state. Generated files are tracked and have one writer
 - `brand/` depends on nothing here; every other published package may depend on it, and none on a sibling other than `brand/` (`look/` lists `effect-ui/` as a dev dependency, for its test only). The private `site/` and `iac/` are apps and may use any package here.
 - Nothing in `astro/nimbus/` is edited by hand; changes go in `astro/theme.css` or the sync script.
 - `brand/tokens.json` and `brand/tailwind-merge.json` are never edited by hand.
-- `clap/` and `effect-cli/` share glyphs and status lines only through `clap/tests/parity.rs` and `effect-cli/test/fixtures/lines.json`, not through a shared package.
+- `clap/`, `blood-cli/` and `effect-cli/` share glyphs and status lines only through `clap/tests/parity.rs`, `blood-cli/parity_tests.blood` and `effect-cli/test/fixtures/lines.json`, not through a shared package.
 - `rune/` never joins the root Cargo workspace.

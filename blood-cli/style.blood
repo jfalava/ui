@@ -1,0 +1,45 @@
+/// The shared text vocabulary: status lines, keys, hashes, headings and hints, as `effect-cli/`'s
+/// `makeUi` writes them.
+namespace jfa_cli
+
+/// Lines for one stream, in one glyph set.
+pub struct Ui {
+    pub glyphs: Glyphs
+    pub paint: Paint
+}
+
+/// `✓ Saved`: what a command did.
+pub fn Ui.success(u: Ui, message: str) -> str { "${u.paint.with(GREEN, u.glyphs.success)} $message" }
+
+pub fn Ui.key(u: Ui, value: str) -> str { u.paint.with(CYAN, value) }
+pub fn Ui.hash(u: Ui, value: str) -> str { u.paint.with(YELLOW, value) }
+pub fn Ui.muted(u: Ui, value: str) -> str { u.paint.with(DIM, value) }
+pub fn Ui.heading(u: Ui, value: str) -> str { u.paint.with(BOLD, value) }
+
+/// Status lines indent two columns; later lines align under the text.
+pub fn Ui.info(u: Ui, message: str) -> str { status_line(u.paint.with(CYAN, u.glyphs.info), message) }
+pub fn Ui.note(u: Ui, message: str) -> str { status_line(u.paint.with(BLUE, u.glyphs.note), message) }
+
+/// Piped, these two start with a word instead of a mark, for whoever searches the output for it.
+pub fn Ui.warning(u: Ui, message: str) -> str {
+    if !u.paint.marks { return "warning: $message" }
+    status_line(u.paint.with(YELLOW, u.glyphs.warning), message)
+}
+pub fn Ui.error(u: Ui, message: str) -> str {
+    if !u.paint.marks { return "Error: $message" }
+    status_line(u.paint.with(RED, u.glyphs.error), message)
+}
+
+/// A failed command's headline, such as `✗ remote setup failed`.
+pub fn Ui.failed(u: Ui, title: str) -> str { u.paint.with("1;31", "${u.glyphs.failure} $title") }
+
+/// `  Hint  <text>`, the next step after a failure.
+pub fn Ui.hint(u: Ui, text: str) -> str { "  ${u.paint.with(DIM, "Hint")}  $text" }
+
+priv fn status_line(icon: str, message: str) -> str {
+    let text = message.replace("\r\n", "\n").replace("\r", "\n")
+    let end = text.len()
+    while end > 0 && text.byte(end - 1) == '\n' { end -= 1 }
+    let lines = text[..end].clone()
+    "  $icon ${lines.replace("\n", "\n    ")}"
+}

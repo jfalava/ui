@@ -1,0 +1,9 @@
+/// Terminal output for command line programs, as `effect-cli/` and `clap/` write it.
+Package {
+    name: "jfa_cli"
+    version: "0.1.0"
+    toolchain: "0.0.27"
+    caps: [.Clock, .Env, .Fs, .Stdio, .Tty, .Scheduler]
+    // No C of its own: `Cleanup.Live` asks for std's `ExitCleanup`, which counts as C.
+    ffi: Ffi {}
+}

@@ -1,0 +1,34 @@
+/// Help in the colors the rest of the output uses. Blood's `cli` writes it plain.
+namespace jfa_cli
+
+@derive(Copy)
+priv enum Part { Prose, Usage, Rows }
+
+/// Help text as `cli` lays it out, for a stream: headings and `Usage:` bold, commands and flags
+/// cyan. Plain where the stream has no color.
+pub fn Paint.help(p: Paint, text: str) -> str {
+    if !p.color { return text.clone() }
+    let part = Part.Prose
+    let lines: Vec<str> = []
+    for line in text.split("\n") {
+        let indent = line.len() - line.trim_start().len()
+        if line.starts_with("Usage: ") {
+            part = .Usage
+            lines.push("${p.with(BOLD, "Usage:")} ${p.with(CYAN, line[7..].clone())}")
+        } else if indent == 0 && line.ends_with(":") {
+            // `Commands:`, `Options:` or a heading of the program's own.
+            part = .Rows
+            lines.push(p.with(BOLD, line))
+        } else if part is .Usage && indent == 7 {
+            lines.push("${line[..7].clone()}${p.with(CYAN, line[7..].clone())}")
+        } else if part is .Rows && indent >= 2 && indent <= 6 {
+            // `  name   what it does` or `      --option <VALUE>`; further in is more of what it does.
+            let end = line.find_from("  ", indent) ?? line.len()
+            lines.push("${line[..indent].clone()}${p.with(CYAN, line[indent..end].clone())}${line[end..].clone()}")
+        } else {
+            if indent == 0 && !line.is_empty() { part = .Prose }
+            lines.push(line.clone())
+        }
+    }
+    std.text.join(lines, "\n")
+}

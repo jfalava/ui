@@ -1,0 +1,50 @@
+namespace jfa_cli
+
+priv bundle Place = { std.sys.Env.Test, std.sys.MemFs }
+
+/// The set `setting` gives with these variables set, and unset again.
+priv fn set_with(setting: GlyphSetting, vars: Vec<(str, str)>) -> GlyphSet needs { std.sys.Env, std.sys.Env.TestControl, std.sys.Fs } {
+    for (name, value) in vars { std.sys.Env.Test.set(name, value) }
+    let set = found(sought(setting))
+    for (name, _) in vars { std.sys.Env.Test.unset(name) }
+    set
+}
+
+test "the setting decides when it names a set" {
+    provide { Place } {
+        let ghostty: Vec<(str, str)> = [("TERM", "xterm-ghostty")]
+        for (name, want) in [("nerd", GlyphSet.Nerd), ("unicode", GlyphSet.Unicode), ("ascii", GlyphSet.Ascii), ("auto", GlyphSet.Nerd)].to_vec() {
+            let .Some(setting) = GlyphSetting.parse(name) else { return std.test.fail_msg(name) }
+            assert set_with(setting, ghostty) == want
+        }
+        assert GlyphSetting.parse("emoji") is .None
+        assert set_with(.Only(.Nerd), []) == .Nerd && set_with(.Auto, []) == .Unicode
+    }
+}
+
+test "a terminal that draws the symbols itself gets them anywhere" {
+    provide { Place } {
+        // Over SSH and with no font here: the terminal has its own.
+        assert set_with(.Auto, [("TERM", "xterm-ghostty"), ("SSH_CONNECTION", "10.0.0.1 1 10.0.0.2 22")]) == .Nerd
+        let draw: Vec<Vec<(str, str)>> = [[("TERM", "xterm-kitty")], [("TERM", "xterm-rex")], [("KITTY_WINDOW_ID", "3")], [("REX_SESSION", "s-1")], [("TERM_PROGRAM", "WezTerm")], [("TERM_PROGRAM", "ghostty")]]
+        for vars in draw { assert set_with(.Auto, vars) == .Nerd }
+        let others: Vec<Vec<(str, str)>> = [[("TERM_PROGRAM", "Apple_Terminal")], [("TERM", "alacritty")], [("REX_SESSION", "")]]
+        for vars in others { assert set_with(.Auto, vars) == .Unicode }
+    }
+}
+
+test "a Nerd Font installed here counts unless the terminal is elsewhere" {
+    provide { Place } {
+        let local: Vec<(str, str)> = [("HOME", "/home/nova")]
+        let remote: Vec<(str, str)> = [("HOME", "/home/nova"), ("SSH_CONNECTION", "10.0.0.1 1 10.0.0.2 22")]
+        std.sys.Fs.make_dir_all("/home/nova/.local/share/fonts/a/b/c/d")?
+        // `monerd` is a font's name, not a Nerd Font, and four directories down is too far.
+        std.sys.write_text("/home/nova/.local/share/fonts/monerd_outlinebold.otf", "")?
+        std.sys.write_text("/home/nova/.local/share/fonts/a/b/c/d/BlexMonoNerdFont-Regular.ttf", "")?
+        assert set_with(.Auto, local) == .Unicode
+        std.sys.write_text("/home/nova/.local/share/fonts/a/b/c/BlexMonoNerdFont-Regular.ttf", "")?
+        assert set_with(.Auto, local) == .Nerd
+        // Over SSH the font that draws is on the machine with the screen.
+        assert set_with(.Auto, remote) == .Unicode
+    }
+}

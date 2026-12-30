@@ -5,7 +5,11 @@ export default defineStandard({
   // The Rust crates' fmt, clippy and test, beside the Bun check.
   // rune/ (jfalava-ui-rune), its own Cargo workspace, checked and rendered on macOS.
   // blood/ (jfa_ui), a Blood workspace, checked and rendered on macOS.
-  ci: { filters: ["rust", "rune", "blood"], jobs: ["rust", "rune", "blood"] },
+  // blood-cli/ (jfa_cli), a Blood package of its own, checked on Linux.
+  ci: {
+    filters: ["rust", "rune", "blood", "blood-cli"],
+    jobs: ["rust", "rune", "blood", "blood-cli"],
+  },
   exceptions: [
     {
       rule: "workflows/release-trigger",

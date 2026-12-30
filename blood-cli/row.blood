@@ -1,0 +1,144 @@
+/// The live row a person watching the terminal sees: a spinner beside the step's name with how far
+/// it is and how long it has taken, and a line of detail under it. It is drawn from what the
+/// status reports say, so the two never disagree.
+namespace jfa_cli
+
+const SPINNER: [str; 10] = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]
+const ASCII_SPINNER: [str; 4] = ["|", "/", "-", "\\"]
+
+/// Between two drawings of the row, in nanoseconds.
+const FRAME: u64 = 100_000_000
+
+/// What the terminal is sent if the program dies.
+pub service Cleanup default Cleanup.Live {
+    fn arm(text: str)
+    fn disarm()
+}
+
+/// On a trap on any thread, and on the signals that end a program unless something else handles
+/// them. The program that provides it says `ffi: Ffi {}` in its `package.blood`.
+pub layer Cleanup.Live: Cleanup needs { std.os.ExitCleanup } {
+    // Refused where the system has none, such as Windows: the program then dies as any does.
+    fn arm(text: str) { let _ = std.os.ExitCleanup.register(2, text, -1, 0) ?? 0 }
+    fn disarm() { let _ = std.os.ExitCleanup.clear() }
+}
+
+/// For a program that can't have `ffi`: one that dies leaves its row and window title behind.
+pub layer Cleanup.None: Cleanup {
+    fn arm(text: str) {}
+    fn disarm() {}
+}
+
+/// Does `work` with the live row up, and answers what it answers. `work` gets the `Term` behind a
+/// lock, since the row is drawn from another thread: `live.with { mut t => t.progress(3, 40) }`.
+/// Keep the lock for a line or a report, not for the work.
+///
+/// From here until `close`, a program that traps or is stopped by a signal takes its row off the
+/// screen, reports that it stopped and gives the window title back, and still ends as it would
+/// have (`Cleanup`).
+// `@inline`, or `work` could use only what is safe on any thread: not `Env`, nor `assert` in a test.
+@inline
+pub fn Term.watch<T>(mut t: Term, work: std.sync.Mutex<Term> -> T fails E) -> T needs { Cleanup, std.sys.Clock, std.sys.Fs, std.sys.Stdio, std.tasks.Tasks } fails E {
+    if t.err.marks {
+        Cleanup.arm(undo(t))
+        let _ = set_of(mut t)
+        t.watched = true
+    }
+    let drawing = t.watched
+    let live = std.sync.Mutex.new(std.mem.replace(mut t, Term {}))
+    defer {
+        t = std.sync.Mutex.into_inner(move live)
+        t.quiet()
+        t.watched = false
+    }
+    let over = std.sync.WaitFlag.new()
+    defer over.close()
+    scope {
+        let row = fork {
+            while drawing && !over.wait_timeout(FRAME) { live.with({ mut t => draw(mut t) }) }
+        }
+        defer {
+            over.notify_all()
+            std.tasks.Task.join_ok(move row)
+        }
+        work(live)?
+    }
+}
+
+/// What the terminal is sent if the program dies: the row goes, from the cursor at its start on.
+/// Text that `put` left on the line is before the cursor, and stays.
+priv fn undo(t: Term) -> str {
+    let gone = "\x1b[J"
+    if t.reports {
+        gone.push(record(t.app, .Idle, "", "${t.app}: Stopped", "Stopped", .None))
+        gone.push(window_title(""))
+    }
+    gone
+}
+
+/// Takes the row off the screen. Whether it was there.
+priv fn lift(mut t: Term) -> bool needs { std.sys.Stdio } {
+    if !t.drawn { return false }
+    t.drawn = false
+    let _ = write_err("\r\x1b[J")
+    true
+}
+
+/// Draws the row, up while a watched step is working unless it went quiet.
+priv fn draw(mut t: Term) needs { std.sys.Clock, std.sys.Fs, std.sys.Stdio } {
+    if !(t.watched && t.begun && t.step.state == .Working && !t.quieted) { return }
+    let lines = row(t.step, set_of(mut t), t.err, t.cols, std.sys.Clock.now() - t.step.began)
+    // With wrapping off, a window made narrower since can't fold a line into two. The cursor goes
+    // back to the start, so that clearing from it takes the whole row away.
+    let text = "\r\x1b[?7l${lines[0]}\x1b[K"
+    if lines.len() > 1 { text.push("\n${lines[1]}\x1b[J\x1b[1A") } else { text.push("\x1b[J") }
+    text.push("\r\x1b[?7h")
+    t.drawn = write_err(text)
+}
+
+/// The row's line, and one for the detail if there is any, each cut to `cols` cells.
+priv fn row(step: Step, set: GlyphSet, paint: Paint, cols: u64, elapsed: u64) -> Vec<str> {
+    let glyphs = set.glyphs()
+    let frame = elapsed / FRAME
+    // With Nerd Font symbols the time going up says it is alive.
+    let lead = match set {
+        .Nerd => glyphs.activity.clone()
+        .Unicode => SPINNER[frame % 10].clone()
+        .Ascii => ASCII_SPINNER[frame % 4].clone()
+    }
+    let seconds = elapsed / 1_000_000_000
+    let clock = "· ${seconds / 60}:${if seconds % 60 < 10 { "0" } else { "" }}${seconds % 60}"
+    let amount = how_far(step.amount)
+    // The label gives way, so that how far it is and the time stay in view.
+    let label = cut(step.label, room(cols, std.text.str_width(lead) + std.text.str_width(amount) + std.text.str_width(clock) + 2), glyphs.ellipsis)
+    let lines = ["${paint.with(CYAN, lead)} ${paint.with(BOLD, label)}$amount ${paint.with(DIM, clock)}"].to_vec()
+    let detail = under(step)
+    if !detail.is_empty() {
+        if set == .Nerd { detail = "${glyphs.detail} $detail" }
+        lines.push("    ${paint.with(DIM, cut(detail, room(cols, 4), glyphs.ellipsis))}")
+    }
+    lines
+}
+
+/// The cells left on a line of `cols` once `taken` are, with the last one free: a terminal clears
+/// the character under the cursor there. No limit when the width is unknown.
+priv fn room(cols: u64, taken: u64) -> u64 {
+    if cols == 0 { return std.u64.MAX }
+    if cols > taken + 1 { cols - taken - 1 } else { 0 }
+}
+
+/// `text` in at most `cells` cells, ending in `ellipsis` if some of it didn't fit.
+priv fn cut(text: str, cells: u64, ellipsis: str) -> str {
+    if std.text.str_width(text) <= cells { return text.clone() }
+    let mark = std.text.str_width(ellipsis)
+    if cells < mark { return "" }
+    let end: u64 = 0
+    let used: u64 = 0
+    while end < text.len() {
+        let next = std.text.cluster_at(text, end)
+        if used + next.width > cells - mark { break }
+        used += next.width
+        end = next.end
+    }
+    "${std.text.trim_end(text[..end])}$ellipsis"
+}

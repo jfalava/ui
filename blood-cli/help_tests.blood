@@ -1,0 +1,23 @@
+namespace jfa_cli
+
+test "cli's help is colored by what each word is, and says the same" {
+    let s = cli.with_usage_lines(cli.root("app", "Ships things: many of them."), ["app [OPTIONS] <COMMAND>", "app add <NAME>"])
+    let _ = cli.sub(mut s, cli.ROOT_CMD, "add", "Adds one thing.")
+    let _ = cli.arg(mut s, cli.ROOT_CMD, "depth", .One, cli.Attrs {
+        role: .Option { short: "d", long: "depth", value_name: "NUM" }
+        help: "How deep to look, which is as deep as it goes when nothing says otherwise."
+        section: "TUNING"
+    })
+    let text = cli.help(cli.with_wrap(s, 64), cli.ROOT_CMD, .Long)
+    let shown = Paint { marks: true, color: true }.help(text)
+    for part in [
+        "Ships things: many of them.\n",
+        "\n\x1b[1mUsage:\x1b[0m \x1b[36mapp [OPTIONS] <COMMAND>\x1b[0m\n       \x1b[36mapp add <NAME>\x1b[0m\n",
+        "\n\x1b[1mCommands:\x1b[0m\n  \x1b[36madd\x1b[0m  Adds one thing.\n",
+        "\n\x1b[1mTUNING:\x1b[0m\n  \x1b[36m-d, --depth <NUM>\x1b[0m  How deep",
+        "\n                     ",
+        "\n  \x1b[36m-h, --help\x1b[0m  Print help",
+    ] { assert shown.contains(part) }
+    assert shown.replace("\x1b[1m", "").replace("\x1b[36m", "").replace("\x1b[0m", "") == text
+    assert Paint { marks: true }.help(text) == text
+}

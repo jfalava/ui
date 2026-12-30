@@ -1,0 +1,165 @@
+namespace jfa_cli
+
+priv fn far(done: u64, total: u64, bytes: bool) -> str { how_far(.Some(Amount { done, total, bytes })) }
+
+test "the row says how far the step is" {
+    assert how_far(.None) == ""
+    // 40 of 120 is 33.3%: floored, as the status report is.
+    assert far(40, 120, false) == " · 40/120 · 33%"
+    // A count of no known total says nothing.
+    assert far(3, 0, false) == ""
+    // More than the whole is the whole.
+    assert far(9, 4, false) == " · 4/4 · 100%"
+    assert far(9_240_000, 23_000_000, true) == " · 9.2/23.0 MB · 40%"
+    // The unit is the whole file's, not what has arrived of it.
+    assert far(512_000, 23_000_000, true) == " · 0.5/23.0 MB · 2%"
+    assert far(500, 2_000, true) == " · 0.5/2.0 kB · 25%"
+    // A server that didn't say how long the file is.
+    assert far(9_240_000, 0, true) == " · 9.2 MB"
+}
+
+test "a percentage is floored whatever the size" {
+    assert Amount { done: 0, total: 0 }.percent() is .None
+    // Sizes whose hundredfold doesn't fit.
+    let max = std.u64.MAX
+    let cases: Vec<(u64, u64, u64)> = [(0, 120, 0), (119, 120, 99), (120, 120, 100), (1, 3, 33), (2, 3, 66), (max, max, 100), (max - 1, max, 99), (max / 3, max, 33), (max / 2, max, 49), (max / 2 + 1, max, 50)]
+    for (done, total, want) in cases {
+        assert Amount { done, total }.percent() == .Some(want)
+    }
+    // Every percentage of a small whole, against the plain sum.
+    for done in 0..=700 { assert Amount { done, total: 700 }.percent() == .Some(done * 100 / 700) }
+}
+
+const SECOND: u64 = 1_000_000_000
+
+test "the row is marked as the glyphs allow" {
+    let bare = Paint { marks: true }
+    let step = Step { state: .Working, label: "Rebuilding", amount: .Some(Amount { done: 1, total: 2 }) }
+    assert row(step, .Unicode, bare, 80, 0) == ["⠋ Rebuilding · 1/2 · 50% · 0:00"].to_vec()
+    assert row(step, .Unicode, bare, 80, 75 * SECOND + FRAME) == ["⠙ Rebuilding · 1/2 · 50% · 1:15"].to_vec()
+    assert row(step, .Ascii, bare, 80, 3 * FRAME) == ["\\ Rebuilding · 1/2 · 50% · 0:00"].to_vec()
+    step.detail = "model call 1"
+    assert row(step, .Nerd, bare, 80, 0) == ["\u{f051b} Rebuilding · 1/2 · 50% · 0:00", "    \u{f0493} model call 1"].to_vec()
+    // A wait shows over the detail.
+    step.retry = "HTTP 529"
+    assert row(step, .Unicode, Paint { marks: true, color: true }, 80, 0) == ["\x1b[36m⠋\x1b[0m \x1b[1mRebuilding\x1b[0m · 1/2 · 50% \x1b[2m· 0:00\x1b[0m", "    \x1b[2mHTTP 529\x1b[0m"].to_vec()
+}
+
+test "a row too long for the window gives up its label, not how far it is" {
+    let bare = Paint { marks: true }
+    let step = Step { state: .Working, label: "Re-reading 日本語 memories", amount: .Some(Amount { done: 1, total: 2 }), detail: "0123456789012345678901234567890123456789" }
+    // Each character of 日本語 takes two cells: the last of them would need one more than is left.
+    let lines = row(step, .Unicode, bare, 39, 0)
+    assert lines == ["⠋ Re-reading 日本… · 1/2 · 50% · 0:00", "    012345678901234567890123456789012…"].to_vec()
+    assert std.text.str_width(lines[1]) == 38
+    // The width isn't known: nothing is cut.
+    assert row(step, .Unicode, bare, 0, 0)[1].ends_with("6789")
+    // A window with no room for a label at all.
+    assert row(step, .Unicode, bare, 5, 0)[0] == "⠋  · 1/2 · 50% · 0:00"
+}
+
+/// Keeps what the terminal would be sent if the program died, on stdout for the tests to read.
+priv layer Cleanup.Told: Cleanup needs { std.sys.Stdio } {
+    fn arm(text: str) { std.sys.Stdio.write_out("arm:$text\n") ?? () }
+    fn disarm() { std.sys.Stdio.write_out("disarm\n") ?? () }
+}
+
+priv bundle Watched = { std.sys.Clock.Test, std.sys.Env.Test, std.sys.MemFs, std.sys.Stdio.Capture, std.sys.Tty.Live, std.tasks.PoolTasks }
+
+@derive(Eq, Show)
+priv struct Broke { why: str }
+
+/// Waits for the row's own thread to have written `text`.
+priv fn drawn(text: str) -> bool needs { std.sys.Stdio.CaptureControl } {
+    let wait = std.sync.WaitFlag.new()
+    defer wait.close()
+    for _ in 0..500 {
+        if (std.sys.Stdio.Capture.stderr_text() ?? "").contains(text) { return true }
+        let _ = wait.wait_timeout(10_000_000)
+    }
+    false
+}
+
+test "watch draws the row until the work is done" {
+    provide { Watched, Cleanup.Told } {
+        std.sys.Env.Test.set("NO_COLOR", "1")
+        std.sys.Stdio.Capture.set_tty(true)
+        let t = Term.open("clanka", "", .Only(.Ascii))
+        let answer: u64 = t.watch { live =>
+            live.with { mut t => t.phase("Re-reading memories") }
+            assert drawn("\r\x1b[?7l| Re-reading memories · 0:00\x1b[K\x1b[J\r\x1b[?7h")
+            live.with { mut t =>
+                t.progress(1, 4)
+                t.detail("model call 1")
+            }
+            assert drawn("\r\x1b[?7l| Re-reading memories · 1/4 · 25% · 0:00\x1b[K\n    model call 1\x1b[J\x1b[1A\r\x1b[?7h")
+            // A line goes above the row: the row leaves, and is back at once.
+            live.with { mut t =>
+                std.sys.Stdio.Capture.clear_stderr()
+                t.warning("Slow")
+                assert std.sys.Stdio.Capture.stderr_text()?.starts_with("\r\x1b[J  ! Slow\n\r\x1b[?7l| Re-reading memories · 1/4 · 25%")
+                // A quiet step's row stays away; the next step's comes back.
+                std.sys.Stdio.Capture.clear_stderr()
+                t.quiet()
+                t.progress(2, 4)
+                t.log("one")
+                draw(mut t)
+                assert std.sys.Stdio.Capture.stderr_text()?.starts_with("\r\x1b[J\x1b]2;") && std.sys.Stdio.Capture.stderr_text()?.ends_with("\x1b\\one\n")
+                t.phase("Compacting")
+            }
+            assert drawn("| Compacting · 0:00")
+            std.sys.Clock.Test.advance(std.time.seconds(65))
+            assert drawn("- Compacting · 1:05")
+            // The same step after a quiet one is on the screen anew, and so is its time.
+            live.with { mut t =>
+                t.quiet()
+                std.sys.Stdio.Capture.clear_stderr()
+                t.phase("Compacting")
+            }
+            assert drawn("| Compacting · 0:00")
+            // Only work has a row: a run at rest takes it away.
+            live.with { mut t =>
+                std.sys.Stdio.Capture.clear_stderr()
+                t.report(.Idle, "Chatting with Nova", "")
+                draw(mut t)
+                assert std.sys.Stdio.Capture.stderr_text()?.starts_with("\r\x1b[J\x1b]2;clanka: Chatting") && !std.sys.Stdio.Capture.stderr_text()?.contains("· 0:00")
+                t.phase("Compacting")
+            }
+            assert drawn("| Compacting · 0:00")
+            std.sys.Stdio.Capture.clear_stderr()
+            7
+        }
+        assert answer == 7
+        // The row is gone, and the step it was on is still the run's.
+        assert std.sys.Stdio.Capture.stderr_text()?.ends_with("\r\x1b[J")
+        std.sys.Stdio.Capture.clear_stderr()
+        t.close(.Done)
+        assert std.sys.Stdio.Capture.stderr_text()?.starts_with("\x1b]7501;state=done:")
+        // From `watch` to `close`, a program that dies clears its row, says so (Y2xhbmthOiBTdG9wcGVk
+        // is "clanka: Stopped") and gives the title back.
+        assert std.sys.Stdio.Capture.stdout_text()? == "arm:\x1b[J\x1b]7501;state=idle:app=clanka:title=Y2xhbmthOiBTdG9wcGVk:msg=U3RvcHBlZA==\x1b\\\x1b]2;\x1b\\\ndisarm\n"
+    }
+}
+
+priv fn broken(live: std.sync.Mutex<Term>) -> u64 fails { Broke } {
+    live.with { mut t => t.summary("kept") }
+    fail Broke { why: "no such column" }
+}
+
+priv fn watch_broken(mut t: Term) -> u64 needs { Cleanup, std.sys.Clock, std.sys.Fs, std.sys.Stdio, std.tasks.Tasks } fails { Broke } {
+    t.watch { live => broken(live)? }
+}
+
+test "watch hands back the Term and the failure when the work fails, on a terminal or not" {
+    provide { Watched, Cleanup.None } {
+        for terminal in [true, false].to_vec() {
+            std.sys.Stdio.Capture.set_tty(terminal)
+            let t = Term.open("clanka", "", .Only(.Ascii))
+            let went = try watch_broken(mut t)
+            assert went == .Err(Broke { why: "no such column" })
+            assert t.said == "kept" && t.err.marks == terminal && !t.watched
+        }
+        // Piped, there is no row and nothing is sent.
+        assert !std.sys.Stdio.Capture.stderr_text()?.contains("memories")
+    }
+}

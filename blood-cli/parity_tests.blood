@@ -1,0 +1,98 @@
+/// Holds this package to `effect-cli/`, from its files in this repository: a symbol or a line
+/// changed on one side and not the other fails here. `clap/tests/parity.rs` does the same.
+namespace jfa_cli
+
+const SETS: [(str, GlyphSet); 3] = [("nerd", .Nerd), ("unicode", .Unicode), ("ascii", .Ascii)]
+
+/// The set as style.ts writes it: one `key: value,` a line, strings in double quotes. The pattern
+/// names every field, so one added to `Glyphs` and not here fails to compile.
+priv fn typescript(g: Glyphs) -> str {
+    let Glyphs { success, failure, info, note, warning, error, activity, item, detail, bullet, bar_complete, bar_incomplete, ellipsis, none, pointer, pointer_small, checkbox_on, checkbox_off, arrow_up, arrow_down, box_drawing } = g
+    """
+        success: "$success",
+        failure: "$failure",
+        info: "$info",
+        note: "$note",
+        warning: "$warning",
+        error: "$error",
+        activity: "$activity",
+        item: "$item",
+        detail: "$detail",
+        bullet: "$bullet",
+        barComplete: "$bar_complete",
+        barIncomplete: "$bar_incomplete",
+        ellipsis: "$ellipsis",
+        none: "$none",
+        pointer: "$pointer",
+        pointerSmall: "$pointer_small",
+        checkboxOn: "$checkbox_on",
+        checkboxOff: "$checkbox_off",
+        arrowUp: "$arrow_up",
+        arrowDown: "$arrow_down",
+        boxDrawing: $box_drawing,
+    """
+}
+
+test "every glyph set is effect-cli's" {
+    provide { std.sys.SystemFs } {
+        let source = std.sys.Fs.read_text("../effect-cli/src/style.ts")?
+        for (name, set) in SETS { assert source.contains("\n  $name: {\n${typescript(set.glyphs())}\n  },\n") }
+    }
+}
+
+priv fn words(v: std.json.Value) -> str { if v is .Str(s) { s.clone() } else { "" } }
+
+priv fn items(v: std.json.Value) -> Vec<std.json.Value> {
+    let out: Vec<std.json.Value> = []
+    if v is .List(all) { for i in 0..all.len() { out.push(all.get(i).clone()) } }
+    out
+}
+
+priv fn code(style: str) -> str {
+    match style {
+        "bold" => BOLD
+        "dim" => DIM
+        "red" => RED
+        "green" => GREEN
+        "yellow" => YELLOW
+        "blue" => BLUE
+        "cyan" => CYAN
+        _ => "no style $style"
+    }
+}
+
+test "every status line is effect-cli's" {
+    provide { std.sys.SystemFs } {
+        let fixture = std.json.decode_value_bytes(std.sys.Fs.read("../effect-cli/test/fixtures/lines.json")?, 16)?
+        let cases = items(fixture.get("cases")?)
+        assert cases.len() > 0
+        for one in cases {
+            let method = words(one.get("method")?)
+            let input = words(one.get("input")?)
+            let color = one.get("color")? is .Bool(true)
+            let ui = Ui { glyphs: GlyphSet.Ascii.glyphs(), paint: Paint { marks: true, color } }
+            for (name, set) in SETS { if name == words(one.get("set")?) { ui.glyphs = set.glyphs() } }
+            let want = ""
+            for run in items(one.get("runs")?) {
+                let text = words(run.at(0)?)
+                let codes = [code(words(style)) for style in items(run.at(1)?)]
+                want.push(if codes.is_empty() { text } else { "\x1b[${std.text.join(codes, ";")}m$text\x1b[0m" })
+            }
+            let got = match method {
+                "success" => ui.success(input)
+                "info" => ui.info(input)
+                "note" => ui.note(input)
+                "warning" => ui.warning(input)
+                "error" => ui.error(input)
+                "failed" => ui.failed(input)
+                "hint" => ui.hint(input)
+                "key" => ui.key(input)
+                "hash" => ui.hash(input)
+                "muted" => ui.muted(input)
+                "heading" => ui.heading(input)
+                _ => "no method $method"
+            }
+            assert got == want
+        }
+    }
+}
