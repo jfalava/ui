@@ -2,6 +2,7 @@
 namespace jfa_ui
 
 priv const ITEM: f32 = 28.0
+priv const ITEM_DESCRIBED: f32 = 44.0
 
 /// Whether a select or a menu is open and which entry the keyboard is on. Keep one per control and
 /// replace it with the one in each `PopupEvent`.
@@ -23,6 +24,8 @@ pub struct PopupEvent {
 /// One entry of a `menu`.
 pub struct MenuItem {
     pub label: str
+    /// A second line under the label, muted and cut where it does not fit. None for `""`.
+    pub description: str = ""
     pub danger: bool = false
     pub disabled: bool = false
     /// Draws a hairline above it.
@@ -94,10 +97,12 @@ priv fn opener<Msg: std.Storable>(mut v: ui.View<Msg>, state: Popup, items: [Men
 }
 
 priv fn popup_height(items: [MenuItem]) -> f32 {
-    let h: f32 = 10.0 + items.len().to_f32() * ITEM
-    for item in items { if item.apart { h += 9.0 } }
+    let h: f32 = 10.0
+    for item in items { h += item.height() + (if item.apart { 9.0 } else { 0.0 }) }
     h
 }
+
+priv fn MenuItem.height(item: MenuItem) -> f32 { if item.description != "" { ITEM_DESCRIBED } else { ITEM } }
 
 /// The keys live on the button, which keeps the focus while its popup is open.
 priv fn trigger<Msg: std.Storable>(mut v: ui.View<Msg>, state: Popup, items: [MenuItem], chosen: Option<u64>, send: |PopupEvent| -> Msg) {
@@ -171,18 +176,23 @@ priv fn popup_items<Msg: std.Storable>(mut v: ui.View<Msg>, items: [MenuItem], c
             v.col("rule$i", ui.Box { pad: ui.Insets.xy(4.0, 4.0) }) { mut v => rule(mut v, "line", t) }
         }
         let ink = if item.danger { t.danger } else { t.text }
-        let bg = if state.at == .Some(i) { ink.with_alpha(0.1) } else { ui.Color.clear() }
+        // Mixed here, since the toolkit blends a see-through white far lighter than it looks elsewhere.
+        let lit = ui.Color.over_srgb(t.surface, ink, 0.1)
+        let bg = if state.at == .Some(i) { lit } else { ui.Color.clear() }
         let st = v.style(ui.Style {
-            bg: .Some(bg), hover_bg: if item.disabled { .None } else { .Some(ink.with_alpha(0.1)) }
+            bg: .Some(bg), hover_bg: if item.disabled { .None } else { .Some(lit) }
             radius: t.radius, opacity: if item.disabled { 0.45 } else { 1.0 }, pad: ui.Insets.xy(8.0, 0.0)
         })
-        v.row_ix(i, ui.Box { h: .Fixed(ITEM), align: .Center, gap: 8.0, style: st }) { mut v =>
+        v.row_ix(i, ui.Box { h: .Fixed(item.height()), align: .Center, gap: 8.0, style: st }) { mut v =>
             if !item.disabled { v.on_click(send(PopupEvent { state: Popup {}, picked: .Some(i) })) }
             v.describe_label(item.label)
             let picked = chosen == .Some(i)
-            v.describe(ui.SELECTABLE | (if picked { ui.SELECTED } else { 0 }) | (if item.disabled { ui.DISABLED } else { 0 }), "")
-            line(mut v, "label", item.label, .Body, ink, t)
-            v.decorative()
+            v.describe(ui.SELECTABLE | (if picked { ui.SELECTED } else { 0 }) | (if item.disabled { ui.DISABLED } else { 0 }), item.description)
+            v.col("words", ui.Box { gap: 1.0 }) { mut v =>
+                v.decorative()
+                line(mut v, "label", item.label, .Body, ink, t)
+                if item.description != "" { line(mut v, "description", item.description, .Meta, t.muted, t) }
+            }
             if picked {
                 v.system_symbol("tick", "checkmark", 12.0, 10.0, 2, .Color(ink))
                 v.decorative()

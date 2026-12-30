@@ -33,11 +33,11 @@ priv fn wrap_lines(width: f32, gap: f32, widths: [f32]) -> Vec<u64> {
 /// A run of words, or of code, on one line.
 struct Run { words: str, code: bool, spaced: bool }
 
-/// `Text.Body` that wraps at `width`, with what stands between backticks set in the mono face on the
-/// quiet fill. A backtick with no partner is drawn as it is, and a line break starts a new line.
-pub fn prose<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, s: str, width: f32, color: ui.Color, t: Theme) {
-    let body = Text.font(.Body, t)
-    let mono = Text.font(.Mono, t)
+/// Text in `role`, `.Body` or `.Meta`, that wraps at `width`, with what stands between backticks set in
+/// the mono face on the quiet fill, a point smaller. A backtick with no partner is drawn as it is, and a line break starts a new line.
+pub fn prose<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, s: str, role: Text, width: f32, color: ui.Color, t: Theme) {
+    let body = role.font(t)
+    let mono = ui.Font { line_height: body.line_height - 2.0, trim_line_height: false, ..ui.Font.sized(body.effective_pt() - 1.0, t.faces.mono) }
     let space = v.measure_text("a a", body) - v.measure_text("aa", body)
     let lines: Vec<Vec<Run>> = []
     for paragraph in s.split("\n") {
@@ -65,11 +65,11 @@ pub fn prose<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, s: str, width: f3
     let said = s.replace("`", "")
     v.col(key, ui.Box {}) { mut v =>
         v.describe_label(said)
-        let ink = v.style(Text.style(.Body, t).with_color(color))
+        let ink = v.style(ui.Style { font: body, color: .Some(color) })
         let chip = v.style(ui.Style { bg: .Some(t.fill), radius: 4.0, pad: ui.Insets.xy(CODE_PAD, 0.0) })
-        let code_ink = v.style(Text.style(.Mono, t).with_color(color))
+        let code_ink = v.style(ui.Style { font: mono, color: .Some(color) })
         for n in 0..lines.len() {
-            v.row_ix(n, ui.Box { h: .Fixed(20.0), align: .Center }) { mut v =>
+            v.row_ix(n, ui.Box { h: .Fixed(body.line_height + 2.0), align: .Center }) { mut v =>
                 v.decorative()
                 for i in 0..lines[n].len() {
                     let run = lines[n][i]

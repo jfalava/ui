@@ -11,6 +11,7 @@ enum Msg {
     Check
     Select { e: jfa_ui.PopupEvent }
     Menu { e: jfa_ui.PopupEvent }
+    Described { e: jfa_ui.PopupEvent }
     Update { a: jfa_ui.UpdateAction }
 }
 
@@ -26,6 +27,9 @@ struct Demo {
     chosen: Option<u64> = .None
     menu: jfa_ui.Popup = jfa_ui.Popup {}
     ran: Vec<u64> = []
+    described: jfa_ui.Popup = jfa_ui.Popup {}
+    made: Option<u64> = .None
+    gap: f32 = 0.0
     update: Option<jfa_ui.UpdateState> = .None
     acts: Vec<jfa_ui.UpdateAction> = []
 }
@@ -45,6 +49,14 @@ priv fn draw(s: Demo, mut v: ui.View<Msg>) {
             jfa_ui.menu(mut v, "menu", "More", "ellipsis",
                 [jfa_ui.MenuItem { label: "Rename" }, jfa_ui.MenuItem { label: "Move", disabled: true }, jfa_ui.MenuItem { label: "Delete", danger: true, apart: true }],
                 s.menu, 160.0, false, jfa_ui.ButtonStyle {}, t, |e| .Menu { e })
+        }
+        // Its own column, so its trigger's top is just `gap` down the window.
+        if s.gap > 0.0 {
+            v.col("beside", ui.Box { h: .Fill, pad: ui.Insets { left: 300.0, top: s.gap, right: 0.0, bottom: 0.0 } }) { mut v =>
+                jfa_ui.menu(mut v, "new", "New", "plus",
+                    [jfa_ui.MenuItem { label: "Companion", description: "From the template's persona" }, jfa_ui.MenuItem { label: "Folder" }, jfa_ui.MenuItem { label: "Import", description: "From a file" }],
+                    s.described, 180.0, false, jfa_ui.ButtonStyle {}, t, |e| .Described { e })
+            }
         }
         if s.update is .Some(state) { jfa_ui.update_badge(mut v, "update", jfa_ui.UpdateBadge { state: state.clone(), app: "clanka" }, t, |a| .Update { a }) }
         if s.dialog {
@@ -74,6 +86,10 @@ priv fn on(mut s: Demo, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> 
         .Menu { e } => {
             s.menu = e.state
             if e.picked is .Some(i) { s.ran.push(i) }
+        }
+        .Described { e } => {
+            s.described = e.state
+            if e.picked is .Some { s.made = e.picked }
         }
         .Update { a } => s.acts.push(a)
     }
@@ -255,6 +271,38 @@ test "a menu at the window's foot opens upward and passes over what is disabled"
     assert r.app.ran.len() == 1 && r.app.ran[0] == 2 && !r.app.menu.open
 }
 
+test "an entry with a description is taller, and the presses, the height and the side it opens on follow" {
+    let r = Rig.open()
+    r.app.gap = 100.0
+    r.redraw()
+    let trigger = ui.key("root").child("beside").child("new").child("trigger")
+    let .Some(at) = r.w.rect_of(trigger) else { assert false; return }
+    // 4 under the trigger and 5 in: entries of 44, 28 and 44.
+    let top = at.y + at.h + 9.0
+    r.press(trigger)
+    assert !r.app.described.up
+    let entry = ui.key("root").child("beside").child("new").child("over").child("side").child("under").child("panel").index(0)
+    assert r.w.a11y.speak(entry).contains("Companion") && r.w.a11y.speak(entry).contains("From the template's persona")
+    r.click(at.x + 30.0, top + 43.0)
+    assert r.app.made == .Some(0)
+    r.press(trigger)
+    r.click(at.x + 30.0, top + 45.0)
+    assert r.app.made == .Some(1)
+    r.press(trigger)
+    r.click(at.x + 30.0, top + 44.0 + 28.0 + 43.0)
+    assert r.app.made == .Some(2)
+    // The panel needs 126 + 4. Three entries of 28 would need only 98.
+    r.app.gap = 500.0 - at.h - 131.0
+    r.redraw()
+    r.press(trigger)
+    assert r.app.described.open && !r.app.described.up
+    r.key(.Escape)
+    r.app.gap = 500.0 - at.h - 129.0
+    r.redraw()
+    r.press(trigger)
+    assert r.app.described.up
+}
+
 test "the update badge offers what its state allows and leaves the page to the pointer" {
     let r = Rig.open()
     let pill = ui.key("root").child("update").child("pill")
@@ -286,7 +334,8 @@ priv fn flow(width: f32, mut v: ui.View<Quiet>) {
     let t = jfa_ui.Theme.dark()
     v.col("root", ui.Box { h: .Fill }) { mut v =>
         jfa_ui.wrap(mut v, "wrap", width, 5.0, [40.0, 55.0, 30.0, 120.0, 10.0]) { mut v, i => v.rect("item$i", ui.Box { w: .Fixed(10.0), h: .Fixed(10.0) }) }
-        jfa_ui.prose(mut v, "prose", "one `two three` four", width, t.text, t)
+        jfa_ui.prose(mut v, "prose", "one `two three` four", .Body, width, t.text, t)
+        jfa_ui.prose(mut v, "small", "one `two three` four", .Meta, width, t.text, t)
     }
 }
 
@@ -315,4 +364,9 @@ test "prose never breaks inside code, and is read without its backticks" {
     assert w.rect_of(prose.index(1).child("r0").child("code")) is .Some(_)
     assert w.rect_of(prose.index(1).child("r1")) is .None
     assert w.a11y.speak(prose).contains("one two three four")
+    // At this width both take as many lines or the smaller one fewer, and its lines are closer.
+    let wide = lines_at(150.0)
+    let small = ui.key("root").child("small")
+    let (.Some(big), .Some(less)) = (wide.rect_of(prose), wide.rect_of(small)) else { assert false; return }
+    assert less.h < big.h
 }

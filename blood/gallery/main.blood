@@ -167,9 +167,9 @@ fn controls(s: State, mut v: ui.View<Msg>, t: jfa_ui.Theme) {
             }
             jfa_ui.settings_row(mut v, "e", jfa_ui.SettingsRow { title: "Actions" }, t) { mut v =>
                 jfa_ui.menu(mut v, "menu", "More", "ellipsis", [
-                    jfa_ui.MenuItem { label: "Rename" }, jfa_ui.MenuItem { label: "Export", disabled: true },
+                    jfa_ui.MenuItem { label: "Rename", description: "Its folder keeps the old name" }, jfa_ui.MenuItem { label: "Export", description: "Nothing to export yet", disabled: true },
                     jfa_ui.MenuItem { label: "Delete", danger: true, apart: true },
-                ], s.menu, 180.0, true, jfa_ui.ButtonStyle { kind: .Ghost }, t, |e| .Menu { e })
+                ], s.menu, 230.0, true, jfa_ui.ButtonStyle { kind: .Ghost }, t, |e| .Menu { e })
             }
         }
         jfa_ui.checkbox(mut v, "c1", "Checked", .On, false, t, .Nop)
@@ -204,9 +204,9 @@ const CHIPS: [str; 9] = ["preference", "fact", "decision", "person", "project", 
 fn flow(s: State, mut v: ui.View<Msg>, t: jfa_ui.Theme) {
     let width = v.width() - s.pane.width - 16.0 - 42.0
     v.scroll("flow", ui.Box { h: .Fill, gap: 16.0, pad: ui.Insets.all(20.0) }) { mut v =>
-        jfa_ui.prose(mut v, "prose", "Run `clanka doctor --fix` to repair it, or open `~/.clanka/souls/hermes.md` yourself. Text with code between backticks still wraps at the width it is told, and (`punctuation`) stays beside its code. A lone ` is drawn.", width, t.text, t)
+        jfa_ui.prose(mut v, "prose", "Run `clanka doctor --fix` to repair it, or open `~/.clanka/souls/hermes.md` yourself. Text with code between backticks still wraps at the width it is told, and (`punctuation`) stays beside its code. A lone ` is drawn.", .Body, width, t.text, t)
         v.row("half", ui.Box { gap: 16.0 }) { mut v =>
-            v.col("w", ui.Box { w: .Fixed(260.0) }) { mut v => jfa_ui.prose(mut v, "narrow", "The same in a narrow column: `memory add` takes the text, then `--kind` and `--level`.", 260.0, t.muted, t) }
+            v.col("w", ui.Box { w: .Fixed(260.0) }) { mut v => jfa_ui.prose(mut v, "narrow", "The same in a narrow column: `memory add` takes the text, then `--kind` and `--level`.", .Meta, 260.0, t.muted, t) }
         }
         let widths: Vec<f32> = [jfa_ui.mark_width(mut v, c, t) for c in CHIPS]
         v.col("w2", ui.Box { w: .Fixed(320.0) }) { mut v =>
