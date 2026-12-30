@@ -3,10 +3,10 @@
 namespace jfa_ui.gallery
 
 @derive(Copy, Eq)
-enum Page { Basics, Table, Controls, Inputs, Flow, Select, Menu, Dialog, Confirm, Update, Sidebar }
+enum Page { Basics, Table, Controls, Inputs, Flow, Select, Menu, Dialog, Confirm, Update, Sidebar, Swatch }
 
-const PAGES: [Page; 11] = [.Basics, .Table, .Controls, .Inputs, .Flow, .Select, .Menu, .Dialog, .Confirm, .Update, .Sidebar]
-const NAMES: [str; 11] = ["Basics", "Table", "Controls", "Inputs", "Flow", "Select", "Menu", "Dialog", "Confirm", "Update", "Sidebar"]
+const PAGES: [Page; 12] = [.Basics, .Table, .Controls, .Inputs, .Flow, .Select, .Menu, .Dialog, .Confirm, .Update, .Sidebar, .Swatch]
+const NAMES: [str; 12] = ["Basics", "Table", "Controls", "Inputs", "Flow", "Select", "Menu", "Dialog", "Confirm", "Update", "Sidebar", "Swatch"]
 
 enum Msg {
     Nop
@@ -15,6 +15,7 @@ enum Msg {
     Text { s: str }
     Area { i: u64, e: jfa_ui.AreaEvent }
     Select { e: jfa_ui.PopupEvent }
+    Look { e: jfa_ui.PopupEvent }
     Menu { e: jfa_ui.PopupEvent }
     Update { a: jfa_ui.UpdateAction }
     Page { page: Page }
@@ -39,6 +40,8 @@ struct State {
     notes: jfa_ui.TextArea
     select: jfa_ui.Popup = jfa_ui.Popup {}
     chosen: Option<u64> = .Some(1)
+    look: jfa_ui.Popup = jfa_ui.Popup {}
+    looks: u64 = 0
     menu: jfa_ui.Popup = jfa_ui.Popup {}
     tip: jfa_ui.Tip = jfa_ui.Tip {}
     ticked: Set<u64> = Set.new<u64>()
@@ -55,11 +58,12 @@ fn draw(s: State, mut v: ui.View<Msg>) {
                     .Table => table(s, mut v, t)
                     .Inputs => inputs(s, mut v, t)
                     .Flow => flow(s, mut v, t)
-                    .Controls | .Select | .Menu => controls(s, mut v, t)
+                    .Controls | .Select | .Menu | .Swatch => controls(s, mut v, t)
                 }
             })
         overlays(s, mut v, t)
         jfa_ui.popup_layer(mut v, "select", s.select, t, |move e| .Select { e: move e })
+        jfa_ui.popup_layer(mut v, "look", s.look, t, |move e| .Look { e: move e })
         jfa_ui.popup_layer(mut v, "menu", s.menu, t, |move e| .Menu { e: move e })
         jfa_ui.tip_layer(mut v, "tip", s.tip, t)
     }
@@ -164,6 +168,13 @@ fn overlays(s: State, mut v: ui.View<Msg>, t: jfa_ui.Theme) {
 
 const MODELS: [str; 3] = ["Small", "Medium", "Large"]
 
+const LOOKS: [str; 2] = ["Violet", "Plain"]
+
+fn swatches(t: jfa_ui.Theme) -> Vec<jfa_ui.Swatch> {
+    let violet = ui.Color.from_rgb(if t.dark { 0xa78bfa } else { 0x6d28d9 }, 1.0)
+    [jfa_ui.Swatch { page: t.page, accent: violet, border: t.border }, jfa_ui.Swatch { page: t.page, accent: t.text, border: t.border }]
+}
+
 fn actions() -> Vec<jfa_ui.MenuItem> {
     [
         jfa_ui.MenuItem { label: "Rename", description: "Its folder keeps the old name" }, jfa_ui.MenuItem { label: "Export", description: "Nothing to export yet", disabled: true },
@@ -197,6 +208,11 @@ fn controls(s: State, mut v: ui.View<Msg>, t: jfa_ui.Theme) {
             }
             jfa_ui.settings_row(mut v, "g", jfa_ui.SettingsRow { title: "A title long enough that it cannot share one line of this row with the words after it, so something has to give", detail: "clanka too old", dot: .Some(t.warning) }, t) { mut v =>
                 jfa_ui.button(mut v, "b", "Update", jfa_ui.ButtonStyle { size: .Small }, t, .Nop)
+            }
+            jfa_ui.settings_row(mut v, "h", jfa_ui.SettingsRow { title: "Theme" }, t) { mut v =>
+                v.col("w", ui.Box { w: .Fixed(180.0) }) { mut v =>
+                    jfa_ui.select(mut v, "select", "Theme", LOOKS, .Some(s.looks), s.look, false, t, |move e| .Look { e: move e }, swatches(t))
+                }
             }
         }
         jfa_ui.checkbox(mut v, "c1", "Checked", .On, false, t, .Nop)
@@ -264,6 +280,10 @@ fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
             s.select = e.state.clone()
             if e.picked is .Some { s.chosen = e.picked }
         }
+        .Look { e } => {
+            s.look = e.state.clone()
+            if e.picked is .Some(i) { s.looks = i }
+        }
         .Menu { e } => { s.menu = e.state.clone() }
         .Update { a } => { if a is .Close { s.page = .Basics } }
         .Page { page } => {
@@ -293,6 +313,13 @@ pub fn main() -> u8 {
             for i in 0..PAGES.len() { if NAMES[i] == name { s.page = PAGES[i] } }
         }
         if s.page is .Select { s.select = jfa_ui.Popup { open: true, at: .Some(2), trigger: jfa_ui.popup_trigger(opener("d").child("w").child("select")), items: [jfa_ui.MenuItem { label: m.clone() } for m in MODELS], chosen: s.chosen } }
+        if s.page is .Swatch {
+            let colors = swatches(if s.light { jfa_ui.Theme.light() } else { jfa_ui.Theme.dark() })
+            s.look = jfa_ui.Popup {
+                open: true, at: .Some(1), trigger: jfa_ui.popup_trigger(opener("h").child("w").child("select"))
+                items: [jfa_ui.MenuItem { label: LOOKS[i].clone(), swatch: .Some(colors[i]) } for i in 0..LOOKS.len()], chosen: .Some(0)
+            }
+        }
         if s.page is .Menu { s.menu = jfa_ui.Popup { open: true, at: .Some(0), trigger: jfa_ui.popup_trigger(opener("e").child("menu")), items: actions(), width: 230.0, end: true } }
         if s.page is .Sidebar { s.menu = jfa_ui.Popup { open: true, at: .Some(0), trigger: jfa_ui.popup_trigger(ui.key("root").child("split").child("sidebar").child("side").child("new")), items: actions(), width: 320.0 } }
         let r = ui.app.Runner.open<ui.app.Main, Msg>()
@@ -301,6 +328,7 @@ pub fn main() -> u8 {
             let _ = s.brief.sync(mut r, ui.app.MAIN)
             let _ = s.notes.sync(mut r, ui.app.MAIN)
             let _ = s.select.sync(mut r, ui.app.MAIN)
+            let _ = s.look.sync(mut r, ui.app.MAIN)
             let _ = s.menu.sync(mut r, ui.app.MAIN)
         }
         0

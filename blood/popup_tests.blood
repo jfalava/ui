@@ -21,6 +21,8 @@ struct App {
     shown: bool = true
     dialog: bool = false
     closed: u64 = 0
+    /// The select's.
+    swatches: Vec<jfa_ui.Swatch> = []
 }
 
 const WIDE: f32 = 320.0
@@ -40,7 +42,7 @@ priv fn draw(s: App, mut v: ui.View<Msg>) {
                 if s.shown { v.row("row", ui.Box { justify: .End }) { mut v => if !s.dialog { opener(s, mut v, t) } } }
                 v.row("machine", ui.Box { h: .Fixed(30.0) }) { mut v => jfa_ui.text(mut v, "name", "oci-box", .Body, t) }
                 jfa_ui.tip(mut v, "Reached a minute ago", s.tip, |move tip| .Tip { tip: move tip })
-                jfa_ui.select(mut v, "other", "Other", ["One"], .None, s.menu, false, t, |move e| .Menu { e: move e })
+                jfa_ui.select(mut v, "other", "Other", ["One", "Two", "Three"], .Some(1), s.menu, false, t, |move e| .Menu { e: move e }, s.swatches)
                 v.spacer("below", .Fill, .Fixed(2000.0))
             } },
             { mut v => v.row("page", ui.Box { h: .Fill }) { mut v =>
@@ -258,4 +260,28 @@ test "two controls that share a popup: only the one that opened it is expanded" 
     r.send(.Focus { id: trigger() })
     r.send(.Key { key: .Enter })
     assert r.w.a11y.speak(trigger()).contains("expanded") && !r.w.a11y.speak(other).contains("expanded")
+}
+
+test "swatches go before the options that have one, whose presses follow, and are not read out" {
+    let r = Rig.open(App {})
+    let other = jfa_ui.popup_trigger(scroll().child("other"))
+    let entries = panel().child("entries")
+    let said = r.w.a11y.speak(other)
+    r.press(other)
+    // 5 in at either end, and entries of 28.
+    assert r.rect(panel()).h == 94.0 && r.w.rect_of(other.child("swatch")) is .None && r.w.rect_of(entries.index(0).child("swatch")) is .None
+    let alone = r.w.a11y.speak(entries.index(0))
+    r.send(.Key { key: .Escape })
+    let t = jfa_ui.Theme.dark()
+    r.app.swatches = [jfa_ui.Swatch { page: t.page, accent: t.link, border: t.border } for _ in 0..2]
+    r.sync()
+    let (on, by) = (r.rect(other.child("swatch")), r.rect(other))
+    assert on.w == 30.0 && on.h == 20.0 && on.y == by.y + 4.0
+    r.press(other)
+    // Two of 34 and one of 28.
+    let at = r.rect(panel())
+    assert at.h == 106.0 && r.rect(entries.index(1).child("swatch")).w == 40.0 && r.w.rect_of(entries.index(2).child("swatch")) is .None
+    assert r.w.a11y.speak(other).starts_with(said) && r.w.a11y.speak(entries.index(0)) == alone
+    r.click(at.x + 20.0, at.y + 5.0 + 34.0 + 33.0)
+    assert r.app.ran == [1u64]
 }

@@ -19,7 +19,7 @@ the jfa.dev brand is not here yet.
 | `input.blood`    | `text_input`                                                                     |
 | `area.blood`     | `text_area` and the `TextArea` it edits                                          |
 | `tabs.blood`     | `tabs`, `segments`                                                               |
-| `popup.blood`    | `select`, `menu`, and the `popup_layer` that draws what they open                |
+| `popup.blood`    | `select`, `menu`, a `Swatch` for either, and the `popup_layer` for what they open |
 | `tip.blood`      | `tip`: words while the pointer is on something, drawn by `tip_layer`             |
 | `status.blood`   | `spinner`, `progress`, `kbd`, `placeholder`                                      |
 | `flow.blood`     | `wrap` for items over several lines, `prose` for text with inline code           |
@@ -81,5 +81,5 @@ From this folder, with the compiler `workspace.blood` names:
 - `blood check --all-errors`, `blood lint` and `blood test`.
 - `blood build jfa_ui.gallery.main --dev -o target/gallery` builds the gallery, which shows every
   component. `GALLERY_PAGE` (`Basics`, `Table`, `Controls`, `Inputs`, `Flow`, `Select`, `Menu`,
-  `Dialog`, `Confirm`, `Update`, `Sidebar`) and `GALLERY_THEME=light` choose what it opens on, and
+  `Dialog`, `Confirm`, `Update`, `Sidebar`, `Swatch`) and `GALLERY_THEME=light` choose what it opens on, and
   `--headless-render out.png --frames 3` draws that to a PNG without a window.

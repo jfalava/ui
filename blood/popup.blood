@@ -3,6 +3,7 @@ namespace jfa_ui
 
 priv const ITEM: f32 = 28.0
 priv const ITEM_DESCRIBED: f32 = 44.0
+priv const ITEM_SWATCH: f32 = 34.0
 /// Between a popup and its control.
 const GAP: f32 = 4.0
 /// Between a popup and the window's edge, at least.
@@ -53,6 +54,47 @@ pub struct MenuItem {
     pub disabled: bool = false
     /// Draws a hairline above it.
     pub apart: bool = false
+    /// Drawn before the label.
+    pub swatch: Option<Swatch> = .None
+}
+
+/// A theme's colors, drawn as a small card: its accent down the side, then a line of it, a paler one
+/// and a faint one on the page. A screen reader skips it, so the label names the theme.
+@derive(Copy, Eq, Show)
+pub struct Swatch {
+    @std.Show(show: show_color)
+    pub page: ui.Color
+    @std.Show(show: show_color)
+    pub accent: ui.Color
+    @std.Show(show: show_color)
+    pub border: ui.Color
+}
+
+priv fn show_color(c: ui.Color, mut s: str) { s.push("rgba(${c.r}, ${c.g}, ${c.b}, ${c.a})") }
+
+/// 40 by 26, or 30 by 20 when `small`, for a control 28 tall.
+priv fn swatch<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, s: Swatch, small: bool) {
+    let (w, h, side, thick, gap): (f32, f32, f32, f32, f32) = if small { (30.0, 20.0, 4.0, 3.0, 2.0) } else { (40.0, 26.0, 6.0, 4.0, 3.0) }
+    let lines: [f32; 3] = if small { [15.0, 10.0, 18.0] } else { [20.0, 14.0, 24.0] }
+    let toward: [f32; 3] = [0.0, 0.7, 0.9]
+    let card = v.style(ui.Style {
+        bg: .Some(s.page), border_w: 1.0, border: .Some(s.border), radius: if small { 4.0 } else { 5.0 }, clip_children: true
+    })
+    v.row(key, ui.Box { w: .Fixed(w), h: .Fixed(h), align: .Center, gap: if small { 4.0 } else { 5.0 }, style: card }) { mut v =>
+        v.decorative()
+        v.rect("side", ui.Box { w: .Fixed(side), h: .Fill, style: v.style(ui.Style { bg: .Some(s.accent), corners: .Sharp }) })
+        v.col("lines", ui.Box { w: .Hug, h: .Hug, gap }) { mut v =>
+            for i in 0..3 {
+                let st = v.style(ui.Style { bg: .Some(mix_linear(s.accent, s.page, toward[i])), corners: .Capsule })
+                v.rect("line$i", ui.Box { w: .Fixed(lines[i]), h: .Fixed(thick), style: st })
+            }
+        }
+    }
+}
+
+/// `t` of the way from `a` to `b` in linear light, as the channels are stored.
+priv fn mix_linear(a: ui.Color, b: ui.Color, t: f32) -> ui.Color {
+    ui.Color { r: a.r + (b.r - a.r) * t, g: a.g + (b.g - a.g) * t, b: a.b + (b.b - a.b) * t, a: a.a + (b.a - a.a) * t }
 }
 
 /// The id of the button that opens the `select` or `menu` whose own id is `control`, for an app that
@@ -87,12 +129,13 @@ pub fn Popup.follow<Msg>(mut p: Popup, scene: ui.Scene<Msg>) -> bool {
 
 /// A button showing the chosen option, which opens the rest under it in `popup_layer`. `label` is what a screen
 /// reader calls it. Enter, Space or an arrow key opens it; the arrows, Home and End move, Enter
-/// picks, and Escape or a press elsewhere closes it.
+/// picks, and Escape or a press elsewhere closes it. `swatches` go before the options in the same
+/// places, and before the chosen one on the button.
 pub fn select<Msg: std.Storable>(
     mut v: ui.View<Msg>, key: str, label: str, options: [str], chosen: Option<u64>, state: Popup, disabled: bool, t: Theme,
-    send: |move PopupEvent| -> Msg,
+    send: |move PopupEvent| -> Msg, swatches: [Swatch] = [],
 ) {
-    let items: Vec<MenuItem> = [MenuItem { label: o.clone() } for o in options]
+    let items: Vec<MenuItem> = [MenuItem { label: options[i].clone(), swatch: if i < swatches.len() { .Some(swatches[i]) } else { .None } } for i in 0..options.len()]
     v.stack(key, ui.Box { h: .Fixed(28.0) }) { mut v =>
         let style = ButtonStyle { disabled, fill: true }
         let opens = Popup { open: true, at: if chosen is .Some { chosen } else { step(items, .None, true) }, trigger: v.scope_id().child("trigger"), items: move items, chosen }
@@ -104,6 +147,7 @@ pub fn select<Msg: std.Storable>(
             v.describe_label(label)
             let shown = if chosen is .Some(i) && i < options.len() { options[i].clone() } else { "Choose…" }
             v.describe((if disabled { ui.DISABLED } else { 0 }) | (if own.open { ui.EXPANDED } else { 0 }), shown)
+            if chosen is .Some(i) && i < options.len() && i < swatches.len() { swatch(mut v, "swatch", swatches[i], true) }
             line(mut v, "shown", shown, .Body, if chosen is .Some { t.text } else { t.muted }, t)
             v.decorative()
             v.system_symbol("arrow", "chevron.up.chevron.down", 12.0, 10.0, 1, .Color(t.muted))
@@ -155,7 +199,9 @@ priv fn popup_height(items: [MenuItem]) -> f32 {
     h
 }
 
-priv fn MenuItem.height(item: MenuItem) -> f32 { if item.description != "" { ITEM_DESCRIBED } else { ITEM } }
+priv fn MenuItem.height(item: MenuItem) -> f32 {
+    if item.description != "" { ITEM_DESCRIBED } else if item.swatch is .Some { ITEM_SWATCH } else { ITEM }
+}
 
 /// The keys live on the button, which keeps the focus while its popup is open.
 priv fn trigger<Msg: std.Storable>(mut v: ui.View<Msg>, state: Popup, opens: Popup, send: |move PopupEvent| -> Msg) {
@@ -248,6 +294,7 @@ priv fn popup_items<Msg: std.Storable>(mut v: ui.View<Msg>, state: Popup, t: The
             v.describe_label(item.label)
             let picked = state.chosen == .Some(i)
             v.describe(ui.SELECTABLE | (if picked { ui.SELECTED } else { 0 }) | (if item.disabled { ui.DISABLED } else { 0 }), item.description)
+            if item.swatch is .Some(s) { swatch(mut v, "swatch", s, false) }
             v.col("words", ui.Box { gap: 1.0 }) { mut v =>
                 v.decorative()
                 line(mut v, "label", item.label, .Body, ink, t)

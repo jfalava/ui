@@ -173,7 +173,7 @@ jobs:
         run: |
           mkdir -p target/renders
           blood build jfa_ui.gallery.main --dev -o target/gallery
-          for page in Basics Table Controls Inputs Flow Select Menu Dialog Confirm Update Sidebar; do
+          for page in Basics Table Controls Inputs Flow Select Menu Dialog Confirm Update Sidebar Swatch; do
             for theme in light dark; do
               GALLERY_PAGE=$page GALLERY_THEME=$theme target/gallery --headless-render "target/renders/$page-$theme.png" --frames 3
             done
