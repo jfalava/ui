@@ -1,0 +1,46 @@
+/// Boxed notes and small pills in a tone.
+namespace jfa_ui
+
+/// A box in `tone` around whatever `body` draws, stacked.
+pub fn callout<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, tone: Tone, t: Theme, body: |mut ui.View<Msg>| -> ()) {
+    let (bg, border) = tone_box(tone, t)
+    let st = v.style(ui.Style {
+        bg: .Some(bg)
+        border_w: if border is .Some { 1.0 } else { 0.0 }
+        border
+        radius: t.radius
+        pad: ui.Insets.xy(12.0, 10.0)
+    })
+    v.col(key, ui.Box { gap: 8.0, style: st }) { mut v => body(mut v) }
+}
+
+/// A callout of one paragraph, in the tone's ink.
+pub fn notice<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, tone: Tone, s: str, t: Theme) {
+    let ink = if tone is .Subtle { t.text } else { tone.ink(t) }
+    callout(mut v, key, tone, t) { mut v =>
+        text_in(mut v, "text", s, .Body, ink, t)
+    }
+}
+
+priv fn mark_font(t: Theme) -> ui.Font { ui.Font.sized(11.0, t.faces.medium) }
+
+/// How wide `mark` draws `label`, for `wrap`.
+pub fn mark_width<Msg: std.Storable>(mut v: ui.View<Msg>, label: str, t: Theme) -> f32 {
+    std.f32.ceil(v.measure_text(label, mark_font(t))) + 14.0
+}
+
+/// A small pill for a state or a kind.
+pub fn mark<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, label: str, tone: Tone, t: Theme) {
+    let (bg, border): (ui.Color, Option<ui.Color>) = if tone is .Neutral { (t.fill, .None) } else { tone_box(tone, t) }
+    let st = v.style(ui.Style {
+        bg: .Some(bg)
+        border_w: if border is .Some { 0.5 } else { 0.0 }
+        border
+        corners: .Capsule
+        pad: ui.Insets.xy(7.0, 0.0)
+    })
+    v.row(key, ui.Box { w: .Hug, h: .Fixed(18.0), align: .Center, style: st }) { mut v =>
+        let ink = if tone is .Neutral { t.muted } else { tone.ink(t) }
+        v.text("label", label, v.style(ui.Style { font: mark_font(t), color: .Some(ink) }))
+    }
+}

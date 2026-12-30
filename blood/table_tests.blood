@@ -1,0 +1,168 @@
+namespace jfa_ui.table_tests
+
+@derive(Copy, Eq, Show)
+enum Msg { Table { e: jfa_ui.TableEvent }, Tick { row: u64 } }
+
+struct Demo {
+    rows: u64 = 5000
+    table: jfa_ui.TableState = jfa_ui.TableState.new()
+    selected: Option<u64> = .None
+    sort: Option<jfa_ui.Sort> = .None
+    opened: Vec<u64> = []
+    ticked: Vec<u64> = []
+}
+
+priv fn draw(s: Demo, mut v: ui.View<Msg>) {
+    let t = jfa_ui.Theme.dark()
+    v.col("root", ui.Box { h: .Fill }) { mut v =>
+        jfa_ui.table(mut v, "t",
+            jfa_ui.TableSpec { label: "Memories", rows: s.rows, selected: s.selected, sort: s.sort },
+            [
+                jfa_ui.Column { title: "", label: "Ticked", width: .Fixed { pt: 36.0 } },
+                jfa_ui.Column { title: "Name", sortable: true },
+            ],
+            s.table, t, |e| .Table { e }) { mut v, r, c =>
+            if c == 0 { jfa_ui.tick(mut v, "tick", "Tick row $r", jfa_ui.Check.of(s.ticked.contains(r)), t, .Tick { row: r }) }
+            else { jfa_ui.line(mut v, "name", "Row $r", .Body, t.text, t) }
+        }
+    }
+}
+
+priv fn on(mut s: Demo, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    match msg {
+        .Tick { row } => s.ticked.push(row)
+        .Table { e } => {
+            s.table = e.state
+            match e.action {
+                .Scroll => ()
+                .Sort { column } => { s.sort = .Some(jfa_ui.Sort.next(s.sort, column)) }
+                .Select { row } => { s.selected = .Some(row) }
+                .Open { row } => s.opened.push(row)
+            }
+        }
+    }
+    cmds
+}
+
+struct Rig { w: ui.Scene<Msg>, sh: ui.FakeShell, app: Demo }
+
+priv fn Rig.open(rows: u64) -> Rig {
+    let w = ui.Scene.open<Msg>(2048, 400.0, 349.0)
+    w.prefer(.Instant)
+    let r = Rig { w, sh: ui.FakeShell {}, app: Demo { rows } }
+    r.step()
+    r
+}
+priv fn Rig.step(mut r: Rig) { let _ = r.w.step_with(r.app, mut r.sh, ui.OutlineText {}, draw) }
+priv fn Rig.send(mut r: Rig, ev: ui.Input) {
+    r.w.input_with(mut r.app, ev, draw, on)
+    r.step()
+}
+priv fn Rig.click(mut r: Rig, x: f32, y: f32) {
+    r.send(.Move { x, y })
+    r.send(.Down { x, y })
+    r.send(.Up { x, y })
+}
+priv fn Rig.key(mut r: Rig, key: ui.KeyIn) { r.send(.Key { key }) }
+
+priv fn body() -> ui.Id { ui.key("root").child("t").child("body") }
+
+// The header is 28 points and its rule 1, so row r's top is 29 + 32r and ten rows show.
+
+test "a table of thousands draws only the rows near the ones in view" {
+    let r = Rig.open(5000)
+    assert r.w.node_count() < 250
+    assert r.w.a11y.speak(body()).contains("Memories")
+}
+
+test "a press selects the row under it, and its tick box only ticks" {
+    let r = Rig.open(5000)
+    r.click(200.0, 29.0 + 32.0 * 3.0 + 1.0)
+    assert r.app.selected == .Some(3)
+    r.click(200.0, 29.0 + 32.0 * 3.0 - 1.0)
+    assert r.app.selected == .Some(2)
+    r.click(20.0, 29.0 + 32.0 * 5.0 + 16.0)
+    assert r.app.ticked.len() == 1 && r.app.ticked[0] == 5
+    assert r.app.selected == .Some(2)
+}
+
+test "a press below the last row selects nothing" {
+    let r = Rig.open(2)
+    r.click(200.0, 200.0)
+    assert r.app.selected is .None
+}
+
+test "the wheel scrolls to the end and no further, and presses follow" {
+    let r = Rig.open(100)
+    r.send(.Wheel { x: 200.0, y: 100.0, dy: 40.0 })
+    assert r.app.table.offset == 40.0
+    r.click(200.0, 29.0 + 1.0)
+    assert r.app.selected == .Some(1)
+    r.send(.Wheel { x: 200.0, y: 100.0, dy: 100000.0 })
+    assert r.app.table.offset == 100.0 * 32.0 - 320.0
+    r.click(200.0, 348.0)
+    assert r.app.selected == .Some(99)
+}
+
+test "rows are one Tab stop, and arrows move and reveal the selection" {
+    let r = Rig.open(100)
+    r.send(.Focus { id: body() })
+    r.key(.Down)
+    assert r.app.selected == .Some(0)
+    r.key(.PageDown)
+    assert r.app.selected == .Some(10)
+    // Row 10 ends at 352, 32 past the 320 in view.
+    assert r.app.table.offset == 32.0
+    r.key(.End)
+    assert r.app.selected == .Some(99) && r.app.table.offset == 2880.0
+    r.key(.Home)
+    assert r.app.selected == .Some(0) && r.app.table.offset == 0.0
+    r.key(.Up)
+    assert r.app.selected == .Some(0)
+    r.key(.Enter)
+    assert r.app.opened.len() == 1 && r.app.opened[0] == 0
+}
+
+test "a sortable header sorts, then turns round, and says so" {
+    let r = Rig.open(10)
+    r.click(60.0, 10.0)
+    assert r.app.sort == .Some(jfa_ui.Sort { column: 1 })
+    r.click(60.0, 10.0)
+    assert r.app.sort == .Some(jfa_ui.Sort { column: 1, descending: true })
+    let head = ui.key("root").child("t").child("head").child("h1")
+    assert r.w.a11y.speak(head).contains("sorted descending")
+    // The first column cannot be sorted.
+    r.click(10.0, 10.0)
+    assert r.app.sort == .Some(jfa_ui.Sort { column: 1, descending: true })
+}
+
+test "a press with no move before it, as after a keyboard scroll, selects the row it lands on" {
+    let r = Rig.open(100)
+    r.click(200.0, 40.0)
+    r.key(.End)
+    r.send(.Down { x: 200.0, y: 348.0 })
+    r.send(.Up { x: 200.0, y: 348.0 })
+    assert r.app.selected == .Some(99)
+    r.key(.Up)
+    assert r.app.selected == .Some(98)
+}
+
+test "growing the window at the end of the rows leaves no gap" {
+    let r = Rig.open(100)
+    r.send(.Wheel { x: 200.0, y: 100.0, dy: 100000.0 })
+    r.send(.Resize { width: 400.0, height: 449.0 })
+    let .Some(last) = r.w.rect_of(body().child("rows").index(99)) else { assert false; return }
+    assert last.y + last.h == 449.0
+}
+
+test "Tab goes from the header to the rows to the ticks, not through every row" {
+    let r = Rig.open(100)
+    r.key(.Tab)
+    assert r.w.focused() == ui.key("root").child("t").child("head").child("h1")
+    r.key(.Tab)
+    assert r.w.focused() == body()
+    r.key(.Tab)
+    assert r.w.focused() == body().child("rows").index(0).index(0).child("tick")
+    r.key(.Space)
+    assert r.app.ticked.len() == 1 && r.app.selected is .None
+}

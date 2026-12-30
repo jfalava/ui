@@ -1,0 +1,91 @@
+/// A sidebar beside a page, with a grip between them to drag.
+namespace jfa_ui
+
+/// How wide a sidebar is and whether it shows. Keep one in the app's state and replace it with
+/// what `split_view` sends.
+@derive(Copy, Eq, Show)
+pub struct Pane {
+    pub width: f32 = 250.0
+    pub open: bool = true
+    pub min: f32 = 200.0
+    pub max: f32 = 400.0
+    /// What Home on the grip goes back to.
+    pub usual: f32 = 250.0
+    /// The width when the drag under way began.
+    priv from: f32 = 0.0
+}
+
+/// A sidebar `width` wide at first, between `min` and `max`.
+pub fn Pane.new(width: f32, min: f32, max: f32) -> Pane { Pane { width, min, max, usual: width } }
+
+pub fn Pane.toggled(p: Pane) -> Pane { Pane { open: !p.open, ..p } }
+
+/// The same sidebar as wide as `width`, kept within its range.
+pub fn Pane.sized(p: Pane, width: f32) -> Pane {
+    Pane { width: std.num.max<f32>(p.min, std.num.min<f32>(width, p.max)), ..p }
+}
+
+/// `sidebar` on the left, `main` in a bordered panel `inset` points from the window's edges, or
+/// against them at 0. The grip between them drags, and is a Tab stop: the arrow keys move it 8
+/// points or, with Shift, 32; Home restores the usual width, End the widest, and Enter hides it.
+/// A hidden sidebar is not drawn, so the app shows its own button to bring it back.
+pub fn split_view<Msg: std.Storable>(
+    mut v: ui.View<Msg>,
+    key: str,
+    pane: Pane,
+    inset: f32,
+    t: Theme,
+    send: |Pane| -> Msg,
+    sidebar: |mut ui.View<Msg>| -> (),
+    page: |mut ui.View<Msg>| -> (),
+) {
+    let back = v.style(ui.Style { bg: .Some(t.sidebar) })
+    v.row(key, ui.Box { h: .Fill, style: back }) { mut v =>
+        if pane.open {
+            let clip = v.style(ui.Style { clip_children: true })
+            v.col("sidebar", ui.Box { w: .Fixed(pane.width), h: .Fill, style: clip }) { mut v => sidebar(mut v) }
+            grip(mut v, pane, std.num.max<f32>(inset, 6.0), t, send)
+        }
+        let left = if pane.open { 0.0 } else { inset }
+        v.col("frame", ui.Box { h: .Fill, pad: ui.Insets { left, top: inset, right: inset, bottom: inset } }) { mut v =>
+            let panel = v.style(ui.Style {
+                bg: .Some(t.page)
+                border_w: if inset > 0.0 { 1.0 } else { 0.0 }
+                border: .Some(t.border)
+                radius: if inset > 0.0 { t.radius + 4.0 } else { 0.0 }
+                clip_children: true
+            })
+            v.col("main", ui.Box { h: .Fill, style: panel }) { mut v => page(mut v) }
+        }
+    }
+}
+
+priv fn grip<Msg: std.Storable>(mut v: ui.View<Msg>, pane: Pane, w: f32, t: Theme, send: |Pane| -> Msg) {
+    let st = v.style(ui.Style {
+        bg: .Some(ui.Color.clear())
+        hover_bg: .Some(t.text.with_alpha(0.1))
+        pressed_bg: .Some(t.text.with_alpha(0.2))
+        corners: .Capsule
+    })
+    v.col("grip", ui.Box { w: .Fixed(w), h: .Fill, style: st }) { mut v =>
+        // Enter's message. A drag suppresses the click its release would send.
+        v.on_click(send(pane.toggled()))
+        v.on_drag() { e =>
+            match e.kind {
+                .Start => .Some(send(Pane { from: pane.width, ..pane }))
+                .Move => .Some(send(pane.sized(pane.from + e.dx)))
+                _ => .None
+            }
+        }
+        v.describe_label("Resize the sidebar")
+        v.describe_range(pane.width, pane.min, pane.max, true, true)
+        let none = ui.Mods {}
+        let shift = ui.Mods { shift: true }
+        v.on_key(.Left, none, send(pane.sized(pane.width - 8.0)))
+        v.on_key(.Right, none, send(pane.sized(pane.width + 8.0)))
+        v.on_key(.Left, shift, send(pane.sized(pane.width - 32.0)))
+        v.on_key(.Right, shift, send(pane.sized(pane.width + 32.0)))
+        v.on_key(.Home, none, send(pane.sized(pane.usual)))
+        v.on_key(.End, none, send(pane.sized(pane.max)))
+    }
+}

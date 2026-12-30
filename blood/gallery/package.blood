@@ -1,0 +1,10 @@
+/// Every component of `jfa_ui` in both themes, in a window or headless to a PNG.
+Package {
+    name: "jfa_ui.gallery"
+    entry: "jfa_ui.gallery.main"
+    caps: [.Stdio, .Env]
+    deps: [
+        Dep { name: "jfa_ui" },
+        Dep { name: "ui", source: .Blood, allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] },
+    ]
+}

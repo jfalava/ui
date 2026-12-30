@@ -1,0 +1,109 @@
+/// Text roles, and the few shapes text comes in: wrapping, one cut line, and code to copy.
+namespace jfa_ui
+
+/// What a piece of text is, which decides its size, face and color.
+@derive(Copy, Eq, Show)
+pub enum Text {
+    /// 13 points: paragraphs and control labels.
+    Body
+    /// `Body` in medium.
+    Strong
+    /// 12 points, muted: what sits under a title or beside a value.
+    Meta
+    /// 11 points, muted: captions, column headers. Uppercase when the theme says so.
+    Label
+    /// 15 points, semibold: a section's heading.
+    Heading
+    /// 22 points, semibold: a page's title. Uppercase when the theme says so.
+    Title
+    /// 34 points in the display face: a name at the head of a page.
+    Display
+    /// 12 points in the mono face: identifiers, numbers, commands.
+    Mono
+}
+
+/// The role's font. Pass it to `ui.View.measure_text` to measure text a component will draw.
+pub fn Text.font(role: Text, t: Theme) -> ui.Font {
+    let f = t.faces
+    let (pt, face, line): (f32, u8, f32) = match role {
+        .Body => (13.0, f.regular, 18.0)
+        .Strong => (13.0, f.medium, 18.0)
+        .Meta => (12.0, f.regular, 16.0)
+        .Label => (11.0, f.label, 14.0)
+        .Heading => (15.0, f.semibold, 20.0)
+        .Title => (22.0, f.semibold, 26.0)
+        .Display => (34.0, f.display, 38.0)
+        .Mono => (12.0, f.mono, 16.0)
+    }
+    ui.Font { line_height: line, trim_line_height: false, ..ui.Font.sized(pt, face) }
+}
+
+/// The role's font and color, to change and pass to `ui.View.style`.
+pub fn Text.style(role: Text, t: Theme) -> ui.Style {
+    ui.Style {
+        font: role.font(t)
+        color: .Some(if role is .Meta | .Label { t.muted } else { t.text })
+    }
+}
+
+priv fn cased(role: Text, s: str, t: Theme) -> str {
+    if t.uppercase && role is .Label | .Title { std.text.upper(s) } else { s.clone() }
+}
+
+/// Text that wraps to the width it is given.
+pub fn text<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, s: str, role: Text, t: Theme) {
+    text_in(mut v, key, s, role, role.style(t).color ?? t.text, t)
+}
+
+/// `text` in another color, such as a tone's `ink`.
+pub fn text_in<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, s: str, role: Text, color: ui.Color, t: Theme) {
+    let st = v.style(role.style(t).with_color(color))
+    v.text(key, cased(role, s, t), st)
+    if role is .Heading | .Title | .Display { v.describe_heading() }
+}
+
+/// One line across its container, cut with an ellipsis where it does not fit.
+pub fn line<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, s: str, role: Text, color: ui.Color, t: Theme) {
+    line_aligned(mut v, key, s, role, color, .Left, t)
+}
+
+/// `line`, set to a side: for a table column that is not on the left.
+pub fn line_aligned<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, s: str, role: Text, color: ui.Color, align: ui.TextAlign, t: Theme) {
+    let font = role.font(t)
+    let st = v.style(ui.Style { font: ui.Font { align, ..font }, color: .Some(color) })
+    v.text_box(key, cased(role, s, t), .Fill, .Fixed(font.line_height), st)
+}
+
+/// A dot for a state, 8 points across. Say the state in words beside it: a screen reader skips it.
+pub fn dot<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, color: ui.Color) {
+    let st = v.style(ui.Style { bg: .Some(color), corners: .Circle })
+    v.rect(key, ui.Box { w: .Fixed(8.0), h: .Fixed(8.0), style: st })
+    v.decorative()
+}
+
+/// A hairline across its container.
+pub fn rule<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, t: Theme) {
+    let st = v.style(ui.Style { bg: .Some(t.border), corners: .Sharp })
+    v.rect(key, ui.Box { h: .Fixed(1.0), style: st })
+    v.decorative()
+}
+
+/// A path or a program's output: mono on the quiet fill, wrapping.
+pub fn code<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, s: str, t: Theme) {
+    let st = v.style(ui.Style { bg: .Some(t.fill), radius: t.radius, pad: ui.Insets.all(10.0) })
+    v.col(key, ui.Box { style: st }) { mut v => text(mut v, "code", s, .Mono, t) }
+}
+
+/// A command to run, with a button that sends `copy`. The app puts the text on the clipboard, since
+/// only it holds the window: `ui.Window.clipboard_write` inside `ui.app.Runner.with_window`.
+pub fn command<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, s: str, t: Theme, move copy: Msg) {
+    let st = v.style(ui.Style {
+        bg: .Some(t.fill)
+        radius: t.radius
+        pad: ui.Insets { left: 10.0, top: 4.0, right: 4.0, bottom: 4.0 }
+    })
+    v.row(key, ui.Box { gap: 8.0, align: .Center, style: st }) { mut v =>
+        v.col("text", ui.Box {}) { mut v => text(mut v, "code", s, .Mono, t) }
+        icon_button(mut v, "copy", "Copy the command", "doc.on.doc", ButtonStyle { kind: .Ghost, size: .Small }, t, move copy)
+    }
+}

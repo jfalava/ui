@@ -1,0 +1,66 @@
+namespace jfa_ui.split_tests
+
+@derive(Copy, Eq, Show)
+enum Msg { Pane { p: jfa_ui.Pane } }
+@derive(Copy)
+struct Demo { pane: jfa_ui.Pane = jfa_ui.Pane.new(250.0, 200.0, 400.0) }
+
+priv fn draw(s: Demo, mut v: ui.View<Msg>) {
+    let t = jfa_ui.Theme.light()
+    jfa_ui.split_view(mut v, "split", s.pane, 8.0, t, |p| .Pane { p },
+        { mut v => jfa_ui.text(mut v, "side", "Side", .Body, t) },
+        { mut v => jfa_ui.text(mut v, "page", "Page", .Body, t) })
+}
+priv fn on(mut s: Demo, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    match msg { .Pane { p } => { s.pane = p } }
+    cmds
+}
+
+struct Rig { w: ui.Scene<Msg>, sh: ui.FakeShell, app: Demo }
+priv fn Rig.open() -> Rig {
+    let w = ui.Scene.open<Msg>(256, 800.0, 400.0)
+    w.prefer(.Instant)
+    let r = Rig { w, sh: ui.FakeShell {}, app: Demo {} }
+    r.step()
+    r
+}
+priv fn Rig.step(mut r: Rig) { let _ = r.w.step_with(r.app, mut r.sh, ui.OutlineText {}, draw) }
+priv fn Rig.send(mut r: Rig, ev: ui.Input) {
+    r.w.input_with(mut r.app, ev, draw, on)
+    r.step()
+}
+priv fn Rig.key(mut r: Rig, key: ui.KeyIn, shift: bool) { r.send(.Key { key, mods: ui.Mods { shift } }) }
+priv fn grip() -> ui.Id { ui.key("split").child("grip") }
+
+test "the grip drags the sidebar within its range, and a release does not hide it" {
+    let r = Rig.open()
+    r.send(.Down { x: 254.0, y: 200.0 })
+    r.send(.Move { x: 284.0, y: 200.0 })
+    assert r.app.pane.width == 280.0
+    // The second move counts from where the drag began, not from where the grip is now.
+    r.send(.Move { x: 294.0, y: 200.0 })
+    assert r.app.pane.width == 290.0
+    r.send(.Move { x: 700.0, y: 200.0 })
+    assert r.app.pane.width == 400.0
+    r.send(.Move { x: 10.0, y: 200.0 })
+    r.send(.Up { x: 10.0, y: 200.0 })
+    assert r.app.pane.width == 200.0 && r.app.pane.open
+}
+
+test "the grip works from the keyboard, and Enter hides the sidebar" {
+    let r = Rig.open()
+    r.send(.Focus { id: grip() })
+    r.key(.Right, false)
+    assert r.app.pane.width == 258.0
+    r.key(.Left, true)
+    assert r.app.pane.width == 226.0
+    r.key(.End, false)
+    assert r.app.pane.width == 400.0
+    r.key(.Home, false)
+    assert r.app.pane.width == 250.0
+    r.key(.Enter, false)
+    assert !r.app.pane.open
+    assert r.w.rect_of(ui.key("split").child("sidebar")) is .None
+    let .Some(page) = r.w.rect_of(ui.key("split").child("frame").child("main")) else { assert false; return }
+    assert page.x == 8.0 && page.w == 784.0
+}

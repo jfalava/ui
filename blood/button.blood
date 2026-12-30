@@ -1,0 +1,108 @@
+/// Push buttons and icon buttons.
+namespace jfa_ui
+
+/// How much a button asks for attention.
+@derive(Copy, Eq, Show)
+pub enum ButtonKind {
+    /// Filled with the accent: the one thing to do here.
+    Contrast
+    /// Filled quietly, with no border.
+    Neutral
+    /// Bordered.
+    Outline
+    /// No box until hovered.
+    Ghost
+    /// In the danger ink.
+    Danger
+}
+
+/// 24, 28 or 32 points tall.
+@derive(Copy, Eq, Show)
+pub enum ButtonSize { Small, Medium, Large }
+
+pub fn ButtonSize.height(s: ButtonSize) -> f32 {
+    match s {
+        .Small => 24.0
+        .Medium => 28.0
+        .Large => 32.0
+    }
+}
+
+@derive(Copy, Eq, Show)
+pub struct ButtonStyle {
+    pub kind: ButtonKind = .Outline
+    pub size: ButtonSize = .Medium
+    /// Drawn faded, out of the Tab order, and read as disabled. Its message is never sent.
+    pub disabled: bool = false
+    /// As wide as its container, instead of its label.
+    pub fill: bool = false
+}
+
+/// (fill, ink, border).
+priv fn button_colors(kind: ButtonKind, t: Theme) -> (ui.Color, ui.Color, ui.Color) {
+    let none = ui.Color.clear()
+    match kind {
+        .Contrast => (t.accent, t.on_accent, none)
+        .Neutral => (t.fill, t.text, none)
+        .Outline => (t.surface, t.text, t.border)
+        .Ghost => (none, t.text, none)
+        .Danger => (ui.Color.over_srgb(t.surface, t.danger, 0.1), t.danger, ui.Color.over_srgb(t.surface, t.danger, 0.3))
+    }
+}
+
+/// How wide `button` draws `label`, for `wrap`.
+pub fn button_width<Msg: std.Storable>(mut v: ui.View<Msg>, label: str, spec: ButtonStyle, t: Theme) -> f32 {
+    std.f32.ceil(v.measure_text(label, button_font(spec, t))) + 2.0 * button_pad(spec)
+}
+
+priv fn button_pad(spec: ButtonStyle) -> f32 { if spec.size is .Small { 9.0 } else { 12.0 } }
+
+priv fn button_font(spec: ButtonStyle, t: Theme) -> ui.Font {
+    ui.Font.aligned(if spec.size is .Small { 12.0 } else { 13.0 }, t.faces.medium, .Center)
+}
+
+/// The box a button is: `focus_for` is the control's id, so its ring follows the box.
+priv fn button_box_style(spec: ButtonStyle, pad: ui.Insets, id: ui.Id, t: Theme) -> ui.Style {
+    let (bg, ink, border) = button_colors(spec.kind, t)
+    let (hover, pressed) = state_fills(bg, ink)
+    ui.Style {
+        font: button_font(spec, t)
+        color: .Some(ink)
+        bg: .Some(bg)
+        hover_bg: if spec.disabled { .None } else { .Some(hover) }
+        pressed_bg: if spec.disabled { .None } else { .Some(pressed) }
+        border_w: if border.a > 0.0 { 1.0 } else { 0.0 }
+        border: .Some(border)
+        radius: t.radius
+        pad
+        opacity: if spec.disabled { 0.45 } else { 1.0 }
+        focus_for: id
+    }
+}
+
+/// A button that sends `msg`.
+pub fn button<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, label: str, spec: ButtonStyle, t: Theme, move msg: Msg) {
+    let w: ui.Sizing = if spec.fill { .Fill } else { .Hug }
+    let st = button_box_style(spec, ui.Insets.xy(button_pad(spec), 0.0), v.scope_id().child(key), t)
+    v.row(key, ui.Box { w, h: .Fixed(spec.size.height()), align: .Center, justify: .Center, style: v.style(st) }) { mut v =>
+        if spec.disabled { v.describe(ui.DISABLED, "") } else { v.on_click(move msg) }
+        v.describe_label(label)
+        v.text_box("label", label, w, .Hug, v.style(ui.Style { font: st.font, color: st.color }))
+        v.decorative()
+    }
+}
+
+/// A square button with a symbol, an SF Symbol's name. `label` is what a screen reader says.
+pub fn icon_button<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, label: str, symbol: str, spec: ButtonStyle, t: Theme, move msg: Msg) {
+    let side = spec.size.height()
+    let st = v.style(button_box_style(spec, ui.Insets.zero(), v.scope_id().child(key), t))
+    let (_, ink, _) = button_colors(spec.kind, t)
+    let tint = if spec.kind is .Ghost { t.muted } else { ink }
+    v.row(key, ui.Box { w: .Fixed(side), h: .Fixed(side), align: .Center, justify: .Center, style: st }) { mut v =>
+        if spec.disabled { v.describe(ui.DISABLED, "") } else { v.on_click(move msg) }
+        v.describe_label(label)
+        let glyph: f32 = if spec.size is .Small { 12.0 } else { 14.0 }
+        v.system_symbol("icon", symbol, glyph + 2.0, glyph, 1, .Color(tint))
+        v.decorative()
+    }
+}

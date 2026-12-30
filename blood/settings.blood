@@ -1,0 +1,52 @@
+/// Grouped settings, as macOS draws them: a heading over a surface of rows split by hairlines.
+namespace jfa_ui
+
+/// Rows' side padding. Headings and hairlines are inset by it too, so they line up with the text.
+priv const PAD: f32 = 14.0
+
+/// A heading, or none for `""`, over a surface. Draw its rows in `body` with `settings_row`.
+pub fn settings_group<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, title: str, t: Theme, body: |mut ui.View<Msg>| -> ()) {
+    v.col(key, ui.Box { gap: 8.0 }) { mut v =>
+        if title != "" {
+            v.row("heading", ui.Box { pad: ui.Insets.xy(PAD, 0.0) }) { mut v =>
+                text(mut v, "text", title, .Heading, t)
+            }
+        }
+        let st = v.style(ui.Style {
+            bg: .Some(t.surface), border_w: 1.0, border: .Some(t.border), radius: t.radius + 4.0
+        })
+        v.col("rows", ui.Box { style: st }) { mut v => body(mut v) }
+    }
+}
+
+pub struct SettingsRow {
+    pub title: str
+    /// Muted, under the title, wrapping. None for `""`.
+    pub description: str = ""
+    /// A status dot before the title.
+    pub dot: Option<ui.Color> = .None
+}
+
+/// One setting: its words on the left and what `control` draws on the right, centred. A row with
+/// nothing to set passes `{ _ => }`.
+pub fn settings_row<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, spec: SettingsRow, t: Theme, control: |mut ui.View<Msg>| -> ()) {
+    v.col(key, ui.Box {}) { mut v =>
+        // The hairline above the row. The first row's falls on the surface's own border.
+        v.row("rule", ui.Box { pad: ui.Insets.xy(PAD, 0.0) }) { mut v =>
+            v.decorative()
+            rule(mut v, "line", t)
+        }
+        v.row("row", ui.Box { gap: PAD, align: .Center, pad: ui.Insets.xy(PAD, 10.0) }) { mut v =>
+            v.row("words", ui.Box { gap: 8.0 }) { mut v =>
+                if spec.dot is .Some(color) {
+                    v.row("dot", ui.Box { w: .Hug, h: .Fixed(18.0), align: .Center }) { mut v => dot(mut v, "dot", color) }
+                }
+                v.col("text", ui.Box { gap: 2.0 }) { mut v =>
+                    text(mut v, "title", spec.title, .Body, t)
+                    if spec.description != "" { text(mut v, "description", spec.description, .Meta, t) }
+                }
+            }
+            v.row("control", ui.Box { w: .Hug, gap: 8.0, align: .Center }) { mut v => control(mut v) }
+        }
+    }
+}

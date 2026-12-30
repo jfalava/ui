@@ -1,0 +1,144 @@
+/// The gallery's window. `GALLERY_PAGE` (a page's name) and `GALLERY_THEME=light` choose what it
+/// opens on, so a script can render every page: `gallery --headless-render out.png --frames 3`.
+namespace jfa_ui.gallery
+
+@derive(Copy, Eq)
+enum Page { Basics, Table }
+
+const PAGES: [Page; 2] = [.Basics, .Table]
+const NAMES: [str; 2] = ["Basics", "Table"]
+
+@derive(Copy)
+enum Msg {
+    Nop
+    Page { page: Page }
+    Theme
+    Pane { pane: jfa_ui.Pane }
+    Table { e: jfa_ui.TableEvent }
+    Tick { row: u64 }
+}
+
+struct State {
+    page: Page = .Basics
+    light: bool = false
+    pane: jfa_ui.Pane = jfa_ui.Pane.new(180.0, 150.0, 300.0)
+    table: jfa_ui.TableState = jfa_ui.TableState.new()
+    selected: Option<u64> = .Some(2)
+    sort: Option<jfa_ui.Sort> = .Some(jfa_ui.Sort { column: 1 })
+    ticked: Set<u64> = Set.new<u64>()
+}
+
+fn draw(s: State, mut v: ui.View<Msg>) {
+    let t = if s.light { jfa_ui.Theme.light() } else { jfa_ui.Theme.dark() }
+    jfa_ui.split_view(mut v, "split", s.pane, 8.0, t, |pane| .Pane { pane },
+        { mut v => sidebar(s, mut v, t) },
+        { mut v =>
+            match s.page {
+                .Basics => basics(s, mut v, t)
+                .Table => table(s, mut v, t)
+            }
+        })
+}
+
+fn sidebar(s: State, mut v: ui.View<Msg>, t: jfa_ui.Theme) {
+    v.col("side", ui.Box { h: .Fill, gap: 4.0, pad: ui.Insets { left: 8.0, top: 44.0, right: 4.0, bottom: 8.0 } }) { mut v =>
+        for i in 0..PAGES.len() {
+            let page = PAGES[i]
+            let kind: jfa_ui.ButtonKind = if page == s.page { .Neutral } else { .Ghost }
+            jfa_ui.button(mut v, NAMES[i], NAMES[i], jfa_ui.ButtonStyle { kind, fill: true }, t, .Page { page })
+        }
+        v.spacer("gap", .Fill, .Fill)
+        jfa_ui.button(mut v, "theme", if s.light { "Dark theme" } else { "Light theme" }, jfa_ui.ButtonStyle { size: .Small, fill: true }, t, .Theme)
+    }
+}
+
+fn basics(_s: State, mut v: ui.View<Msg>, t: jfa_ui.Theme) {
+    v.scroll("basics", ui.Box { h: .Fill, gap: 16.0, pad: ui.Insets.all(20.0) }) { mut v =>
+        jfa_ui.text(mut v, "display", "Display", .Display, t)
+        jfa_ui.text(mut v, "title", "Title: a page's name", .Title, t)
+        jfa_ui.text(mut v, "body", "Body wraps to the width it is given, as this sentence does once the window is narrow enough to need a second line for it.", .Body, t)
+        jfa_ui.text(mut v, "meta", "Meta: what sits under a title or beside a value", .Meta, t)
+        jfa_ui.text(mut v, "label", "Label: captions", .Label, t)
+        jfa_ui.command(mut v, "command", "brew install jfalava/tap/clanka", t, .Nop)
+        for i in 0..3 {
+            let size: jfa_ui.ButtonSize = if i == 0 { .Small } else if i == 1 { .Medium } else { .Large }
+            v.row("buttons$i", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+                jfa_ui.button(mut v, "contrast", "Contrast", jfa_ui.ButtonStyle { kind: .Contrast, size }, t, .Nop)
+                jfa_ui.button(mut v, "neutral", "Neutral", jfa_ui.ButtonStyle { kind: .Neutral, size }, t, .Nop)
+                jfa_ui.button(mut v, "outline", "Outline", jfa_ui.ButtonStyle { kind: .Outline, size }, t, .Nop)
+                jfa_ui.button(mut v, "ghost", "Ghost", jfa_ui.ButtonStyle { kind: .Ghost, size }, t, .Nop)
+                jfa_ui.button(mut v, "danger", "Danger", jfa_ui.ButtonStyle { kind: .Danger, size }, t, .Nop)
+                jfa_ui.button(mut v, "off", "Disabled", jfa_ui.ButtonStyle { size, disabled: true }, t, .Nop)
+                jfa_ui.icon_button(mut v, "icon", "Refresh", "arrow.clockwise", jfa_ui.ButtonStyle { size }, t, .Nop)
+                jfa_ui.icon_button(mut v, "icon2", "More", "ellipsis", jfa_ui.ButtonStyle { kind: .Ghost, size }, t, .Nop)
+            }
+        }
+        v.row("marks", ui.Box { gap: 6.0 }) { mut v =>
+            for i in 0..TONES.len() { jfa_ui.mark(mut v, "m$i", TONE_NAMES[i], TONES[i], t) }
+        }
+        for i in 0..TONES.len() { jfa_ui.notice(mut v, "n$i", TONES[i], "${TONE_NAMES[i]}: a callout in this tone.", t) }
+        jfa_ui.settings_group(mut v, "group", "Settings", t) { mut v =>
+            jfa_ui.settings_row(mut v, "a", jfa_ui.SettingsRow { title: "With a description", description: "It wraps under the title, however long it gets, and leaves the control its room on the right of the row." }, t) { mut v =>
+                jfa_ui.button(mut v, "b", "Change", jfa_ui.ButtonStyle { size: .Small }, t, .Nop)
+            }
+            jfa_ui.settings_row(mut v, "b", jfa_ui.SettingsRow { title: "With a status", dot: .Some(t.success) }, t) { mut v =>
+                jfa_ui.text(mut v, "v", "Running", .Meta, t)
+            }
+        }
+    }
+}
+
+const TONES: [jfa_ui.Tone; 6] = [.Neutral, .Subtle, .Accent, .Success, .Warning, .Danger]
+const TONE_NAMES: [str; 6] = ["Neutral", "Subtle", "Accent", "Success", "Warning", "Danger"]
+
+fn table(s: State, mut v: ui.View<Msg>, t: jfa_ui.Theme) {
+    v.col("table", ui.Box { h: .Fill, gap: 12.0, pad: ui.Insets.all(20.0) }) { mut v =>
+        jfa_ui.text(mut v, "title", "10,000 rows", .Title, t)
+        jfa_ui.table(mut v, "rows", jfa_ui.TableSpec { label: "Memories", rows: 10_000, selected: s.selected, sort: s.sort },
+            [
+                jfa_ui.Column { title: "", label: "Ticked", width: .Fixed { pt: 36.0 } },
+                jfa_ui.Column { title: "#", width: .Fixed { pt: 64.0 }, align: .Right, sortable: true },
+                jfa_ui.Column { title: "Level", width: .Fixed { pt: 90.0 } },
+                jfa_ui.Column { title: "Memory", width: .Flex { min: 160.0 } },
+            ],
+            s.table, t, |e| .Table { e }) { mut v, r, c =>
+            // The rows' order is the app's: here a number stands in for the sorted list.
+            let id = if s.sort is .Some(by) && by.descending { 9_999 - r } else { r }
+            match c {
+                0 => jfa_ui.tick(mut v, "tick", "Tick memory $id", jfa_ui.Check.of(s.ticked.contains(id)), t, .Tick { row: id })
+                1 => jfa_ui.line_aligned(mut v, "id", "#$id", .Mono, t.muted, .Right, t)
+                2 => jfa_ui.mark(mut v, "level", if id % 3 == 0 { "core" } else { "recall" }, if id % 3 == 0 { .Accent } else { .Neutral }, t)
+                _ => jfa_ui.line(mut v, "text", "Memory $id, whose words are cut with an ellipsis where the column ends", .Body, t.text, t)
+            }
+        }
+    }
+}
+
+fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    match move msg {
+        .Nop => ()
+        .Page { page } => { s.page = page }
+        .Theme => { s.light = !s.light }
+        .Pane { pane } => { s.pane = pane }
+        .Tick { row } => { if s.ticked.contains(row) { let _ = s.ticked.remove(row) } else { let _ = s.ticked.insert(row) } }
+        .Table { e } => {
+            s.table = e.state
+            match e.action {
+                .Select { row } => { s.selected = .Some(row) }
+                .Sort { column } => { s.sort = .Some(jfa_ui.Sort.next(s.sort, column)) }
+                _ => ()
+            }
+        }
+    }
+    cmds
+}
+
+pub fn main() -> u8 {
+    provide { ui.WindowHost, std.sys.Host } {
+        let s = State { light: std.sys.Env.var("GALLERY_THEME") == .Some("light") }
+        if std.sys.Env.var("GALLERY_PAGE") is .Some(name) {
+            for i in 0..PAGES.len() { if NAMES[i] == name { s.page = PAGES[i] } }
+        }
+        ui.run("jfa_ui", 860.0, 860.0, s, draw, on)
+    }
+}

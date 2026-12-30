@@ -1,0 +1,255 @@
+/// A table of any length: a header over the rows in view, drawn from a closure. The app owns the
+/// rows, their order and what is selected; `TableState` holds the rest.
+namespace jfa_ui
+
+/// Every row's height. Cells draw one line, centred in it.
+pub const TABLE_ROW: f32 = 32.0
+priv const TABLE_HEAD: f32 = 28.0
+/// How far past each edge rows are drawn, so a scroll never uncovers a blank.
+priv const TABLE_OVER: f32 = 4.0 * TABLE_ROW
+
+@derive(Copy, Eq, Show)
+pub enum ColumnWidth {
+    Fixed { pt: f32 }
+    /// An equal share of what the fixed columns leave, and at least `min`.
+    Flex { min: f32 }
+}
+
+pub struct Column {
+    /// The header's words. `""` draws none: say what the column holds in `label`.
+    pub title: str
+    pub width: ColumnWidth = .Flex { min: 80.0 }
+    pub align: ui.TextAlign = .Left
+    /// Its header is a button that sends `TableAction.Sort`.
+    pub sortable: bool = false
+    /// What a screen reader calls it, when that is not `title`.
+    pub label: str = ""
+}
+
+@derive(Copy, Eq, Show)
+pub struct Sort {
+    /// An index into the table's columns.
+    pub column: u64
+    pub descending: bool = false
+}
+
+/// What a press on `column`'s header sorts by: the other way when it is sorted already.
+pub fn Sort.next(now: Option<Sort>, column: u64) -> Sort {
+    if now is .Some(s) && s.column == column { Sort { column, descending: !s.descending } } else { Sort { column } }
+}
+
+/// Where a table is scrolled and what the pointer is over. Keep one per table, and replace it with
+/// the one in each `TableEvent`.
+@derive(Copy, Eq, Show)
+pub struct TableState {
+    /// Points of rows above the top edge.
+    pub offset: f32 = 0.0
+    /// How far down the rows the pointer is, as of when it last entered one.
+    priv at: Option<f32> = .None
+    /// The rows' height and the rest of the window's, as of the last event.
+    priv view: f32 = 0.0
+    priv rest: f32 = 0.0
+}
+
+/// At the top, with the pointer elsewhere.
+pub fn TableState.new() -> TableState { TableState {} }
+
+/// Scrolls just far enough to show `row`.
+pub fn TableState.reveal(mut s: TableState, row: u64) {
+    let top = row.to_f32() * TABLE_ROW
+    if top < s.offset { s.offset = top }
+    else if top + TABLE_ROW > s.offset + s.view { s.offset = top + TABLE_ROW - s.view }
+}
+
+@derive(Copy, Eq, Show)
+pub enum TableAction {
+    /// Scrolled, or the pointer moved to another row: only `state` changed.
+    Scroll
+    /// A sortable header was pressed. `Sort.next` gives the order it asks for.
+    Sort { column: u64 }
+    /// A row was pressed, or reached with the arrow keys, Page Up, Page Down, Home or End.
+    Select { row: u64 }
+    /// Enter or Space was pressed on the selected row.
+    Open { row: u64 }
+}
+
+@derive(Copy, Eq, Show)
+pub struct TableEvent {
+    pub action: TableAction
+    pub state: TableState
+}
+
+pub struct TableSpec {
+    /// What a screen reader calls the table.
+    pub label: str
+    pub rows: u64
+    pub selected: Option<u64> = .None
+    pub sort: Option<Sort> = .None
+}
+
+priv fn clamp_offset(y: f32, rows: u64, view: f32) -> f32 {
+    std.num.max<f32>(0.0, std.num.min<f32>(y, rows.to_f32() * TABLE_ROW - view))
+}
+
+/// The row a key moves to from `now`, or none where the key is not the table's.
+priv fn key_row(key: ui.KeyIn, now: Option<u64>, rows: u64, view: f32) -> Option<u64> {
+    if rows == 0 { return .None }
+    let last = rows - 1
+    let page = std.num.max<u64>(1, (std.num.max<f32>(0.0, view) / TABLE_ROW).to_u64())
+    match key {
+        .Down => .Some(if now is .Some(r) { std.num.min<u64>(r + 1, last) } else { 0 })
+        .Up => .Some(if now is .Some(r) { r.saturating_sub(1) } else { last })
+        .PageDown => .Some(std.num.min<u64>((now ?? 0) + page, last))
+        .PageUp => .Some((now ?? 0).saturating_sub(page))
+        .Home => .Some(0)
+        .End => .Some(last)
+        _ => .None
+    }
+}
+
+/// The table, filling its container. `cell` draws column `col` of row `row`, inside a box that is
+/// already as wide as the column, so end with `line` or a control. The rows are one stop for Tab
+/// and move with the arrow keys; controls inside cells are stops of their own.
+pub fn table<Msg: std.Storable>(
+    mut v: ui.View<Msg>,
+    key: str,
+    spec: TableSpec,
+    columns: [Column],
+    state: TableState,
+    t: Theme,
+    send: |TableEvent| -> Msg,
+    cell: |mut ui.View<Msg>, u64, u64| -> (),
+) {
+    v.col(key, ui.Box { h: .Fill }) { mut v =>
+        header(mut v, spec, columns, state, t, send)
+        rule(mut v, "rule", t)
+        // The window's height stands in for the rows' until an event has measured them.
+        let view = std.num.max<f32>(0.0, v.height() - state.rest)
+        let offset = if state.view > 0.0 { clamp_offset(state.offset, spec.rows, view) } else { state.offset }
+        let first = std.num.max<f32>(0.0, (offset - TABLE_OVER) / TABLE_ROW).to_u64()
+        let end = std.num.min<u64>(spec.rows, ((offset + view + TABLE_OVER) / TABLE_ROW).to_u64() + 1)
+        let anchor = (offset / TABLE_ROW).to_u64()
+        let at = ui.ListAt {
+            first, end, anchor, top: anchor.to_f32() * TABLE_ROW - offset, sticky: .None, count: spec.rows
+        }
+        let clip = v.style(ui.Style { clip_children: true, focus_for: v.scope_id().child("body") })
+        v.col("body", ui.Box { h: .Fill, style: clip }) { mut v =>
+            rows_stop(mut v, spec, TableState { offset, ..state }, send)
+            v.list("rows", ui.Box { h: .Fill }, at) { mut v =>
+                let hover = row_at(state.at, offset, spec.rows)
+                for r in first..end {
+                    let selected = spec.selected == .Some(r)
+                    let bg = if selected { t.selected } else if hover == .Some(r) { t.fill.with_alpha(0.6) } else { ui.Color.clear() }
+                    let st = v.style(ui.Style { bg: .Some(bg), radius: t.radius, pad: ui.Insets.xy(4.0, 0.0) })
+                    v.row_ix(r, ui.Box { h: .Fixed(TABLE_ROW), align: .Center, style: st }) { mut v =>
+                        v.describe(if selected { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "")
+                        for c in 0..columns.len() {
+                            v.row_ix(c, cell_box(columns[c])) { mut v => cell(mut v, r, c) }
+                        }
+                    }
+                }
+            }
+        }
+        let window = v.height()
+        v.on_input() { move e =>
+            let now = TableState { offset, view: e.rect.h, rest: window - e.rect.h, ..state }
+            match table_input(e, now, spec) {
+                .Send(ev) => .Send(send(ev))
+                .Take => .Take
+                .Pass => .Pass
+            }
+        }
+    }
+}
+
+priv fn header<Msg: std.Storable>(mut v: ui.View<Msg>, spec: TableSpec, columns: [Column], state: TableState, t: Theme, send: |TableEvent| -> Msg) {
+    let head = v.style(ui.Style { pad: ui.Insets.xy(4.0, 0.0) })
+    v.row("head", ui.Box { h: .Fixed(TABLE_HEAD), align: .Center, style: head }) { mut v =>
+        for c in 0..columns.len() {
+            header_cell(mut v, "h$c", columns[c], c, spec.sort, t, send(TableEvent { action: .Sort { column: c }, state }))
+        }
+    }
+}
+
+/// Makes the rows one Tab stop. A press selects the row the pointer is over through the click, not
+/// through `on_input`, which would take the press from a control inside the row.
+priv fn rows_stop<Msg: std.Storable>(mut v: ui.View<Msg>, spec: TableSpec, state: TableState, send: |TableEvent| -> Msg) {
+    let press: TableAction = if row_at(state.at, state.offset, spec.rows) is .Some(row) { .Select { row } } else { .Scroll }
+    v.on_click(send(TableEvent { action: press, state }))
+    if spec.selected is .Some(row) {
+        v.on_key(.Enter, ui.Mods {}, send(TableEvent { action: .Open { row }, state }))
+        v.on_key(.Space, ui.Mods {}, send(TableEvent { action: .Open { row }, state }))
+    }
+    v.describe_label(spec.label)
+}
+
+/// The row `y` points below the rows' top edge.
+priv fn row_at(y: Option<f32>, offset: f32, rows: u64) -> Option<u64> {
+    let .Some(at) = y else { return .None }
+    let r = ((at + offset) / TABLE_ROW).to_u64()
+    if r < rows { .Some(r) } else { .None }
+}
+
+priv fn table_input(e: ui.InputEvent, now: TableState, spec: TableSpec) -> ui.Reply<TableEvent> {
+    let inside: Option<f32> = if e.y >= 0.0 && e.y < e.rect.h { .Some(e.y) } else { .None }
+    match e.kind {
+        .Wheel { dy, .. } => {
+            let offset = clamp_offset(now.offset + dy, spec.rows, now.view)
+            // At either end the wheel is left for whatever scrolls around the table.
+            if offset == now.offset { .Pass } else {
+                .Send(TableEvent { action: .Scroll, state: TableState { offset, at: inside, ..now } })
+            }
+        }
+        .Move => {
+            if row_at(inside, now.offset, spec.rows) == row_at(now.at, now.offset, spec.rows) { .Pass } else {
+                .Send(TableEvent { action: .Scroll, state: TableState { at: inside, ..now } })
+            }
+        }
+        .Leave => .Send(TableEvent { action: .Scroll, state: TableState { at: .None, ..now } })
+        .Down { button, .. } => {
+            // A press with no move before it, as after the keyboard scrolled the rows.
+            if now.at is .None && button is .Left && row_at(inside, now.offset, spec.rows) is .Some(row) {
+                .Send(TableEvent { action: .Select { row }, state: TableState { at: inside, ..now } })
+            } else { .Pass }
+        }
+        .Key { key, .. } => {
+            if e.mods != (ui.Mods {}) { return .Pass }
+            let .Some(row) = key_row(key, spec.selected, spec.rows, now.view) else { return .Pass }
+            let state = now
+            state.reveal(row)
+            if state.offset != now.offset { state.at = .None }
+            .Send(TableEvent { action: .Select { row }, state })
+        }
+        _ => .Pass
+    }
+}
+
+priv fn cell_box(c: Column) -> ui.Box {
+    let justify: ui.Justify = match c.align { .Right => .End, .Center => .Center, _ => .Start }
+    let (w, min_w): (ui.Sizing, f32) = match c.width {
+        .Fixed { pt } => (.Fixed(pt), 0.0)
+        .Flex { min } => (.Fill, min)
+    }
+    ui.Box { w, min_w, h: .Fill, align: .Center, justify, pad: ui.Insets.xy(8.0, 0.0) }
+}
+
+priv fn header_cell<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, c: Column, ix: u64, sort: Option<Sort>, t: Theme, move press: Msg) {
+    let label = if c.label != "" { c.label } else { c.title }
+    let sorted: Option<bool> = if sort is .Some(s) && s.column == ix { .Some(s.descending) } else { .None }
+    let ink = if sorted is .Some { t.text } else { t.muted }
+    let st = if c.sortable {
+        v.style(ui.Style { hover_bg: .Some(t.fill), bg: .Some(ui.Color.clear()), radius: t.radius })
+    } else { ui.StyleId.none() }
+    v.row(key, ui.Box { gap: 4.0, style: st, ..cell_box(c) }) { mut v =>
+        if c.sortable { v.on_click(move press) }
+        v.describe_label(label)
+        if sorted is .Some(down) { v.describe(0, if down { "sorted descending" } else { "sorted ascending" }) }
+        if c.title != "" {
+            v.text("title", cased(.Label, c.title, t), v.style(Text.style(.Label, t).with_color(ink)))
+        }
+        if sorted is .Some(down) {
+            v.system_symbol("arrow", if down { "chevron.down" } else { "chevron.up" }, 10.0, 8.0, 2, .Color(ink))
+            v.decorative()
+        }
+    }
+}

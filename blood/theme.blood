@@ -1,0 +1,129 @@
+/// The theme every component draws from: colors, font slots and radii, all plain values, so an app
+/// changes its look by passing another `Theme` and no component's signature depends on a brand.
+namespace jfa_ui
+
+/// The font slots text is set in: `ui.FACE_*`, or `ui.FACE_USER` and above for faces the app has
+/// registered with `ui.app.Runner.font`. A slot nobody registered draws in the system's face.
+@derive(Copy, Eq, Show)
+pub struct Faces {
+    pub regular: u8 = ui.FACE_REGULAR
+    pub medium: u8 = ui.FACE_MEDIUM
+    pub semibold: u8 = ui.FACE_SEMIBOLD
+    pub mono: u8 = ui.FACE_MONO
+    /// Names at the head of a page, `Text.Display`.
+    pub display: u8 = ui.FACE_SEMIBOLD
+    /// What people type, in `text_input` and `text_area`.
+    pub input: u8 = ui.FACE_REGULAR
+    /// Captions, `Text.Label`.
+    pub label: u8 = ui.FACE_MEDIUM
+}
+
+/// Colors, faces and radii. `border` must be opaque: a group's first row draws its hairline over
+/// the group's own border.
+pub struct Theme {
+    pub dark: bool
+    /// The window behind everything.
+    pub page: ui.Color
+    pub sidebar: ui.Color
+    /// Cards, groups, dialogs and menus.
+    pub surface: ui.Color
+    /// Quiet fills on a surface: code, key caps, neutral marks.
+    pub fill: ui.Color
+    /// A selected row.
+    pub selected: ui.Color
+    pub border: ui.Color
+    pub text: ui.Color
+    pub muted: ui.Color
+    /// Contrast buttons, a checked switch, the selected tab's underline.
+    pub accent: ui.Color
+    pub on_accent: ui.Color
+    pub link: ui.Color
+    pub success: ui.Color
+    pub warning: ui.Color
+    pub danger: ui.Color
+    /// Controls. Groups and dialogs add 4 to it, marks and key caps are a point or two less.
+    pub radius: f32 = 6.0
+    pub faces: Faces = Faces {}
+    /// Whether `Text.Label` and `Text.Title` are drawn uppercase.
+    pub uppercase: bool = false
+}
+
+/// The neutral dark theme: grays, with the text's own color as the accent.
+pub fn Theme.dark() -> Theme {
+    Theme {
+        dark: true
+        page: ui.Color.from_rgb(0x111113, 1.0)
+        sidebar: ui.Color.from_rgb(0x0c0c0e, 1.0)
+        surface: ui.Color.from_rgb(0x18181b, 1.0)
+        fill: ui.Color.from_rgb(0x27272a, 1.0)
+        selected: ui.Color.from_rgb(0x303035, 1.0)
+        border: ui.Color.from_rgb(0x303035, 1.0)
+        text: ui.Color.from_rgb(0xf4f4f5, 1.0)
+        muted: ui.Color.from_rgb(0xa1a1aa, 1.0)
+        accent: ui.Color.from_rgb(0xf4f4f5, 1.0)
+        on_accent: ui.Color.from_rgb(0x18181b, 1.0)
+        link: ui.Color.from_rgb(0x93baed, 1.0)
+        success: ui.Color.from_rgb(0x7ccd8e, 1.0)
+        warning: ui.Color.from_rgb(0xe0ae57, 1.0)
+        danger: ui.Color.from_rgb(0xfb9890, 1.0)
+    }
+}
+
+/// The neutral light theme.
+pub fn Theme.light() -> Theme {
+    Theme {
+        dark: false
+        page: ui.Color.from_rgb(0xffffff, 1.0)
+        sidebar: ui.Color.from_rgb(0xf4f4f5, 1.0)
+        surface: ui.Color.from_rgb(0xfafafa, 1.0)
+        fill: ui.Color.from_rgb(0xededf0, 1.0)
+        selected: ui.Color.from_rgb(0xe0e0e5, 1.0)
+        border: ui.Color.from_rgb(0xdcdce0, 1.0)
+        text: ui.Color.from_rgb(0x18181b, 1.0)
+        muted: ui.Color.from_rgb(0x5b5b64, 1.0)
+        accent: ui.Color.from_rgb(0x18181b, 1.0)
+        on_accent: ui.Color.from_rgb(0xfafafa, 1.0)
+        link: ui.Color.from_rgb(0x215da5, 1.0)
+        success: ui.Color.from_rgb(0x206b38, 1.0)
+        warning: ui.Color.from_rgb(0x7e4f04, 1.0)
+        danger: ui.Color.from_rgb(0xa63a36, 1.0)
+    }
+}
+
+/// What to give `ui.app.WindowSpec.theme`, and `ui.kit` where an app uses it directly. The window
+/// draws the focus ring and its own chrome in this, not in `Theme`'s colors.
+pub fn Theme.window(t: Theme) -> ui.tokens.Theme { if t.dark { .Dark } else { .Light } }
+
+/// What a callout, a mark or a line of text says about itself.
+@derive(Copy, Eq, Show)
+pub enum Tone { Neutral, Subtle, Accent, Success, Warning, Danger }
+
+/// The tone's ink: the text's color for `Neutral`, muted for `Subtle`.
+pub fn Tone.ink(tone: Tone, t: Theme) -> ui.Color {
+    match tone {
+        .Neutral => t.text
+        .Subtle => t.muted
+        .Accent => t.accent
+        .Success => t.success
+        .Warning => t.warning
+        .Danger => t.danger
+    }
+}
+
+/// (fill, border) of a box in this tone.
+priv fn tone_box(tone: Tone, t: Theme) -> (ui.Color, Option<ui.Color>) {
+    match tone {
+        .Neutral => (t.surface, .Some(t.border))
+        .Subtle => (t.fill, .None)
+        _ => {
+            let ink = tone.ink(t)
+            (ui.Color.over_srgb(t.surface, ink, 0.1), .Some(ui.Color.over_srgb(t.surface, ink, 0.3)))
+        }
+    }
+}
+
+/// (hovered, pressed) fills for a control drawn on `bg`, which may be clear, in `ink`.
+priv fn state_fills(bg: ui.Color, ink: ui.Color) -> (ui.Color, ui.Color) {
+    if bg.a > 0.0 { (ui.Color.over_srgb(bg, ink, 0.08), ui.Color.over_srgb(bg, ink, 0.16)) }
+    else { (ink.with_alpha(0.08), ink.with_alpha(0.14)) }
+}

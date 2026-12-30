@@ -1,0 +1,88 @@
+/// Checkboxes and switches. The app owns the state; both draw what it says.
+namespace jfa_ui
+
+@derive(Copy, Eq, Show)
+pub enum Check { Off, On, Mixed }
+
+pub fn Check.of(on: bool) -> Check { if on { .On } else { .Off } }
+
+/// The 16-point box. `owner` is the control it stands for, whose focus ring it wears.
+priv fn check_box<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, state: Check, owner: ui.Id, t: Theme) {
+    let on = !(state is .Off)
+    let st = v.style(ui.Style {
+        radius: std.num.min<f32>(t.radius, 4.0)
+        border_w: if on { 0.0 } else { 1.0 }
+        border: .Some(ui.Color.over_srgb(t.surface, t.muted, 0.6))
+        bg: .Some(if on { t.accent } else { t.surface })
+        focus_for: owner
+    })
+    v.row(key, ui.Box { w: .Fixed(16.0), h: .Fixed(16.0), align: .Center, justify: .Center, style: st }) { mut v =>
+        v.decorative()
+        if on { v.system_symbol("mark", if state is .Mixed { "minus" } else { "checkmark" }, 12.0, 10.0, 3, .Color(t.on_accent)) }
+    }
+}
+
+priv fn describe_check<Msg: std.Storable>(mut v: ui.View<Msg>, label: str, state: Check, disabled: bool) {
+    // The toolkit has no checkbox role: a switch is the one that reads "on" and "off".
+    v.describe_switch(state is .On)
+    v.describe_label(label)
+    if state is .Mixed { v.describe(if disabled { ui.DISABLED } else { 0 }, "mixed") }
+    else if disabled { v.describe((if state is .On { ui.CHECKED } else { 0 }) | ui.DISABLED, "") }
+}
+
+/// A box with its label, either of which toggles it.
+pub fn checkbox<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, label: str, state: Check, disabled: bool, t: Theme, move msg: Msg) {
+    let id = v.scope_id().child(key)
+    let st = v.style(ui.Style { opacity: if disabled { 0.45 } else { 1.0 }, focus_for: id })
+    v.row(key, ui.Box { w: .Hug, gap: 8.0, align: .Center, style: st }) { mut v =>
+        if !disabled { v.on_click(move msg) }
+        describe_check(mut v, label, state, disabled)
+        check_box(mut v, "box", state, id, t)
+        v.col("words", ui.Box { w: .Hug }) { mut v =>
+            v.decorative()
+            text(mut v, "label", label, .Body, t)
+        }
+    }
+}
+
+/// A box alone, for a table's cell. `label` is what a screen reader says.
+pub fn tick<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, label: str, state: Check, t: Theme, move msg: Msg) {
+    let id = v.scope_id().child(key)
+    v.row(key, ui.Box { w: .Fixed(20.0), h: .Fixed(20.0), align: .Center, justify: .Center }) { mut v =>
+        v.on_click(move msg)
+        describe_check(mut v, label, state, false)
+        check_box(mut v, "box", state, id, t)
+    }
+}
+
+@derive(Copy, Eq, Show)
+pub struct Toggle {
+    pub on: bool
+    pub disabled: bool = false
+}
+
+/// A switch alone, for the right of a `settings_row`. `label` is what a screen reader says.
+pub fn switch<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, label: str, state: Toggle, t: Theme, move msg: Msg) {
+    let id = v.scope_id().child(key)
+    let off = ui.Color.over_srgb(t.surface, t.muted, 0.35)
+    let track = v.style(ui.Style {
+        corners: .Capsule
+        bg: .Some(if state.on { t.accent } else { off })
+        pad: ui.Insets.all(2.0)
+        opacity: if state.disabled { 0.45 } else { 1.0 }
+        focus_for: id
+    })
+    v.row(key, ui.Box { w: .Fixed(36.0), h: .Fixed(20.0), justify: if state.on { .End } else { .Start }, style: track }) { mut v =>
+        if !state.disabled { v.on_click(move msg) }
+        v.describe_switch(state.on)
+        v.describe_label(label)
+        if state.disabled { v.describe((if state.on { ui.CHECKED } else { 0 }) | ui.DISABLED, "") }
+        let thumb = v.style(ui.Style {
+            corners: .Circle
+            bg: .Some(if state.on { t.on_accent } else { t.page })
+            animate: true
+        })
+        v.rect("thumb", ui.Box { w: .Fixed(16.0), h: .Fixed(16.0), style: thumb })
+        v.decorative()
+    }
+}
