@@ -161,11 +161,10 @@ jobs:
         working-directory: blood
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Install Blood
-        run: |
-          version=$(sed -n 's/.*toolchain: "\(.*\)".*/\1/p' workspace.blood)
-          curl -fsSL https://blood-lang.org/install.sh | sh -s -- --version "$version"
-          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+      # Installs the version workspace.blood pins.
+      - uses: anomalyco/blood/.github/actions/setup-blood@635fdfc3b31d20361847ba01d5da6d3fd8193937 # v0.0.27
+        with:
+          working-directory: blood
       - run: blood check --all-errors
       - run: blood lint
       - run: blood test
