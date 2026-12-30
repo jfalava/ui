@@ -252,9 +252,13 @@ const isAtEnd = ({ index, count }: { index: number; count: number }, by: -1 | 1)
 /** A button other parts have already added to, such as the list's handle or a menu's trigger. */
 type ButtonElement = ReturnType<Html.H<VellumMessage>["button"]["attr"]>;
 
-/** What the open block's controls need: the block, its handle in the list, and the open menu. */
+/**
+ * What the open block's controls need: the block, its place among the blocks, its handle in the
+ * list, and the open menu.
+ */
 type Tools = Readonly<{
   open: Blocks.OpenBlock;
+  place: ReturnType<typeof Blocks.placeOf>;
   handle: ButtonElement;
   menu: MenuName | null;
 }>;
@@ -326,9 +330,8 @@ const menuView = VellumDef.fragment(
 );
 
 /** The open block's controls as icons, over it. */
-const floatingView = VellumDef.fragment((h, { open, handle, menu }: Tools) => {
+const floatingView = VellumDef.fragment((h, { open, place, handle, menu }: Tools) => {
   const kind = Blocks.kindOf(open.text);
-  const place = Blocks.placeOf(open);
   const { start, end } = Blocks.rangeOf(open);
   // Neither a fence nor an image's text renders bold, italic or a link.
   const hasMarks = kind !== "code" && kind !== "image";
@@ -441,9 +444,8 @@ const floatingView = VellumDef.fragment((h, { open, handle, menu }: Tools) => {
 });
 
 /** The open block's controls as icons with words, in two rows on top of its text. */
-const labelledView = VellumDef.fragment((h, { open, handle }: Tools) => {
+const labelledView = VellumDef.fragment((h, { open, place, handle }: Tools) => {
   const kind = Blocks.kindOf(open.text);
-  const place = Blocks.placeOf(open);
   return Toolbar(h, {
     props: {
       items: [
@@ -561,7 +563,7 @@ const blocksView = VellumDef.fragment(
       onEmit: ({ from, to }) => VellumMessage.Reordered({ from, to }),
       view: (sortable) => {
         const { announcement } = sortable;
-        const place = open === null ? null : Blocks.placeOf(open);
+        const openIndex = rows.findIndex(({ id }) => id === openId);
         const handleOf = (id: string) =>
           sortable
             .handle({ element: h.button, id })
@@ -577,7 +579,8 @@ const blocksView = VellumDef.fragment(
                 if (open !== null && block.id === openId) {
                   // Only its handle drags it: dragging in its text selects the text.
                   const handle = handleOf(openId).attr("draggable", "true");
-                  const tools = { open, handle, menu: model.menu };
+                  const place = { index, count: rows.length };
+                  const tools = { open, place, handle, menu: model.menu };
                   return item
                     .attrs({ draggable: "false", "data-open": "" })
                     .children(
@@ -607,8 +610,8 @@ const blocksView = VellumDef.fragment(
           sortable
             .status(h.p.attr("style", visuallyHidden))
             .children(
-              model.isMoved && place !== null
-                ? `Block ${place.index + 1} of ${place.count}: moved.`
+              model.isMoved && openIndex !== -1
+                ? `Block ${openIndex + 1} of ${rows.length}: moved.`
                 : announcement === undefined
                   ? ""
                   : `Block ${announcement.position} of ${announcement.count}: ${
@@ -651,7 +654,14 @@ export const Vellum = VellumDef.make({
         }),
       );
     },
-    UpdatedSelection: ($, { start, end }) => $.evolve({ selection: { start, end } }),
+    // Typing reports the selection twice, with its text and again on its own. The same Model back
+    // keeps the second from rendering every block again.
+    UpdatedSelection: ($, { start, end }) => {
+      const { selection } = $.model;
+      return selection.start === start && selection.end === end
+        ? $.model
+        : $.evolve({ selection: { start, end } });
+    },
     ClickedKind: ($, { kind }) => {
       const open = openIn($.model, $.props.markdown);
       if (open === null) {

@@ -428,6 +428,22 @@ describe("Vellum", () => {
       }),
     ));
 
+  // Effect UI renders again whenever `update` returns another Model.
+  it("keeps its Model when the browser reports the selection typing already set", () =>
+    run(
+      Effect.gen(function* () {
+        const s = yield* Story.make(Vellum, props);
+        s.send(VellumMessage.RequestedOpenBlock({ start: 7, end: 19 }));
+        s.resolve(HtmlCommand.Focus, { found: true });
+        s.send(VellumMessage.UpdatedSelection({ start: 3, end: 5 }));
+        const { model } = s;
+        s.send(VellumMessage.UpdatedSelection({ start: 3, end: 5 }));
+        expect(s.model).toBe(model);
+        s.send(VellumMessage.UpdatedSelection({ start: 3, end: 6 }));
+        expect(s.model.selection).toEqual({ start: 3, end: 6 });
+      }),
+    ));
+
   it("reorders blocks while none is open", () =>
     run(
       Effect.gen(function* () {

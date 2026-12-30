@@ -42,8 +42,7 @@ const offsetsInto = (source: string): ((offset: number) => number) => {
   return (offset) => offsets[offset] ?? source.length;
 };
 
-/** The top-level blocks of `source`, as offsets into it, each without its trailing blank lines. */
-export const blockRanges = (source: string): ReadonlyArray<BlockRange> => {
+const lexedRanges = (source: string): ReadonlyArray<BlockRange> => {
   const ranges: Array<BlockRange> = [];
   const original = offsetsInto(source);
   let offset = 0;
@@ -55,6 +54,28 @@ export const blockRanges = (source: string): ReadonlyArray<BlockRange> => {
       ranges.push({ start: original(offset), end: original(offset + text.length) });
     }
     offset += token.raw.length;
+  }
+  return ranges;
+};
+
+/**
+ * The ranges of the last few texts. Typing in the open block leaves the texts before and after it
+ * as they are, so a key lexes neither again. That is two texts for each editor on the page.
+ */
+const recent = new Map<string, ReadonlyArray<BlockRange>>();
+const recentLimit = 8;
+
+/** The top-level blocks of `source`, as offsets into it, each without its trailing blank lines. */
+export const blockRanges = (source: string): ReadonlyArray<BlockRange> => {
+  const known = recent.get(source);
+  if (known !== undefined) {
+    return known;
+  }
+  const ranges = lexedRanges(source);
+  recent.set(source, ranges);
+  const [oldest] = recent.keys();
+  if (oldest !== undefined && recent.size > recentLimit) {
+    recent.delete(oldest);
   }
   return ranges;
 };
