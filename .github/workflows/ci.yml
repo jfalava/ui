@@ -77,6 +77,28 @@ jobs:
               - "effect-cli/test/fixtures/lines.json"
               - ".github/workflows/**"
 
+  # ui: where `rune` and `blood` run: the owner's Mac, a self-hosted runner labelled ui-mac, when
+  # it is online, else GitHub's macos-15. Seeing a repository's runners needs a token that can read
+  # its Administration, the RUNNERS_TOKEN secret; without it, as on a fork's pull request, which
+  # gets no secrets, GitHub's.
+  mac:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      runner: ${{ steps.pick.outputs.runner }}
+    steps:
+      - id: pick
+        env:
+          GH_TOKEN: ${{ secrets.RUNNERS_TOKEN }}
+        run: |
+          runner=macos-15
+          if [ -n "$GH_TOKEN" ] && gh api "repos/$GITHUB_REPOSITORY/actions/runners" \
+              --jq '.runners[] | select(.status == "online") | .labels[].name' | grep -qx ui-mac; then
+            runner=ui-mac
+          fi
+          echo "runner=$runner" >> "$GITHUB_OUTPUT"
+          echo "::notice::rune and blood run on $runner"
+
   check:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
@@ -117,21 +139,25 @@ jobs:
   # gallery's headless renders use the runner's Metal adapter. The renders are uploaded for a
   # person to look at.
   rune:
-    needs: changes
+    needs: [changes, mac]
     if: ${{ !cancelled() && needs.changes.outputs.rune != 'false' }}
-    runs-on: macos-15
+    runs-on: ${{ needs.mac.outputs.runner || 'macos-15' }}
     timeout-minutes: 45
     defaults:
       run:
         working-directory: rune
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Neither on the owner's Mac: its Rust is Nix's, without rustup, and the cache would unpack
+      # over the ~/.cargo he uses.
       - name: Install Rust
+        if: ${{ runner.environment == 'github-hosted' }}
         run: |
           version=$(sed -n 's/^rust-version = "\(.*\)"/\1/p' Cargo.toml)
           rustup toolchain install "$version" --profile minimal --component rustfmt,clippy
           rustup default "$version"
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: ${{ runner.environment == 'github-hosted' }}
         with:
           path: |
             ~/.cargo/registry
@@ -159,9 +185,9 @@ jobs:
   # jfa_ui, blood/'s own workspace, skipped only when `changes` reports `blood` as false. On macOS
   # for the same reasons as `rune`.
   blood:
-    needs: changes
+    needs: [changes, mac]
     if: ${{ !cancelled() && needs.changes.outputs.blood != 'false' }}
-    runs-on: macos-15
+    runs-on: ${{ needs.mac.outputs.runner || 'macos-15' }}
     timeout-minutes: 30
     defaults:
       run:
@@ -170,8 +196,21 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # Installs the version workspace.blood pins.
       - uses: anomalyco/blood/.github/actions/setup-blood@635fdfc3b31d20361847ba01d5da6d3fd8193937 # v0.0.27
+        if: ${{ runner.environment == 'github-hosted' }}
         with:
           working-directory: blood
+      # That action makes its Blood the one the owner runs everywhere, so his Mac gets the same
+      # version beside the others, for this job alone.
+      - name: Find or install Blood on the owner's Mac
+        if: ${{ runner.environment == 'self-hosted' }}
+        run: |
+          version=$(sed -n 's/.*toolchain: "\([^"]*\)".*/\1/p' workspace.blood)
+          dir=$HOME/.blood/toolchains/v$version
+          if [ ! -x "$dir/blood" ]; then
+            curl -fsSL -o "$RUNNER_TEMP/install-blood.sh" "https://raw.githubusercontent.com/anomalyco/blood/v$version/tools/install/install.sh"
+            sh "$RUNNER_TEMP/install-blood.sh" --version "$version" --no-default
+          fi
+          echo "$dir" >> "$GITHUB_PATH"
       - run: blood check --all-errors
       - run: blood lint
       - run: blood test

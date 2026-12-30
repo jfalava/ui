@@ -6,9 +6,10 @@ export default defineStandard({
   // rune/ (jfalava-ui-rune), its own Cargo workspace, checked and rendered on macOS.
   // blood/ (jfa_ui), a Blood workspace, checked and rendered on macOS.
   // blood-cli/ (jfa_cli), a Blood package of its own, checked on Linux.
+  // mac picks where rune and blood run: the owner's Mac when it is online.
   ci: {
     filters: ["rust", "rune", "blood", "blood-cli"],
-    jobs: ["rust", "rune", "blood", "blood-cli"],
+    jobs: ["rust", "rune", "blood", "blood-cli", "mac"],
   },
   exceptions: [
     {
