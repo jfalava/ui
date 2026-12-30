@@ -199,6 +199,27 @@ test "a dialog that asks for a name confirms only once it is typed" {
     assert r.app.confirmed == 2
 }
 
+test "Return on a confirm dialog's Cancel closes it, and confirms only from the field or the confirm button" {
+    let r = Rig.open()
+    r.app.dialog = true
+    r.app.typed = "hermes"
+    r.redraw()
+    let field = jfa_ui.confirm_field(ui.key("root").child("dialog"))
+    r.send(.Focus { id: field })
+    r.key(.Tab)
+    assert r.w.focused() == panel().child("buttons").child("cancel")
+    r.key(.Enter)
+    assert r.app.confirmed == 0 && !r.app.dialog
+    r.app.dialog = true
+    r.redraw()
+    r.send(.Focus { id: field })
+    r.key(.Enter)
+    assert r.app.confirmed == 1
+    r.send(.Focus { id: panel().child("buttons").child("confirm") })
+    r.key(.Enter)
+    assert r.app.confirmed == 2
+}
+
 test "an input says its label, not its placeholder, and sends what is typed" {
     let r = Rig.open()
     let field = page().child("input").child("field")
@@ -225,6 +246,15 @@ test "tabs and segments take the arrows and stop at the ends" {
     assert r.app.segment == 1
     r.key(.Left)
     assert r.app.segment == 0
+}
+
+test "a segment is a button to a screen reader, which says the chosen one and can press another" {
+    // The macOS host has no radio role: it shows one as a group, never as selected.
+    let r = Rig.open()
+    let (light, dark) = (page().child("segments").index(0), page().child("segments").index(1))
+    assert r.w.a11y.speak(light) == "Light, button, selected" && r.w.a11y.speak(dark) == "Dark, button"
+    r.send(.Activate { id: dark })
+    assert r.app.segment == 1 && r.w.a11y.speak(dark) == "Dark, button, selected"
 }
 
 test "a checkbox toggles from its label and from Space" {

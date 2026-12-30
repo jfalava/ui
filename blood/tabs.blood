@@ -42,7 +42,8 @@ pub fn segments<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, label: str, op
             })
             v.row_ix(i, ui.Box { w: .Hug, h: .Fixed(24.0), align: .Center, style: st }) { mut v =>
                 choice(mut v, options, i, chosen, pick)
-                v.describe_radio(on)
+                // Not `describe_radio`: `ui` shows macOS a radio button as a group, never as selected.
+                v.describe(if on { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "")
                 let ink = v.style(ui.Style { font: ui.Font.sized(12.0, t.faces.medium), color: .Some(if on { t.text } else { t.muted }) })
                 v.text("label", options[i], ink)
                 v.decorative()

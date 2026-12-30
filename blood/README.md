@@ -68,7 +68,7 @@ Before dropping one, as when its dialog closes, call `leave` and then `sync`.
 ## What `ui` does not allow
 
 - A component cannot find out its own width, so `wrap`, `prose` and `text_area` are given it.
-- A screen reader hears a checkbox as a switch, and tabs, links and tables as buttons and groups.
+- A screen reader hears a checkbox as a switch, and tabs, segments, links and tables as buttons and groups.
   It cannot press a single table row; the arrow keys move the selection.
 - `ui` gives a disabled element no pointer, so its tip goes on a row around it.
 - The focus ring takes its color from the window's theme, not from `Theme`.

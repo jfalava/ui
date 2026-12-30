@@ -38,8 +38,11 @@ priv fn field_style(spec: InputSpec, pad: ui.Insets, t: Theme) -> ui.Style {
 priv fn input_font(t: Theme) -> ui.Font { ui.Font { line_height: 18.0, trim_line_height: false, ..ui.Font.sized(13.0, t.faces.input) } }
 
 /// One line to type in. `send` is given the whole text after each change; keep it in the app and pass
-/// it back as `value`. The field's id is `key`'s child `"field"`.
-pub fn text_input<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, spec: InputSpec, value: str, t: Theme, send: |move str| -> Msg) {
+/// it back as `value`. Return sends `enter`, only while the field has the focus. The field's id is
+/// `key`'s child `"field"`.
+pub fn text_input<Msg: std.Storable + std.Clone>(
+    mut v: ui.View<Msg>, key: str, spec: InputSpec, value: str, t: Theme, send: |move str| -> Msg, enter: Option<Msg> = .None,
+) {
     field_frame(mut v, key, spec, t) { mut v =>
         let st = field_style(spec, ui.Insets.xy(10.0, 0.0), t)
         if spec.disabled {
@@ -54,6 +57,7 @@ pub fn text_input<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, spec: InputS
             let ink = if value == "" { t.muted } else { t.text }
             v.field("field", spec.placeholder, value, ui.FieldSpec { h: .Fixed(30.0), style: v.style(st.with_color(ink)) }, send)
             v.describe_label(spec.label)
+            if enter is .Some(msg) { v.on_key(.Enter, ui.Mods {}, msg.clone()) }
         }
     }
 }

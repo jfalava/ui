@@ -73,8 +73,7 @@ pub fn confirm_dialog<Msg: std.Storable + std.Clone>(
     let ready = spec.typed == "" || value == spec.typed
     dialog(mut v, key, spec.dialog, t, move close) { mut v =>
         if spec.typed != "" {
-            text_input(mut v, "typed", InputSpec { label: "Type ${spec.typed} to confirm", show_label: true }, value, t, edit)
-            if ready { v.key(.Enter, ui.Mods {}, confirm.clone()) }
+            text_input(mut v, "typed", InputSpec { label: "Type ${spec.typed} to confirm", show_label: true }, value, t, edit, if ready { .Some(confirm.clone()) } else { .None })
         }
         dialog_buttons(mut v, "buttons") { mut v =>
             button(mut v, "cancel", "Cancel", ButtonStyle {}, t, cancel.clone())
