@@ -19,23 +19,23 @@
   --jfa-text-label: 0.6875rem;
   --jfa-text-kbd: 0.6875rem;
   --jfa-text-kbd-xs: 0.625rem;
-  /* Antique gold marks actions on both sand and slate. Purple marks selections. */
+  /* Hybrid: neutral text and dividers, antique gold actions and purple selections. */
   --jfa-background: #e5d3b2;
-  --jfa-foreground: #34281c;
+  --jfa-foreground: #18181b;
   --jfa-heading: #211818;
   --jfa-selection: #ebd8ec;
   --jfa-card: #f2e4c9;
-  --jfa-card-foreground: #34281c;
+  --jfa-card-foreground: #18181b;
   --jfa-popover: #f7ead1;
-  --jfa-popover-foreground: #34281c;
+  --jfa-popover-foreground: #18181b;
   --jfa-primary: #68247f;
   --jfa-primary-foreground: #fff3ff;
   --jfa-action: #c1985f;
   --jfa-action-foreground: #0e0602;
   --jfa-secondary: #dac6a1;
-  --jfa-secondary-foreground: #34281c;
+  --jfa-secondary-foreground: #18181b;
   --jfa-muted: #dac6a1;
-  --jfa-muted-foreground: #604623;
+  --jfa-muted-foreground: #4b4848;
   --jfa-accent: #ebd8ec;
   --jfa-accent-foreground: #68247f;
   --jfa-destructive: #922225;
@@ -49,7 +49,7 @@
   --jfa-rail-border: oklch(0.353 0.0455 76.03);
   --jfa-rail-foreground: oklch(0.7165 0.0784 72.55);
   --jfa-rail-swatch: oklch(0.4073 0.022 58.97);
-  --jfa-border: #b09567;
+  --jfa-border: #b4a996;
   --jfa-input: #806038;
   --jfa-ring: #704717;
   --jfa-chart-1: oklch(0.65 0.2 30);
@@ -92,19 +92,19 @@
 .dark,
 [data-mode="dark"] {
   --jfa-background: #1f1f2a;
-  --jfa-foreground: #dec08b;
+  --jfa-foreground: #f4f4f5;
   --jfa-heading: #f5d18e;
   --jfa-selection: #3a1c48;
   --jfa-card: #22242f;
-  --jfa-card-foreground: #dec08b;
+  --jfa-card-foreground: #f4f4f5;
   --jfa-popover: #1c1b1b;
-  --jfa-popover-foreground: #eed7a9;
+  --jfa-popover-foreground: #f4f4f5;
   --jfa-primary: #eda9f6;
   --jfa-primary-foreground: #130918;
   --jfa-secondary: #302d30;
-  --jfa-secondary-foreground: #dec08b;
+  --jfa-secondary-foreground: #f4f4f5;
   --jfa-muted: #302d30;
-  --jfa-muted-foreground: #c29c6c;
+  --jfa-muted-foreground: #a1a1aa;
   --jfa-accent: #3a1c48;
   --jfa-accent-foreground: #eda9f6;
   --jfa-destructive: #f69b91;
@@ -113,7 +113,7 @@
   --jfa-success-foreground: #15250d;
   --jfa-warning: #f6bc6e;
   --jfa-rail: #131217;
-  --jfa-border: #5d4c34;
+  --jfa-border: #303035;
   --jfa-input: #997e54;
   --jfa-ring: #f5d18e;
   --jfa-sidebar: #131217;
@@ -139,10 +139,14 @@
   --jfa-action-weight: 550;
   --jfa-header-fill: var(--jfa-sidebar);
   --jfa-field-fill: #f8ecd5;
+  --jfa-sidebar-ink: #34281c;
+  --jfa-sidebar-muted-ink: #604623;
 }
 .dark,
 [data-mode="dark"] {
   --jfa-action-shade: rgb(0 0 0 / 60%);
   --jfa-action-weight: 600;
   --jfa-field-fill: #17171e;
+  --jfa-sidebar-ink: #dec08b;
+  --jfa-sidebar-muted-ink: var(--jfa-sidebar-foreground);
 }

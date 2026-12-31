@@ -169,7 +169,7 @@
    * `data-size="sm"` change it; inside a `.ui-card` it sits on the page's colour with an edge. */
   .ui-button {
     @apply inline-flex h-control shrink-0 items-center gap-control-gap rounded-lg bg-surface px-control-inset text-[0.8125rem] font-medium whitespace-nowrap text-foreground disabled:cursor-default disabled:opacity-50;
-    border: 1px solid var(--line);
+    border: 1px solid var(--border);
     background-image: var(--press-sheen);
     box-shadow: var(--press-raised);
   }
@@ -199,6 +199,7 @@
   /* A button that leads to what can't be undone, or takes something away, such as a connection. */
   .ui-button[data-variant="danger"] {
     @apply text-destructive;
+    border-color: var(--line);
   }
   /* A button that does what can't be undone. */
   .ui-button[data-variant="destructive"] {
@@ -365,7 +366,6 @@
   .ui-toast svg {
     @apply size-5 shrink-0;
   }
-  /* On the inverted gold ground, both purple and red drop below 3:1 at 60%. */
   .ui-toast-icon {
     color: color-mix(in oklab, var(--primary) 50%, var(--background));
   }
@@ -433,6 +433,9 @@
     box-sizing: border-box;
   }
   .ui-side-panel {
+    /* Keep navigation warm while the page uses neutral text. */
+    --foreground: var(--jfa-sidebar-ink);
+    --muted-foreground: var(--jfa-sidebar-muted-ink);
     display: flex;
     flex-direction: column;
     height: 100%;
@@ -614,7 +617,7 @@
     @apply flex items-center gap-2;
   }
   .ui-menu-select {
-    @apply h-control-sm w-32 min-w-0 rounded-md border-0 bg-surface bg-(image:--control-chevron) bg-size-[1rem] bg-position-[right_0.5rem_center] bg-no-repeat py-0 pr-7 pl-2 [font-family:inherit] text-[0.8125rem] text-foreground inset-ring inset-ring-border focus:inset-ring-ring focus:outline-none;
+    @apply h-control-sm w-32 min-w-0 rounded-md border-0 bg-surface bg-(image:--control-chevron) bg-size-[1rem] bg-position-[right_0.5rem_center] bg-no-repeat py-0 pr-7 pl-2 [font-family:inherit] text-[0.8125rem] text-foreground inset-ring inset-ring-input focus:inset-ring-ring focus:outline-none;
   }
   .ui-menu-check {
     @apply flex cursor-pointer items-center gap-2 py-1 pl-2 text-xs font-medium;
@@ -1147,7 +1150,7 @@
   }
   /* A field on its card, as `.ui-field` draws one. */
   .ui-folio-input {
-    @apply w-full min-w-0 rounded-lg border-0 bg-background px-control-inset [font-family:inherit] text-sm inset-ring inset-ring-border transition-shadow placeholder:text-faint focus:inset-ring-ring focus:outline-none disabled:cursor-not-allowed disabled:text-muted-foreground aria-invalid:inset-ring-destructive;
+    @apply w-full min-w-0 rounded-lg border-0 bg-background px-control-inset [font-family:inherit] text-sm inset-ring inset-ring-input transition-shadow placeholder:text-faint focus:inset-ring-ring focus:outline-none disabled:cursor-not-allowed disabled:text-muted-foreground aria-invalid:inset-ring-destructive;
   }
   input.ui-folio-input {
     @apply h-control py-1;

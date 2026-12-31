@@ -131,13 +131,15 @@ export const colorsSection = <M>(h: Html.H<M>, open: OpenSection<M>) =>
     id: "colors",
     title: "Colors",
     description:
-      "Gold marks the main action. Purple marks selections. Each --jfa-* token from @jfalava/ui-brand lists its light and dark values from tokens.json. Switch modes in the sidebar to compare them.",
+      "Hybrid pairs neutral text and dividers with warm navigation, gold actions and purple selections. Each --jfa-* token from @jfalava/ui-brand lists its light and dark values from tokens.json. Switch modes in the sidebar to compare them.",
     content: [
       specimen(
         h,
         "Tokens",
         h.ul
-          .class("grid w-full grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2 xl:grid-cols-4")
+          .class(
+            "grid w-full grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4",
+          )
           .children(
             colorTokens.map((token) =>
               h.li
@@ -148,7 +150,7 @@ export const colorsSection = <M>(h: Html.H<M>, open: OpenSection<M>) =>
                   h.span
                     .class("flex min-w-0 flex-col")
                     .children(
-                      h.span.class("truncate font-mono text-xs").children(token.name),
+                      h.span.class("font-mono text-xs break-words").children(token.name),
                       h.span
                         .class("type-meta font-mono")
                         .children(`${token.light} · ${token.dark}`),

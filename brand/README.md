@@ -4,6 +4,10 @@ jfalava's brand in plain CSS, with no dependencies: colours, radius, type sizes,
 defaults, type roles and layout classes. This package is the brand's source: jfa.dev imports
 `tailwind.css` as its whole theme, and the Nimbus docs sites map `tokens.css` onto their own names.
 
+The Hybrid palette pairs Blood's neutral text with Dune's sand and slate. Use `--jfa-heading`
+for titles, `--jfa-action` for gold actions and `--jfa-selection` for purple selections.
+Use `--jfa-border` for dividers and the stronger `--jfa-input` for field outlines.
+
 ## Without Tailwind
 
 ```css

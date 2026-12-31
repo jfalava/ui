@@ -86,14 +86,24 @@ describe("plain CSS", () => {
 });
 
 describe("tokens.json", () => {
-  it("keeps the same gold action on sand and slate, separate from purple selections", () => {
+  it("pairs neutral text with gold actions and purple selections on sand and slate", () => {
     for (const palette of [tokens.color.light, tokens.color.dark]) {
+      for (const surface of [
+        "card-foreground",
+        "popover-foreground",
+        "secondary-foreground",
+      ] as const) {
+        expect(palette[surface].hex).toBe(palette.foreground.hex);
+      }
       expect(palette.action.hex).toBe("#c1985f");
       expect(palette["action-foreground"].hex).toBe("#0e0602");
       expect(palette["sidebar-accent"].hex).toBe(palette.selection.hex);
     }
     expect(tokens.color.light.background.hex).toBe("#e5d3b2");
+    expect(tokens.color.light.foreground.hex).toBe("#18181b");
     expect(tokens.color.dark.background.hex).toBe("#1f1f2a");
+    expect(tokens.color.dark.foreground.hex).toBe("#f4f4f5");
+    expect(tokens.color.dark.heading.hex).toBe("#f5d18e");
     expect(tokens.color.dark.primary.hex).toBe("#eda9f6");
   });
 
