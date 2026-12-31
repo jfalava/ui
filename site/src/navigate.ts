@@ -1,7 +1,7 @@
 import { Effect, Schema } from "effect";
 import { Command, Component } from "effect/ui";
 
-import { pathOf, titleOf } from "./sections.ts";
+import { cardStyle, pathOf, titleOf } from "./sections.ts";
 
 /** Goes to an href outside this page that an Omnibar or the palette picked, in a new browser tab when asked. */
 export const GoTo = Command.make(
@@ -23,7 +23,8 @@ export const GoTo = Command.make(
  * history entry. An old `#hash` address becomes the section's path.
  */
 export const showAddress = (section: string | null) => {
-  history.replaceState(null, "", `${pathOf(section)}${window.location.search}`);
+  const { pathname, search } = window.location;
+  history.replaceState(null, "", `${pathOf(section, cardStyle(pathname))}${search}`);
   document.title = titleOf(section);
 };
 

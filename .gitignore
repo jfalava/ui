@@ -2,6 +2,7 @@ node_modules/
 dist/
 *.tgz
 og/src/card.bin
+og/src/night.bin
 target/
 .alchemy/
 .amp/*

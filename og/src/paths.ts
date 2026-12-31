@@ -3,7 +3,7 @@
 
 /**
  * Where a page's card is written, relative to the site's root: `og/<path>.jpg`, with `index` for
- * `/`. Point the page's `og:image` at the same file.
+ * `/`. Night cards live under `og/night/`. Point the page's `og:image` at the same file.
  */
-export const cardFile = (path: string): string =>
-  `og/${path.replaceAll(/^\/+|\/+$/gu, "") || "index"}.jpg`;
+export const cardFile = (path: string, style: "day" | "night" = "day"): string =>
+  `og/${style === "night" ? "night/" : ""}${path.replaceAll(/^\/+|\/+$/gu, "") || "index"}.jpg`;
