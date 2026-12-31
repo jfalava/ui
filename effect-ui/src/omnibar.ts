@@ -1,7 +1,7 @@
 import Add01Icon from "@hugeicons/core-free-icons/Add01Icon";
 import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon";
+import CommandLineIcon from "@hugeicons/core-free-icons/CommandLineIcon";
 import File01Icon from "@hugeicons/core-free-icons/File01Icon";
-import PlusSignSquareIcon from "@hugeicons/core-free-icons/PlusSignSquareIcon";
 import Search01Icon from "@hugeicons/core-free-icons/Search01Icon";
 import Tag01Icon from "@hugeicons/core-free-icons/Tag01Icon";
 import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
@@ -209,7 +209,7 @@ export const omnibarLabels: OmnibarLabels = {
   closeFilters: "Close filters",
   conditionFields: "Condition fields",
   allConditions: "All",
-  conditionsHint: "Conditions combine with AND. Select again to remove, or type them: rating:e.",
+  conditionsHint: "Select again to remove a filter, or type its key and value in the search field.",
 };
 
 /** Some of the labels, for an app that passes only the ones it changes. */
@@ -565,6 +565,7 @@ export const OmnibarMessage = UiSchema.TaggedEnum({
   ClickedItem: { index: Schema.Int, isNewTab: Schema.optionalKey(Schema.Boolean) },
   HoveredItem: { index: Schema.Int },
   ClickedFilterButton: {},
+  DismissedPicker: {},
   ClickedGroup: { group: Schema.String },
   ClickedConditionOption: { key: Schema.String, value: Schema.String },
   ClickedRemoveFilter: { key: Schema.String },
@@ -573,6 +574,7 @@ export const OmnibarMessage = UiSchema.TaggedEnum({
 export type OmnibarMessage = typeof OmnibarMessage.Type;
 
 const Input = Html.ref("OmnibarInput", "input");
+const FilterButton = Html.ref("OmnibarFilter", "button");
 
 const focusInput = HtmlCommand.focus(Input, () => Component.noop);
 
@@ -691,7 +693,7 @@ export const TonePill = <M>(h: Html.H<M>, pill: Pill) =>
 
 const leadIcons = {
   page: File01Icon,
-  action: PlusSignSquareIcon,
+  action: CommandLineIcon,
   record: Tag01Icon,
   search: Search01Icon,
 } as const;
@@ -712,6 +714,7 @@ const dropdown = OmnibarDef.fragment(
   (h, model: OmnibarModel, items: ReadonlyArray<Item>, page: PageSearch | null) => {
     const { id, searching } = h.props;
     const labels = labelsOf(h.props);
+    const keys = page ? labels.pageKeys : labels.globalKeys;
     const active = activeIndex(h.props, model);
     const rows = items.flatMap((item, index) => [
       (index === 0 || items[index - 1]?.section !== item.section) &&
@@ -752,16 +755,15 @@ const dropdown = OmnibarDef.fragment(
                 .attr("role", "status")
                 .children(searching ? labels.searching : labels.nothingFound),
             ]),
-        h.p.class("ui-omnibar-keys").children(page ? labels.pageKeys : labels.globalKeys),
+        keys !== "" && h.p.class("ui-omnibar-keys").children(keys),
       );
   },
 );
 
 const picker = OmnibarDef.fragment((h, model: OmnibarModel, page: PageSearch) => {
   const labels = labelsOf(h.props);
-  const shown = page.conditions.filter(
-    (condition) => model.group === "all" || model.group === condition.key,
-  );
+  const group = page.conditions.find((condition) => condition.key === model.group);
+  const shown = group === undefined ? page.conditions : [group];
   return h.div
     .class("ui-omnibar-picker")
     .attrs({ role: "dialog", "aria-label": labels.filterConditions })
@@ -773,24 +775,25 @@ const picker = OmnibarDef.fragment((h, model: OmnibarModel, page: PageSearch) =>
           h.button
             .class("ui-omnibar-picker-close")
             .attrs({ type: "button", "aria-label": labels.closeFilters })
-            .on("click", OmnibarMessage.RequestedClose())
+            .on("click", OmnibarMessage.DismissedPicker())
             .children(Icon(h, Cancel01Icon)),
         ),
-      h.div
-        .class("ui-omnibar-groups")
-        .attrs({ role: "group", "aria-label": labels.conditionFields })
-        .children(
-          [{ key: "all", label: labels.allConditions }, ...page.conditions].map((condition) =>
-            h.button
-              .class("ui-segment")
-              .attrs({
-                type: "button",
-                "aria-pressed": model.group === condition.key ? "true" : "false",
-              })
-              .on("click", OmnibarMessage.ClickedGroup({ group: condition.key }))
-              .children(condition.label),
+      page.conditions.length > 1 &&
+        h.div
+          .class("ui-omnibar-groups")
+          .attrs({ role: "group", "aria-label": labels.conditionFields })
+          .children(
+            [{ key: "all", label: labels.allConditions }, ...page.conditions].map((condition) =>
+              h.button
+                .class("ui-segment")
+                .attrs({
+                  type: "button",
+                  "aria-pressed": (group?.key ?? "all") === condition.key ? "true" : "false",
+                })
+                .on("click", OmnibarMessage.ClickedGroup({ group: condition.key }))
+                .children(condition.label),
+            ),
           ),
-        ),
       h.div.class("ui-omnibar-options").children(
         shown.flatMap((condition) =>
           condition.options.map((option) =>
@@ -822,8 +825,8 @@ const picker = OmnibarDef.fragment((h, model: OmnibarModel, page: PageSearch) =>
 export const Omnibar = OmnibarDef.make({
   init: () => closed,
   update: {
-    FocusedInput: ($) => $.evolve({ open: true }),
-    RequestedFocus: ($) => $.evolve({ open: true }).run(focusInput),
+    FocusedInput: ($) => $.evolve({ open: true, picker: false }),
+    RequestedFocus: ($) => $.evolve({ open: true, picker: false }).run(focusInput),
     RequestedClose: ($) => $.evolve({ open: false, picker: false, highlight: -1 }),
     PressedKey: pressedKey,
     UpdatedText: ($, { text }) =>
@@ -837,6 +840,8 @@ export const Omnibar = OmnibarDef.make({
     ClickedItem: run,
     HoveredItem: ($, { index }) => $.evolve({ highlight: index }),
     ClickedFilterButton: ($) => $.evolve({ picker: !$.model.picker, open: false }),
+    DismissedPicker: ($) =>
+      $.evolve({ picker: false }).run(HtmlCommand.focus(FilterButton, () => Component.noop)),
     ClickedGroup: ($, { group }) => $.evolve({ group }),
     ClickedConditionOption: ($, { key, value }) =>
       $.emit(OmnibarEvents.PickedCondition({ key, value, text: $.props.page?.text ?? "" })),
@@ -867,6 +872,14 @@ export const Omnibar = OmnibarDef.make({
     return h.div
       .class("ui-omnibar")
       .attr("data-big", flag(big))
+      .on(
+        "keydown",
+        ({ key, composing }) =>
+          key === "Escape" && !composing && model.picker
+            ? OmnibarMessage.DismissedPicker()
+            : undefined,
+        { preventDefault: true },
+      )
       .children(
         h.div.class("ui-omnibar-field").children(
           Icon(h, Search01Icon, "ui-omnibar-icon"),
@@ -932,8 +945,13 @@ export const Omnibar = OmnibarDef.make({
           page !== null &&
             page.conditions.length > 0 &&
             h.button
+              .ref(FilterButton)
               .class("ui-omnibar-filter")
-              .attrs({ type: "button", "aria-expanded": model.picker ? "true" : "false" })
+              .attrs({
+                type: "button",
+                "aria-haspopup": "dialog",
+                "aria-expanded": model.picker ? "true" : "false",
+              })
               .on("click", OmnibarMessage.ClickedFilterButton())
               .children(Icon(h, Add01Icon), labels.filter),
         ),

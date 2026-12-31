@@ -1,4 +1,4 @@
-import { Segmented } from "@jfalava/ui-effect-ui/folio";
+import { SectionTabs } from "@jfalava/ui-effect-ui/section-tabs";
 import { Vellum, allKinds } from "@jfalava/ui-effect-ui/vellum";
 import { Schema } from "effect";
 import { UiSchema } from "effect/ui";
@@ -18,6 +18,7 @@ Everything for Saturday's lunch, and the **coffee** we ran out of.
 `;
 
 const Controls = Schema.Literals(["floating", "labelled"]);
+const controlLabels = { floating: "Floating", labelled: "Labelled" };
 
 const VellumMessage = UiSchema.TaggedEnum({
   Changed: { markdown: Schema.String },
@@ -38,15 +39,15 @@ export const VellumDemo = Html.component({
   },
   view: (h, model) =>
     h.div.class("max-w-3xl").children(
-      h.div.class("mb-8 flex").children(
-        Segmented(h, {
+      h.div.class("mb-4 flex").children(
+        SectionTabs(h, {
           label: "Controls",
-          options: [
-            ["floating", "Floating"],
-            ["labelled", "Labelled"],
-          ],
           current: model.controls,
-          onChange: (controls) => VellumMessage.PickedControls({ controls }),
+          buttons: Controls.literals.map((controls) => ({
+            id: controls,
+            label: controlLabels[controls],
+            onSelect: VellumMessage.PickedControls({ controls }),
+          })),
         }),
       ),
       Vellum(h, {

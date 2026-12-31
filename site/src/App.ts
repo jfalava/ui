@@ -7,7 +7,6 @@ import Settings01Icon from "@hugeicons/core-free-icons/Settings01Icon";
 import Sun03Icon from "@hugeicons/core-free-icons/Sun03Icon";
 import LayoutLeftIcon from "@hugeicons/core-free-icons/LayoutLeftIcon";
 import { ChromeTabs, StripTab, TabListPick } from "@jfalava/ui-effect-ui/chrome-tabs";
-import { Segmented } from "@jfalava/ui-effect-ui/folio";
 import { Frame } from "@jfalava/ui-effect-ui/frame";
 import * as Hotkeys from "@jfalava/ui-effect-ui/hotkeys";
 import type { IconData } from "@jfalava/ui-effect-ui/icon";
@@ -15,9 +14,8 @@ import {
   MenuCheck,
   MenuLabel,
   MenuNote,
-  MenuSeparator,
   SidebarMenu,
-  ThemeModeSegments,
+  themeModeLabels,
 } from "@jfalava/ui-effect-ui/menu";
 import { Omnibar } from "@jfalava/ui-effect-ui/omnibar";
 import { CommandPalette } from "@jfalava/ui-effect-ui/palette";
@@ -29,6 +27,7 @@ import {
   saveThemeMode,
   systemThemeChanges,
 } from "@jfalava/ui-effect-ui/preferences";
+import { SectionTabs } from "@jfalava/ui-effect-ui/section-tabs";
 import { SettingRow, SettingsWindow } from "@jfalava/ui-effect-ui/settings";
 import { Sidebar, SidebarLabel } from "@jfalava/ui-effect-ui/sidebar";
 import {
@@ -82,7 +81,6 @@ import {
 const SOURCE_HREF = "https://github.com/jfalava/ui";
 const RAIL_SHORTCUT = "Mod+B";
 
-const themeLabels: Record<ThemeMode, string> = { light: "Light", dark: "Dark", system: "System" };
 const themeIcons: Record<ThemeMode, IconData> = {
   light: Sun03Icon,
   dark: Moon02Icon,
@@ -300,6 +298,17 @@ const splitOf = (set: Tabs, space: Space, pane: string) =>
 
 // VIEW
 
+const themeTabs = (h: Html.H<AppMessage>, current: ThemeMode) =>
+  SectionTabs(h, {
+    label: "Colour mode",
+    current,
+    buttons: ThemeMode.literals.map((mode) => ({
+      id: mode,
+      label: themeModeLabels[mode],
+      onSelect: AppMessage.PickedTheme({ mode }),
+    })),
+  });
+
 const sidebarView = (h: Html.H<AppMessage>, model: AppModel) => {
   const shown = Workspace.activePane(model.set).section;
   // A plain click shows the section in the focused pane and puts the phones' drawer away; a
@@ -358,11 +367,7 @@ const sidebarView = (h: Html.H<AppMessage>, model: AppModel) => {
         onClose: () => AppMessage.RequestedCloseMenu(),
         children: [
           MenuLabel(h, "Mode"),
-          ThemeModeSegments(h, {
-            current: model.theme,
-            onChange: (mode) => AppMessage.PickedTheme({ mode }),
-          }),
-          MenuSeparator(h),
+          themeTabs(h, model.theme),
           MenuLabel(h, "Sidebar"),
           MenuCheck(h, {
             label: "Collapse to a rail",
@@ -469,16 +474,7 @@ const settingsWindow = (h: Html.H<AppMessage>, model: AppModel) =>
             SettingRow(h, {
               label: "Colour mode",
               hint: "System follows your device. Saved in this browser.",
-              control: Segmented(h, {
-                label: "Colour mode",
-                options: [
-                  ["system", "System"],
-                  ["light", "Light"],
-                  ["dark", "Dark"],
-                ],
-                current: model.theme,
-                onChange: (mode) => AppMessage.PickedTheme({ mode }),
-              }),
+              control: themeTabs(h, model.theme),
             }),
           ],
   });
@@ -531,7 +527,7 @@ const sectionView = (
         open,
         title: "Controls",
         description:
-          "@jfalava/ui-look's own controls, for what an app draws around the blocks: buttons, cards, fields, a status select, pills, segments and key caps.",
+          "@jfalava/ui-look's own controls, for what an app draws around the blocks: buttons, cards, fields, a status select, pills, tabs and key caps.",
         content: ControlsDemo(h, { key: `${scope}-controls-demo`, props: {} }),
       });
     case "frame":
@@ -554,7 +550,7 @@ const sectionView = (
               .class("ui-button")
               .attr("type", "button")
               .on("click", AppMessage.ClickedTheme())
-              .children(`Colour mode: ${themeLabels[model.theme]}`),
+              .children(`Colour mode: ${themeModeLabels[model.theme]}`),
           ]),
         ),
       });

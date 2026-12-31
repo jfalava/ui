@@ -63,7 +63,7 @@ export const sectionGroups: ReadonlyArray<
         id: "controls",
         label: "Controls",
         icon: ToggleOnIcon,
-        description: "Buttons, cards, fields, selects, pills, segments and key caps.",
+        description: "Buttons, cards, fields, selects, pills, tabs and key caps.",
       },
     ],
   },

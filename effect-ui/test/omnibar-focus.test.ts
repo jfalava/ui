@@ -53,25 +53,52 @@ it("follows the combobox pattern", () =>
     ),
   ));
 
+const page = (filters: PageSearch["filters"]): PageSearch => ({
+  scope: "Posts",
+  placeholder: "Search posts",
+  text: "",
+  filters,
+  conditions: [
+    {
+      key: "rating",
+      label: "Rating",
+      options: [{ value: "s", label: "Safe", selected: false }],
+    },
+  ],
+  submits: true,
+});
+
+it("returns focus to Filter when Escape dismisses the picker from an option", () =>
+  Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* BrowserHost.mountEffect(
+          Omnibar,
+          { ...props(0), big: false, page: page([]) },
+          document.body,
+        );
+        yield* Effect.promise(async () => {
+          const trigger = await vi.waitUntil(() =>
+            document.querySelector<HTMLButtonElement>(".ui-omnibar-filter"),
+          );
+          trigger.click();
+          const option = await vi.waitUntil(() =>
+            document.querySelector<HTMLButtonElement>(".ui-omnibar-option"),
+          );
+          option.focus();
+          option.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+          await vi.waitFor(() => expect(document.activeElement).toBe(trigger));
+          expect(trigger.getAttribute("aria-expanded")).toBe("false");
+          expect(document.querySelector("[role=dialog]")).toBeNull();
+        });
+      }),
+    ),
+  ));
+
 it("keeps the field focused as chips and + Filter come and go around it", () =>
   Effect.runPromise(
     Effect.scoped(
       Effect.gen(function* () {
-        const page = (filters: PageSearch["filters"]): PageSearch => ({
-          scope: "Posts",
-          placeholder: "Search posts",
-          text: "",
-          filters,
-          // With conditions, + Filter follows the field and goes away with the scope.
-          conditions: [
-            {
-              key: "rating",
-              label: "Rating",
-              options: [{ value: "s", label: "Safe", selected: false }],
-            },
-          ],
-          submits: true,
-        });
         const bar = { ...props(0), big: false };
         const filter = { key: "rating", label: "Rating: Safe" };
         const container = document.createElement("div");
