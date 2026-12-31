@@ -19,39 +19,39 @@
   --jfa-text-label: 0.6875rem;
   --jfa-text-kbd: 0.6875rem;
   --jfa-text-kbd-xs: 0.625rem;
-  /* Imperial: purple marks selections, bronze marks actions. */
-  --jfa-background: #faf2e2;
-  --jfa-foreground: #382132;
-  --jfa-heading: #361448;
-  --jfa-selection: #f1e6f4;
-  --jfa-card: #fffaf0;
-  --jfa-card-foreground: #382132;
-  --jfa-popover: #fffaf0;
-  --jfa-popover-foreground: #382132;
-  --jfa-primary: #762092;
+  /* Antique gold marks actions on both sand and slate. Purple marks selections. */
+  --jfa-background: #e5d3b2;
+  --jfa-foreground: #34281c;
+  --jfa-heading: #211818;
+  --jfa-selection: #ebd8ec;
+  --jfa-card: #f2e4c9;
+  --jfa-card-foreground: #34281c;
+  --jfa-popover: #f7ead1;
+  --jfa-popover-foreground: #34281c;
+  --jfa-primary: #68247f;
   --jfa-primary-foreground: #fff3ff;
-  --jfa-action: #f4d4a9;
-  --jfa-action-foreground: #642e0c;
-  --jfa-secondary: #f3e3d0;
-  --jfa-secondary-foreground: #382132;
-  --jfa-muted: #f3e3d0;
-  --jfa-muted-foreground: #894019;
-  --jfa-accent: #f1def8;
-  --jfa-accent-foreground: #762092;
-  --jfa-destructive: #ac2136;
-  --jfa-destructive-foreground: oklch(0.985 0 0);
-  --jfa-success: #11654b;
-  --jfa-success-foreground: oklch(0.985 0 0);
-  --jfa-warning: #883f00;
+  --jfa-action: #c1985f;
+  --jfa-action-foreground: #0e0602;
+  --jfa-secondary: #dac6a1;
+  --jfa-secondary-foreground: #34281c;
+  --jfa-muted: #dac6a1;
+  --jfa-muted-foreground: #604623;
+  --jfa-accent: #ebd8ec;
+  --jfa-accent-foreground: #68247f;
+  --jfa-destructive: #922225;
+  --jfa-destructive-foreground: #fff4ec;
+  --jfa-success: #285623;
+  --jfa-success-foreground: #f2ffef;
+  --jfa-warning: #743a06;
   /* Fixed dark surfaces for artwork and editor chrome. Stage never changes with the theme. */
   --jfa-stage: #131217;
   --jfa-rail: #22242f;
   --jfa-rail-border: oklch(0.353 0.0455 76.03);
   --jfa-rail-foreground: oklch(0.7165 0.0784 72.55);
   --jfa-rail-swatch: oklch(0.4073 0.022 58.97);
-  --jfa-border: #d9b68f;
-  --jfa-input: #d9b68f;
-  --jfa-ring: #963e09;
+  --jfa-border: #b09567;
+  --jfa-input: #806038;
+  --jfa-ring: #704717;
   --jfa-chart-1: oklch(0.65 0.2 30);
   --jfa-chart-2: oklch(0.65 0.18 150);
   --jfa-chart-3: oklch(0.65 0.18 250);
@@ -79,70 +79,70 @@
   --jfa-spacing-item-y: 0.25rem;
   --jfa-spacing-cell: 0.5rem;
   --jfa-spacing-row: 2.5rem;
-  --jfa-sidebar: #fff5e2;
-  --jfa-sidebar-foreground: #382132;
-  --jfa-sidebar-primary: #762092;
+  --jfa-sidebar: #dfc9a2;
+  --jfa-sidebar-foreground: #49351d;
+  --jfa-sidebar-primary: #68247f;
   --jfa-sidebar-primary-foreground: #fff3ff;
-  --jfa-sidebar-accent: #f1def8;
-  --jfa-sidebar-accent-foreground: #762092;
-  --jfa-sidebar-border: #d9b68f;
-  --jfa-sidebar-ring: #963e09;
+  --jfa-sidebar-accent: #ebd8ec;
+  --jfa-sidebar-accent-foreground: #68247f;
+  --jfa-sidebar-border: #b09567;
+  --jfa-sidebar-ring: #704717;
 }
 
 .dark,
 [data-mode="dark"] {
-  --jfa-background: oklch(0.2209 0.0214 292.9);
-  --jfa-foreground: oklch(0.8892 0.0902 83.8);
-  --jfa-heading: #ffedb6;
-  --jfa-selection: #3c2b49;
-  --jfa-card: #231f2c;
-  --jfa-card-foreground: #f7d695;
-  --jfa-popover: #231f2c;
-  --jfa-popover-foreground: #f7d695;
-  --jfa-primary: oklch(0.8717 0.1113 323.47);
-  --jfa-primary-foreground: #331044;
-  --jfa-action: oklch(0.7322 0.1518 54.56);
-  --jfa-action-foreground: #1d0d03;
-  --jfa-secondary: #302836;
-  --jfa-secondary-foreground: #f7d695;
-  --jfa-muted: #302836;
-  --jfa-muted-foreground: #f4a35e;
-  --jfa-accent: #391551;
-  --jfa-accent-foreground: #f9bcff;
-  --jfa-destructive: #ff8185;
-  --jfa-destructive-foreground: #310713;
-  --jfa-success: #77dfb9;
-  --jfa-success-foreground: oklch(0.32 0.095 152.535);
-  --jfa-warning: #ffc455;
+  --jfa-background: #1f1f2a;
+  --jfa-foreground: #dec08b;
+  --jfa-heading: #f5d18e;
+  --jfa-selection: #3a1c48;
+  --jfa-card: #22242f;
+  --jfa-card-foreground: #dec08b;
+  --jfa-popover: #1c1b1b;
+  --jfa-popover-foreground: #eed7a9;
+  --jfa-primary: #eda9f6;
+  --jfa-primary-foreground: #130918;
+  --jfa-secondary: #302d30;
+  --jfa-secondary-foreground: #dec08b;
+  --jfa-muted: #302d30;
+  --jfa-muted-foreground: #c29c6c;
+  --jfa-accent: #3a1c48;
+  --jfa-accent-foreground: #eda9f6;
+  --jfa-destructive: #f69b91;
+  --jfa-destructive-foreground: #300f0c;
+  --jfa-success: #a6cc91;
+  --jfa-success-foreground: #15250d;
+  --jfa-warning: #f6bc6e;
   --jfa-rail: #131217;
-  --jfa-border: #724329;
-  --jfa-input: #724329;
-  --jfa-ring: #ff903e;
-  --jfa-sidebar: #0e0a13;
-  --jfa-sidebar-foreground: #f7d695;
-  --jfa-sidebar-primary: #f9bcff;
-  --jfa-sidebar-primary-foreground: #331044;
-  --jfa-sidebar-accent: #391551;
-  --jfa-sidebar-accent-foreground: #f9bcff;
-  --jfa-sidebar-border: oklch(0.7596 0.1629 53.39 / 26%);
-  --jfa-sidebar-ring: #ff903e;
+  --jfa-border: #5d4c34;
+  --jfa-input: #997e54;
+  --jfa-ring: #f5d18e;
+  --jfa-sidebar: #131217;
+  --jfa-sidebar-foreground: #c29c6c;
+  --jfa-sidebar-primary: #eda9f6;
+  --jfa-sidebar-primary-foreground: #130918;
+  --jfa-sidebar-accent: #3a1c48;
+  --jfa-sidebar-accent-foreground: #eda9f6;
+  --jfa-sidebar-border: #49381f;
+  --jfa-sidebar-ring: #f5d18e;
 }
 
 /* CSS paint shared by Look and Nimbus. Native consumers use the solid action colour above. */
-:root {
-  --jfa-action-fill: var(--jfa-action);
-  --jfa-action-hover: #efc48d;
-  --jfa-action-shadow: inset 0 0 0 1px #c78e55;
+:root,
+.dark,
+[data-mode="dark"] {
+  --jfa-action-sheen: linear-gradient(rgb(255 255 255 / 30%), transparent);
+  --jfa-action-fill: var(--jfa-action-sheen), var(--jfa-action);
+  --jfa-action-hover:
+    var(--jfa-action-sheen), color-mix(in oklab, var(--jfa-action), oklch(0.87 0 0) 12%);
+  --jfa-action-shadow: inset 0 1px rgb(255 255 255 / 34%), 0 1px 2px var(--jfa-action-shade);
+  --jfa-action-shade: rgb(0 0 0 / 20%);
   --jfa-action-weight: 550;
-  --jfa-header-fill: linear-gradient(105deg, #f0def8, var(--jfa-sidebar) 65%, #ffdfb5);
-  --jfa-field-fill: linear-gradient(170deg, #fffcf7, #fcf0db);
+  --jfa-header-fill: var(--jfa-sidebar);
+  --jfa-field-fill: #f8ecd5;
 }
 .dark,
 [data-mode="dark"] {
-  --jfa-action-fill: linear-gradient(165deg, #ffc370 -30%, var(--jfa-action) 58%, #bd5621 140%);
-  --jfa-action-hover: linear-gradient(165deg, #ffd178 -30%, #ff9542 58%, #ca5c23 140%);
-  --jfa-action-shadow: inset 0 1px #ffc370, inset 0 -1px #bd5621;
+  --jfa-action-shade: rgb(0 0 0 / 60%);
   --jfa-action-weight: 600;
-  --jfa-header-fill: linear-gradient(110deg, #1a0f26, var(--jfa-sidebar) 55%, #28150e);
-  --jfa-field-fill: linear-gradient(170deg, #35231f, #211b20);
+  --jfa-field-fill: #17171e;
 }

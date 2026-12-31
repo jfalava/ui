@@ -43,16 +43,17 @@ and `.ui-tone-select` replace it. A select of your own can draw the same arrow:
 
 It adds to the brand's theme the surface steps the parts draw on: `bg-surface` (a field, a card),
 `bg-raised` (a popover, a chip), `bg-nested` (a selection inside either), `text-faint`,
-`inset-shadow-lit` (a panel's lit edge on dark) and `shadow-overlay`. In the base layer, pressable
+`inset-shadow-lit` (a panel's lit edge), `inset-shadow-sunk` (a recessed field) and `shadow-overlay`. In the base layer, pressable
 controls get the pointer cursor; on touch screens every field reads at 16px, so iOS Safari doesn't
 zoom into it.
 
-Buttons, segments, plain pills and sidebar links take their tints from the theme's `--primary`.
+Letterpress raises buttons and presses fields and the current sidebar row into their surfaces.
+Gold marks the main action in both modes. Purple marks selections.
 Use `aria-current="page"` for a selected segment link and `aria-pressed="true"` for a selected
 button.
 
 The sidebar is the brand's solid `--sidebar` with a `--sidebar-border` edge, whether docked, in the
-rail or in the phone drawer, and has a lit edge in dark mode. With `controls.css` alone it takes a
+rail or in the phone drawer. With `controls.css` alone it takes a
 tint of your `--primary` instead: the docked sidebar lets the page background show through, and the
 rail and phone drawer stay opaque because they can cover text.
 
@@ -63,7 +64,7 @@ controls of the app's own:
 
 | Class | What it is | Attributes |
 | --- | --- | --- |
-| `.ui-button` | A page button, on `surface`; inside `.ui-card`, on the page's colour with an edge | `data-variant`: `primary` (sandstone in light mode, metallic bronze in dark mode), `danger` (red text, for what can't be undone or takes something away), `destructive` (filled red, for doing it); `data-size="sm"` for a row's actions; `disabled` |
+| `.ui-button` | A page button, on `surface`; inside `.ui-card`, on the page's colour with an edge | `data-variant`: `primary` (antique gold), `danger` (red text, for what can't be undone or takes something away), `destructive` (filled red, for doing it); `data-size="sm"` for a row's actions; `disabled` |
 | `.ui-card` | A card on the page: `surface`, a border and `p-card` |  |
 | `.ui-field` | A label around its caption and an `input`, `select` or `textarea` | `data-changed` once it differs from what is stored; `data-invalid` on the label, or `aria-invalid="true"` on the control, once it is refused |
 | `.ui-tone-select` | A `select` tinted like a pill, for a status that changes on pick | `data-tone`: `plain`, `red`, `orange`, `green`, `blue`, `purple`; `disabled` while it saves |

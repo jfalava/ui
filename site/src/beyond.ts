@@ -51,7 +51,7 @@ const styleClasses = {
   green: "text-success",
   yellow: "text-warning",
   blue: "text-primary",
-  cyan: "text-chart-3",
+  cyan: "text-info",
 } as const;
 
 export const terminalSection = <M>(h: Html.H<M>, open: OpenSection<M>) =>

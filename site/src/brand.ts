@@ -115,6 +115,7 @@ const swatch = <M>(h: Html.H<M>, name: string) =>
     .class("size-8 shrink-0 rounded-md border border-border");
 
 const pairings = [
+  ["action", "bg-action text-action-foreground"],
   ["primary", "bg-primary text-primary-foreground"],
   ["secondary", "bg-secondary text-secondary-foreground"],
   ["muted", "bg-muted text-muted-foreground"],
@@ -130,7 +131,7 @@ export const colorsSection = <M>(h: Html.H<M>, open: OpenSection<M>) =>
     id: "colors",
     title: "Colors",
     description:
-      "The --jfa-* tokens from @jfalava/ui-brand, which its Tailwind theme names bg-primary, text-muted-foreground and so on; tokens.json carries the same values in hex for manifests, cards and terminals. Switch the colour mode in the sidebar to see both; fixed surfaces stay dark in both.",
+      "Gold marks the main action. Purple marks selections. Each --jfa-* token from @jfalava/ui-brand lists its light and dark values from tokens.json. Switch modes in the sidebar to compare them.",
     content: [
       specimen(
         h,
