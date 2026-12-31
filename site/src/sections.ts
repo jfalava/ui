@@ -157,15 +157,21 @@ const sectionLinks = sectionGroups.flatMap((group) => group.items);
 export const sectionOf = (id: string): string | null =>
   sectionLinks.some((link) => link.id === id) ? id : null;
 
+/** The link selects the share card, independently of the reader's colour mode. */
+export const cardStyle = (pathname: string) =>
+  pathname === "/night" || pathname.startsWith("/night/") ? "night" : "day";
+
 /**
  * The section an address shows: the one its path names, such as `/cards`. A `#hash` that names
  * one wins, as sections were anchors, such as `/#cards`, before they had paths.
  */
 export const sectionOfAddress = ({ pathname, hash }: Pick<Location, "pathname" | "hash">) =>
-  sectionOf(hash.slice(1)) ?? sectionOf(pathname.replaceAll("/", ""));
+  sectionOf(hash.slice(1)) ??
+  sectionOf(pathname.replace(/^\/(?:night\/)?/u, "").replace(/\/$/u, ""));
 
 /** The path of a section, or of the Overview for `null`. */
-export const pathOf = (section: string | null) => `/${section ?? ""}`;
+export const pathOf = (section: string | null, style: "day" | "night" = "day") =>
+  style === "night" ? (section === null ? "/night" : `/night/${section}`) : `/${section ?? ""}`;
 
 /** A section's name, as its sidebar entry and its tab read. */
 export const labelOf = (section: string | null) =>

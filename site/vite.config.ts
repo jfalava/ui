@@ -31,6 +31,7 @@ export default defineConfig({
     sectionPages(),
     shareCards({
       site: { url: SITE_URL, name: "BRANDING" },
+      night: true,
       pages: () => [...sectionCards, ...cardSpecimens.pages],
     }),
   ],

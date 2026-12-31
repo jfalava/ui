@@ -7,11 +7,12 @@ import { cardFile } from "../../og/src/paths.ts";
 import { cardSpecimens } from "./cards.ts";
 import { section, specimen } from "./parts.ts";
 import type { OpenSection } from "./parts.ts";
+import { pathOf } from "./sections.ts";
 
 /** What the brand draws outside web pages: share cards, terminal output, and where it ships. */
 
 const cards = [
-  { path: "/", label: "This site's card, og/index.jpg, titled with its name" },
+  { path: "/", label: "Branding" },
   ...cardSpecimens.pages.map((card) => ({ path: card.path, label: card.description })),
 ];
 
@@ -21,22 +22,36 @@ export const cardsSection = <M>(h: Html.H<M>, open: OpenSection<M>) =>
     id: "cards",
     title: "Cards",
     description:
-      "Share cards from @jfalava/ui-og, drawn when the site builds and served as files at og/<path>.jpg. The title sits on white paper; the mesh behind the sine edge takes its colours from the brand and its shape from the page's path, so each page differs and rebuilds match byte for byte. The dev server draws none.",
-    content: h.div.class("grid gap-6 lg:grid-cols-2").children(
+      "Atlas Day and Night share the same sky and dunes. Share a regular link for Day, or add /night before the page path for Night. Both links open the same page in the reader’s preferred theme.",
+    content: h.div.class("space-y-8").children(
       cards.map((card) =>
         h.div.key(card.path).children(
           specimen(
             h,
             card.label,
-            h.img
-              .attrs({
-                src: `${import.meta.env.BASE_URL}${cardFile(card.path)}`,
-                alt: "",
-                width: "1200",
-                height: "630",
-                loading: "lazy",
-              })
-              .class("aspect-[1200/630] w-full rounded-lg border border-border bg-muted"),
+            h.div.class("grid gap-4 lg:grid-cols-2").children(
+              (["day", "night"] as const).map((style) => {
+                const src = `${import.meta.env.BASE_URL}${cardFile(card.path, style)}`;
+                const label = style === "day" ? "Atlas Day" : "Atlas Night";
+                const href = card.path === "/" ? pathOf(null, style) : src;
+                return h.a
+                  .key(style)
+                  .attr("href", href)
+                  .class("block space-y-2 text-sm")
+                  .children(
+                    h.img
+                      .attrs({
+                        src,
+                        alt: `${label}: ${card.label}`,
+                        width: "1200",
+                        height: "630",
+                        loading: "lazy",
+                      })
+                      .class("aspect-[1200/630] w-full rounded-lg border border-border bg-muted"),
+                    h.span.children(`${label} · ${card.path === "/" ? href : "JPEG"}`),
+                  );
+              }),
+            ),
           ),
         ),
       ),
@@ -51,7 +66,7 @@ const styleClasses = {
   green: "text-success",
   yellow: "text-warning",
   blue: "text-primary",
-  cyan: "text-chart-3",
+  cyan: "text-info",
 } as const;
 
 export const terminalSection = <M>(h: Html.H<M>, open: OpenSection<M>) =>

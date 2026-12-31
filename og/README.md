@@ -1,21 +1,21 @@
 # @jfalava/ui-og
 
 jfalava's share cards (OG images): 1200 × 630 JPEGs in the brand, for any site, whatever framework
-renders its pages. The page's section, title and description sit on paper on the left; a panel of
-blurred brand colours sits on the right, behind a wave edge, with the site's name.
+renders its pages. Atlas Day sets the section, title and description on sand-coloured paper.
+Atlas Night uses dark paper and a gold title. Both show a brass sun over engraved dunes beside
+the site's name.
 
-The panel is seeded from the page's address, so every page gets its own card and every build draws
+The sky is seeded from the page's address, so every page gets its own card and every build draws
 the same one: social sites cache a card when it is first shared.
 
 Crawlers don't run JavaScript, so a card is a file a build script writes or a server route returns,
 never a component. The package uses no UI framework and no native addons:
 [`@jfalava/og`](https://github.com/jfalava/og.blood) draws the card in WebAssembly, on Node, Bun or
-Cloudflare Workers. In a Worker, it adds 4 MB to the bundle, or 1.8 MB compressed.
+Cloudflare Workers. The default renderer loads only Atlas Day, including in a Worker.
 
 `@jfalava/og` knows nothing about the brand. `scripts/card.ts` has the card's design, takes its
-colours and fonts from `@jfalava/ui-brand`, and bakes both into `card.bin`, which this package
-ships. The tests and builds bake it again, so a brand change needs no edit here, only a release of
-this package. `bun run bake` bakes it by hand.
+colours and fonts from `@jfalava/ui-brand`, and bakes them into `card.bin` and `night.bin`.
+Tests and builds bake both files again. Run `bun run bake` to do it by hand.
 
 ```ts
 import { createShareCards } from "@jfalava/ui-og";
@@ -45,6 +45,11 @@ stand on their own, such as the Nimbus docs sites, leave it unset.
 at `<base>og/<path>.jpg`, so any Vite app (React, Solid, TanStack Start and so on) serves them as
 static files. The app lists its pages, with paths relative to `base` as its router sees them;
 `cardFile(path)`, from the dependency-free `@jfalava/ui-og/paths`, gives the file to put in each page's `og:image`. The dev server draws no cards.
+
+Set `night: true` alongside `site` and `pages` to also emit `og/night/<path>.jpg`. Reserve
+`og/night/` for these images. Use `cardFile(path, "night")` with the original page path.
+For example, Branding serves `/colors` and `/night/colors` with the same content, but each
+has its own `og:url` and one `og:image`. Social apps can't reliably select a card by theme.
 
 ```ts
 // vite.config.ts

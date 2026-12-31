@@ -86,15 +86,30 @@ describe("plain CSS", () => {
 });
 
 describe("tokens.json", () => {
-  it("converts oklch back to the Imperial gallery's sRGB colours", () => {
-    expect(tokens.color.dark.primary.hex).toBe("#f9bcff");
-    expect(tokens.color.dark.action.hex).toBe("#f08b3e");
-    expect(tokens.color.dark.foreground.hex).toBe("#f7d695");
-    expect(tokens.color.dark.background.hex).toBe("#1b1924");
+  it("pairs neutral text with gold actions and purple selections on sand and slate", () => {
+    for (const palette of [tokens.color.light, tokens.color.dark]) {
+      for (const surface of [
+        "card-foreground",
+        "popover-foreground",
+        "secondary-foreground",
+      ] as const) {
+        expect(palette[surface].hex).toBe(palette.foreground.hex);
+      }
+      expect(palette.action.hex).toBe("#c1985f");
+      expect(palette["action-foreground"].hex).toBe("#0e0602");
+      expect(palette["sidebar-accent"].hex).toBe(palette.selection.hex);
+    }
+    expect(tokens.color.light.background.hex).toBe("#e5d3b2");
+    expect(tokens.color.light.foreground.hex).toBe("#18181b");
+    expect(tokens.color.dark.background.hex).toBe("#1f1f2a");
+    expect(tokens.color.dark.foreground.hex).toBe("#f4f4f5");
+    expect(tokens.color.dark.heading.hex).toBe("#f5d18e");
+    expect(tokens.color.dark.primary.hex).toBe("#eda9f6");
   });
 
-  it("keeps alpha as a fourth byte and hex values as they are", () => {
-    expect(tokens.color.dark["sidebar-border"].hex).toBe("#ff903e42");
+  it("converts the rail's oklch colours to sRGB and keeps hex values as they are", () => {
+    expect(tokens.color.dark["rail-foreground"].hex).toBe("#c29c6c");
+    expect(tokens.color.dark["rail-border"].hex).toBe("#49381f");
     expect(tokens.color.dark.stage.hex).toBe("#131217");
   });
 

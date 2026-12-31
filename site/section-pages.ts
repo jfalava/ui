@@ -3,7 +3,7 @@ import type { Plugin } from "vite";
 import { cardFile } from "../og/src/paths.ts";
 import type { ShareCard } from "../og/src/index.ts";
 import { cardSpecimens } from "./src/cards.ts";
-import { pathOf, sectionGroups, sectionOfAddress, titleOf } from "./src/sections.ts";
+import { cardStyle, pathOf, sectionGroups, sectionOfAddress, titleOf } from "./src/sections.ts";
 
 /**
  * An HTML page for each section, so a shared link previews with the section's own title,
@@ -31,14 +31,14 @@ export const sectionCards: ReadonlyArray<ShareCard> = [
 const escape = (text: string) =>
   text.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;");
 
-const headOf = ({ path, title, description = "" }: ShareCard) => {
+const headOf = ({ path, title, description = "" }: ShareCard, style: "day" | "night") => {
   const section = sectionOfAddress({ pathname: path, hash: "" });
-  const url = `${SITE_URL}${path}`;
+  const url = `${SITE_URL}${pathOf(section, style)}`;
   const properties = {
     "og:title": title,
     "og:description": description,
     "og:url": url,
-    "og:image": `${SITE_URL}/${cardFile(path)}`,
+    "og:image": `${SITE_URL}/${cardFile(path, style)}`,
     "og:image:width": "1200",
     "og:image:height": "630",
     "og:image:alt": `${title}: ${description}`,
@@ -62,9 +62,12 @@ export const sectionPages = (): Plugin => ({
     if (server === undefined) {
       return html;
     }
-    const path = pathOf(sectionOfAddress(new URL(originalUrl, SITE_URL)));
+    const address = new URL(originalUrl, SITE_URL);
+    const path = pathOf(sectionOfAddress(address));
     const card = sectionCards.find((each) => each.path === path);
-    return card === undefined ? html : html.replace(MARKER, () => headOf(card));
+    return card === undefined
+      ? html
+      : html.replace(MARKER, () => headOf(card, cardStyle(address.pathname)));
   },
   generateBundle: {
     // After Vite has written index.html with the build's scripts and styles.
@@ -77,14 +80,15 @@ export const sectionPages = (): Plugin => ({
       const html = String(index.source);
       const pageWith = (head: string) => html.replace(MARKER, () => head);
       for (const card of sectionCards) {
-        if (card.path === "/") {
-          index.source = pageWith(headOf(card));
-        } else {
-          this.emitFile({
-            type: "asset",
-            fileName: `${card.path.slice(1)}.html`,
-            source: pageWith(headOf(card)),
-          });
+        const section = sectionOfAddress({ pathname: card.path, hash: "" });
+        for (const style of ["day", "night"] as const) {
+          const path = pathOf(section, style);
+          const source = pageWith(headOf(card, style));
+          if (path === "/") {
+            index.source = source;
+          } else {
+            this.emitFile({ type: "asset", fileName: `${path.slice(1)}.html`, source });
+          }
         }
       }
       // Served with a 404 status for any other path; the app opens on the Overview there.

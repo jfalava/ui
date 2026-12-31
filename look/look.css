@@ -23,22 +23,37 @@
   --surface: var(--card);
   --raised: color-mix(in oklab, var(--surface), var(--foreground) 7%);
   --nested: color-mix(in oklab, var(--surface), var(--foreground) 13%);
-  --faint: color-mix(in oklab, var(--muted-foreground) 82%, var(--background));
+  --faint: var(--muted-foreground);
+  --press-raised:
+    inset 0 1px var(--lit-top), inset 0 -1px var(--lit-bottom), 0 1px 2px var(--press-shade);
+  --press-sunk: inset 0 1px 3px var(--lit-bottom), inset 0 0 0 1px var(--lit-ring);
   /* An opaque border colour for outlines drawn in pieces, such as an open tab running into its
    * page: where two pieces overlap, a translucent --border would paint twice, brighter. */
   --line: color-mix(in oklab, var(--background), var(--foreground) 12%);
 }
 :root {
-  --lit-top: transparent;
-  --lit-bottom: transparent;
-  --lit-ring: transparent;
+  /* Letterpress follows the app's theme, even when the browser uses the opposite scheme. */
+  --lit-top: rgb(255 255 255 / 90%);
+  --lit-bottom: rgb(0 0 0 / 14%);
+  --lit-ring: rgb(0 0 0 / 7%);
+  --press-shade: rgb(0 0 0 / 12%);
+  --press-sheen: linear-gradient(rgb(255 255 255 / 60%), transparent);
+  --delete-fill: var(--destructive);
+  --delete-ink: var(--destructive-foreground);
+  --info: #304e77;
   --overlay-shadow: rgb(0 0 0 / 0.14);
 }
 .dark,
 [data-mode="dark"] {
-  --lit-top: oklch(1 0 0 / 10%);
-  --lit-bottom: oklch(0 0 0 / 40%);
-  --lit-ring: oklch(1 0 0 / 5%);
+  --lit-top: rgb(255 255 255 / 14%);
+  --lit-bottom: rgb(0 0 0 / 55%);
+  --lit-ring: rgb(255 255 255 / 5%);
+  --press-shade: rgb(0 0 0 / 60%);
+  --press-sheen: linear-gradient(transparent, rgb(0 0 0 / 28%));
+  --delete-fill: #752d34;
+  --delete-ink: #ffded4;
+  --info: #9fc1e5;
+  --line: #493e31;
   --overlay-shadow: rgb(0 0 0 / 0.7);
 }
 @theme inline {
@@ -46,6 +61,8 @@
   --color-raised: var(--raised);
   --color-nested: var(--nested);
   --color-faint: var(--faint);
+  --color-info: var(--info);
+  --inset-shadow-sunk: var(--press-sunk);
   --inset-shadow-lit:
     inset 0 1px 0 0 var(--lit-top), inset 0 -1px 0 0 var(--lit-bottom),
     inset 0 0 0 1px var(--lit-ring);
@@ -88,7 +105,7 @@
     @apply box-border inline-flex h-5 min-w-5 items-center justify-center rounded-sm px-1 text-xs font-medium;
   }
   .ui-kbd[data-tone="muted"] .ui-kbd-key {
-    @apply bg-nested text-muted-foreground;
+    @apply bg-muted text-muted-foreground;
   }
   .ui-kbd[data-tone="onFill"] .ui-kbd-key {
     @apply bg-current/15;
@@ -108,24 +125,42 @@
     --control-selected: var(--accent);
     --control-ink: var(--accent-foreground);
   }
+  .ui-segment:is([aria-pressed="true"], [aria-current="page"]),
+  .ui-omnibar-chip,
+  .ui-omnibar-filter {
+    background-image: var(--press-sheen);
+    box-shadow: var(--press-raised);
+  }
 
   .ui-pill {
     @apply h-5 shrink-0 rounded-[5px] px-1.5 text-xs leading-5;
   }
-  .ui-pill[data-tone="red"] {
-    @apply bg-[#f87171]/15 text-[#b91c1c] dark:text-[#fca5a5];
+  .ui-pill[data-tone="plain"],
+  .ui-tone-select[data-tone="plain"] {
+    @apply bg-muted text-foreground;
   }
-  .ui-pill[data-tone="orange"] {
-    @apply bg-[#fb923c]/15 text-[#c2410c] dark:text-[#fdba74];
+  .ui-pill[data-tone="red"],
+  .ui-tone-select[data-tone="red"] {
+    @apply text-destructive;
   }
-  .ui-pill[data-tone="green"] {
-    @apply bg-[#4ade80]/15 text-[#15803d] dark:text-[#86efac];
+  .ui-pill[data-tone="orange"],
+  .ui-tone-select[data-tone="orange"] {
+    @apply text-warning;
   }
-  .ui-pill[data-tone="blue"] {
-    @apply bg-[#60a5fa]/15 text-[#1d4ed8] dark:text-[#93c5fd];
+  .ui-pill[data-tone="green"],
+  .ui-tone-select[data-tone="green"] {
+    @apply text-success;
   }
-  .ui-pill[data-tone="purple"] {
-    @apply bg-[#c084fc]/15 text-[#7e22ce] dark:text-[#d8b4fe];
+  .ui-pill[data-tone="blue"],
+  .ui-tone-select[data-tone="blue"] {
+    @apply text-info;
+  }
+  .ui-pill[data-tone="purple"],
+  .ui-tone-select[data-tone="purple"] {
+    @apply text-primary;
+  }
+  :is(.ui-pill, .ui-tone-select)[data-tone]:not([data-tone="plain"]) {
+    background-color: color-mix(in srgb, currentColor 9%, transparent);
   }
 
   /* CONTROLS -------------------------------------------------------------------------------- */
@@ -134,11 +169,14 @@
    * `data-size="sm"` change it; inside a `.ui-card` it sits on the page's colour with an edge. */
   .ui-button {
     @apply inline-flex h-control shrink-0 items-center gap-control-gap rounded-lg bg-surface px-control-inset text-[0.8125rem] font-medium whitespace-nowrap text-foreground disabled:cursor-default disabled:opacity-50;
+    border: 1px solid var(--border);
+    background-image: var(--press-sheen);
+    box-shadow: var(--press-raised);
   }
   .ui-button:not([data-variant="primary"], [data-variant="destructive"]) {
     @apply not-disabled:hover:bg-raised;
     .ui-card & {
-      @apply bg-background inset-ring inset-ring-border;
+      @apply bg-background;
     }
   }
   /* A plain page button greys its text when disabled; the rest fade whole, keeping their colour. */
@@ -147,6 +185,7 @@
   }
   /* A card's main action. */
   .ui-button[data-variant="primary"] {
+    border-color: color-mix(in oklab, var(--action), black 35%);
     background: var(--jfa-action-fill);
     color: var(--action-foreground);
     box-shadow: var(--jfa-action-shadow);
@@ -160,15 +199,28 @@
   /* A button that leads to what can't be undone, or takes something away, such as a connection. */
   .ui-button[data-variant="danger"] {
     @apply text-destructive;
+    border-color: var(--line);
   }
   /* A button that does what can't be undone. */
   .ui-button[data-variant="destructive"] {
-    @apply bg-destructive font-semibold text-destructive-foreground;
+    border-color: color-mix(in oklab, var(--delete-fill), black 35%);
+    background: linear-gradient(transparent, rgb(0 0 0 / 22%)), var(--delete-fill);
+    box-shadow: var(--jfa-action-shadow);
+    color: var(--delete-ink);
+    font-weight: 600;
     @variant hover {
       &:not(:disabled) {
-        background: color-mix(in srgb, var(--destructive), var(--heading) 10%);
+        background-color: color-mix(in oklab, var(--delete-fill), black 12%);
       }
     }
+  }
+  .ui-button:is([aria-pressed="true"], [aria-current="page"], :enabled:active) {
+    background-image: none;
+    box-shadow: var(--press-sunk);
+  }
+  .ui-button:is([data-variant="primary"], [data-variant="destructive"]):enabled:active {
+    background-image: none;
+    box-shadow: inset 0 2px 3px rgb(0 0 0 / 35%);
   }
   /* A smaller button, for a row's actions. */
   .ui-button[data-size="sm"] {
@@ -195,7 +247,8 @@
   }
   .ui-field :is(input, select, textarea) {
     background: var(--jfa-field-fill);
-    @apply h-control w-full rounded-lg border-0 px-control-inset [font-family:inherit] text-sm text-foreground inset-ring inset-ring-input placeholder:text-muted-foreground focus:inset-ring-2 focus:inset-ring-ring focus:outline-none disabled:cursor-default disabled:text-muted-foreground;
+    /* Paint the inset ring over the shadow so the top edge keeps its contrast. */
+    @apply h-control w-full rounded-lg border-0 px-control-inset [font-family:inherit] text-sm text-foreground shadow-(--press-sunk) inset-ring inset-ring-input placeholder:text-muted-foreground focus:inset-ring-2 focus:inset-ring-ring focus:outline-none disabled:cursor-default disabled:text-muted-foreground;
   }
   .ui-field select {
     background:
@@ -217,24 +270,6 @@
   /* A select tinted like a pill of its `data-tone`, as a status that changes on pick. */
   .ui-tone-select {
     @apply h-control-sm rounded-md border-0 bg-(image:--control-chevron) bg-size-[1rem] bg-position-[right_0.5rem_center] bg-no-repeat py-0 pr-7 pl-2.5 [font-family:inherit] text-[0.8125rem] font-medium disabled:cursor-progress disabled:opacity-60;
-  }
-  .ui-tone-select[data-tone="plain"] {
-    @apply bg-nested text-muted-foreground;
-  }
-  .ui-tone-select[data-tone="red"] {
-    @apply bg-[#f87171]/15 text-[#b91c1c] dark:text-[#fca5a5];
-  }
-  .ui-tone-select[data-tone="orange"] {
-    @apply bg-[#fb923c]/15 text-[#c2410c] dark:text-[#fdba74];
-  }
-  .ui-tone-select[data-tone="green"] {
-    @apply bg-[#4ade80]/15 text-[#15803d] dark:text-[#86efac];
-  }
-  .ui-tone-select[data-tone="blue"] {
-    @apply bg-[#60a5fa]/15 text-[#1d4ed8] dark:text-[#93c5fd];
-  }
-  .ui-tone-select[data-tone="purple"] {
-    @apply bg-[#c084fc]/15 text-[#7e22ce] dark:text-[#d8b4fe];
   }
   /* The option list is the platform's, on the page's colours. */
   .ui-tone-select option {
@@ -331,13 +366,11 @@
   .ui-toast svg {
     @apply size-5 shrink-0;
   }
-  /* Half the page's colour, because dark mode's pale purple is as light as the gold ground: at 60%
-   * the icon is already under 3:1. */
   .ui-toast-icon {
     color: color-mix(in oklab, var(--primary) 50%, var(--background));
   }
   .ui-toast[data-type="error"] .ui-toast-icon {
-    color: color-mix(in oklab, var(--destructive) 70%, var(--background));
+    color: color-mix(in oklab, var(--destructive) 50%, var(--background));
   }
   .ui-toast-content {
     padding-block: 0.375rem;
@@ -400,6 +433,9 @@
     box-sizing: border-box;
   }
   .ui-side-panel {
+    /* Keep navigation warm while the page uses neutral text. */
+    --foreground: var(--jfa-sidebar-ink);
+    --muted-foreground: var(--jfa-sidebar-muted-ink);
     display: flex;
     flex-direction: column;
     height: 100%;
@@ -483,7 +519,7 @@
     height: 1.875rem;
     margin: 0.5rem 0 0;
     padding: 0 0.6875rem;
-    color: var(--muted-foreground);
+    color: var(--heading);
     font-size: 0.6875rem;
     font-weight: 600;
     text-transform: uppercase;
@@ -535,6 +571,12 @@
     flex: none;
     margin: 0 0.5625rem;
     padding: 0.375rem 0;
+    border-top: 1px solid var(--lit-bottom);
+    box-shadow: inset 0 1px var(--lit-top);
+  }
+  .ui-side-panel .ui-side-heading[aria-current="page"],
+  .ui-side-panel [aria-current="page"] > .ui-side-label {
+    box-shadow: var(--press-sunk);
   }
 
   /* SidebarMenu: quick settings over the footer row that opens them, as tBC's Appearance menu. */
@@ -557,7 +599,7 @@
     @apply m-0 px-2 pt-0.5 pb-1 text-xs text-faint;
   }
   .ui-menu-segments {
-    @apply grid grid-cols-3 gap-0.5 rounded-lg border border-border bg-surface p-0.75;
+    @apply grid grid-cols-3 gap-0.5 rounded-lg border border-border bg-surface p-0.75 inset-shadow-sunk;
   }
   .ui-menu-segments .ui-segment {
     @apply gap-1.5 px-1.5;
@@ -575,7 +617,7 @@
     @apply flex items-center gap-2;
   }
   .ui-menu-select {
-    @apply h-control-sm w-32 min-w-0 rounded-md border-0 bg-surface bg-(image:--control-chevron) bg-size-[1rem] bg-position-[right_0.5rem_center] bg-no-repeat py-0 pr-7 pl-2 [font-family:inherit] text-[0.8125rem] text-foreground inset-ring inset-ring-border focus:inset-ring-ring focus:outline-none;
+    @apply h-control-sm w-32 min-w-0 rounded-md border-0 bg-surface bg-(image:--control-chevron) bg-size-[1rem] bg-position-[right_0.5rem_center] bg-no-repeat py-0 pr-7 pl-2 [font-family:inherit] text-[0.8125rem] text-foreground inset-ring inset-ring-input focus:inset-ring-ring focus:outline-none;
   }
   .ui-menu-check {
     @apply flex cursor-pointer items-center gap-2 py-1 pl-2 text-xs font-medium;
@@ -708,7 +750,7 @@
     @apply flex min-h-0 flex-col;
   }
   .ui-omnibar-field {
-    @apply box-border flex min-h-control-lg min-w-0 flex-wrap items-center gap-control-gap rounded-lg bg-surface py-1 pr-1 pl-3 focus-within:ring-2 focus-within:ring-ring/50;
+    @apply box-border flex min-h-control-lg min-w-0 flex-wrap items-center gap-control-gap rounded-lg bg-surface py-1 pr-1 pl-3 inset-shadow-sunk focus-within:ring-2 focus-within:ring-ring;
   }
   .ui-omnibar[data-big] > .ui-omnibar-field {
     @apply min-h-14 py-1.5 pr-1.5;
@@ -1108,7 +1150,7 @@
   }
   /* A field on its card, as `.ui-field` draws one. */
   .ui-folio-input {
-    @apply w-full min-w-0 rounded-lg border-0 bg-background px-control-inset [font-family:inherit] text-sm inset-ring inset-ring-border transition-shadow placeholder:text-faint focus:inset-ring-ring focus:outline-none disabled:cursor-not-allowed disabled:text-muted-foreground aria-invalid:inset-ring-destructive;
+    @apply w-full min-w-0 rounded-lg border-0 bg-background px-control-inset [font-family:inherit] text-sm inset-ring inset-ring-input transition-shadow placeholder:text-faint focus:inset-ring-ring focus:outline-none disabled:cursor-not-allowed disabled:text-muted-foreground aria-invalid:inset-ring-destructive;
   }
   input.ui-folio-input {
     @apply h-control py-1;

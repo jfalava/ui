@@ -73,7 +73,7 @@ export const ControlsDemo = Html.component({
       specimen(h, "Buttons: ui-button, with data-variant and data-size", row(h, buttons(h))),
       specimen(
         h,
-        "On a card: ui-card gives the buttons inside it a ring",
+        "On a card: plain buttons use the page colour",
         h.div
           .class("ui-card max-w-xl space-y-3")
           .children(

@@ -115,6 +115,7 @@ const swatch = <M>(h: Html.H<M>, name: string) =>
     .class("size-8 shrink-0 rounded-md border border-border");
 
 const pairings = [
+  ["action", "bg-action text-action-foreground"],
   ["primary", "bg-primary text-primary-foreground"],
   ["secondary", "bg-secondary text-secondary-foreground"],
   ["muted", "bg-muted text-muted-foreground"],
@@ -130,13 +131,15 @@ export const colorsSection = <M>(h: Html.H<M>, open: OpenSection<M>) =>
     id: "colors",
     title: "Colors",
     description:
-      "The --jfa-* tokens from @jfalava/ui-brand, which its Tailwind theme names bg-primary, text-muted-foreground and so on; tokens.json carries the same values in hex for manifests, cards and terminals. Switch the colour mode in the sidebar to see both; fixed surfaces stay dark in both.",
+      "Hybrid pairs neutral text and dividers with warm navigation, gold actions and purple selections. Each --jfa-* token from @jfalava/ui-brand lists its light and dark values from tokens.json. Switch modes in the sidebar to compare them.",
     content: [
       specimen(
         h,
         "Tokens",
         h.ul
-          .class("grid w-full grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2 xl:grid-cols-4")
+          .class(
+            "grid w-full grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4",
+          )
           .children(
             colorTokens.map((token) =>
               h.li
@@ -147,7 +150,7 @@ export const colorsSection = <M>(h: Html.H<M>, open: OpenSection<M>) =>
                   h.span
                     .class("flex min-w-0 flex-col")
                     .children(
-                      h.span.class("truncate font-mono text-xs").children(token.name),
+                      h.span.class("font-mono text-xs break-words").children(token.name),
                       h.span
                         .class("type-meta font-mono")
                         .children(`${token.light} · ${token.dark}`),

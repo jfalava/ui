@@ -1,6 +1,6 @@
 {
   "name": "@jfalava/ui-og",
-  "version": "0.7.1",
+  "version": "0.8.0",
   "description": "jfalava's OpenGraph image generator for any site or framework, drawn in WebAssembly by @jfalava/og.",
   "keywords": [
     "og-image",
@@ -38,7 +38,7 @@
   },
   "scripts": {
     "bake": "bun scripts/card.ts",
-    "build:npm": "bun run bake && rm -rf dist && tsrs --ignoreConfig --declaration --outDir dist --rootDir src --target ES2022 --lib ES2024 --module preserve --moduleResolution bundler --moduleDetection force --rewriteRelativeImportExtensions --verbatimModuleSyntax --isolatedModules --strict --exactOptionalPropertyTypes --noUncheckedIndexedAccess --skipLibCheck --types bun-types,node src/*.ts && cp src/card.bin ../brand/LICENSES/OFL-1.1-IBM-Plex-Sans.txt dist/ && rm -f *.tgz && bun pm pack --ignore-scripts --quiet",
+    "build:npm": "bun run bake && rm -rf dist && tsrs --ignoreConfig --declaration --outDir dist --rootDir src --target ES2022 --lib ES2024 --module preserve --moduleResolution bundler --moduleDetection force --rewriteRelativeImportExtensions --verbatimModuleSyntax --isolatedModules --strict --exactOptionalPropertyTypes --noUncheckedIndexedAccess --skipLibCheck --types bun-types,node src/*.ts && cp src/card.bin src/night.bin ../brand/LICENSES/OFL-1.1-IBM-Plex-Sans.txt dist/ && rm -f *.tgz && bun pm pack --ignore-scripts --quiet",
     "check": "bun run lint && bun run format:check && bun run typecheck && bun run test",
     "fix": "bun run lint:fix && bun run format",
     "format": "oxfmt",

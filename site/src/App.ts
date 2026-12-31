@@ -332,7 +332,7 @@ const sidebarView = (h: Html.H<AppMessage>, model: AppModel) => {
         preventDefault: true,
       })
       .attr("aria-label", "Branding by JFA")
-      .class("font-sans font-bold tracking-tight text-primary no-underline")
+      .class("font-sans font-bold tracking-tight text-heading no-underline")
       // The byline after the name, as jfa.dev's headers draw it.
       .children(
         h.span.children(

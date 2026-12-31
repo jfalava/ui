@@ -26,7 +26,7 @@ export const section = <M, R>(
       h.h2.class("type-section-title").children(
         h.a
           .attrs({ href: pathOf(config.id), title: "Open in a new tab" })
-          .class("text-foreground no-underline hover:text-foreground")
+          .class("text-heading no-underline")
           .on(
             "click",
             ({ button, ctrl, meta, shift, alt }) =>
