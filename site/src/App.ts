@@ -628,7 +628,7 @@ const sectionView = (
         open,
         title: "Ledger",
         description:
-          "A table of records. Sortable headings cycle ascending, descending and the rows' own order; the handles reorder rows by pointer or keyboard, and switch off while a column sort hides that order. Columns move by dragging a heading or with its handle.",
+          "Select Package or Stack to sort, again to reverse, and a third time to restore manual order. Drag a handle or use Enter and the arrow keys to move rows and columns.",
         content: LedgerDemo(h, { key: `${scope}-ledger-demo`, props: {} }),
       });
     case "vellum":
