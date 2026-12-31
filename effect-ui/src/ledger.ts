@@ -415,7 +415,7 @@ const ledgerBox = <Row, M, Id extends string>(
                           title: isSorted ? labels.clearSortToReorder : undefined,
                         })
                         .class("ui-ledger-handle")
-                        .children("⋮⋮"),
+                        .children(Icon(h, DragDropVerticalIcon)),
                     ),
                   ...cells(h, row, config.columns),
                 );
