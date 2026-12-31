@@ -59,7 +59,7 @@ export const ToastDemo = Html.component({
     row(h, [
       h.button
         .class("ui-button")
-        .attr("type", "button")
+        .attrs({ type: "button", "data-variant": "primary" })
         .on("click", ToastMessage.ClickedSave())
         .children("Save"),
       h.button

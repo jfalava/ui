@@ -101,10 +101,9 @@ const omnibarProps = (props: CommandPaletteProps): OmnibarProps => {
   if (props.seeAll !== undefined) {
     bar.seeAll = props.seeAll;
   }
-  if (props.labels !== undefined) {
-    const { title: _title, newTabHint: _newTabHint, ...labels } = props.labels;
-    bar.labels = labels;
-  }
+  // Both hints share the palette footer, outside the scrolling list.
+  const { title: _title, newTabHint: _newTabHint, ...labels } = props.labels ?? {};
+  bar.labels = { ...labels, globalKeys: "" };
   return bar;
 };
 
@@ -215,13 +214,13 @@ export const CommandPalette = Html.component({
                           PickedCondition: () => undefined,
                         },
                       }),
-                      h.p.class("ui-palette-hint").children(
-                        // The words keep their spaces, so the caps read apart from them as
-                        // inline text; a flex row drops spaces at its items' edges.
-                        ...(before === "" ? [] : [before]),
-                        Kbd(h, [isMac ? "⌘" : "Ctrl", "Enter"]),
-                        ...(after === "" ? [] : [after]),
-                      ),
+                      h.p
+                        .class("ui-palette-hint")
+                        .children(
+                          labels.globalKeys !== "" &&
+                            h.span.class("ui-omnibar-keys").children(labels.globalKeys),
+                          h.span.children(before, Kbd(h, [isMac ? "⌘" : "Ctrl", "Enter"]), after),
+                        ),
                     ),
                 ),
             ),

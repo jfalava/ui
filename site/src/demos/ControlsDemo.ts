@@ -1,13 +1,13 @@
-import { Segmented } from "@jfalava/ui-effect-ui/folio";
 import { Kbd, ShortcutHint, resolveMod } from "@jfalava/ui-effect-ui/hotkeys";
 import { TonePill, Tone } from "@jfalava/ui-effect-ui/omnibar";
+import { SectionTabs } from "@jfalava/ui-effect-ui/section-tabs";
 import { Schema } from "effect";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
 import { row, specimen } from "../parts.ts";
 
-/** ui-look's controls: buttons, a card, fields, a status select, pills, segments and key caps. */
+/** ui-look's controls: buttons, a card, fields, a status select, pills, tabs and key caps. */
 
 const statuses = [
   ["reading", "Reading", "blue"],
@@ -21,6 +21,7 @@ const toneOf = (status: typeof Status.Type) =>
   statuses.find(([value]) => value === status)?.[2] ?? "plain";
 
 const View = Schema.Literals(["list", "board", "calendar"]);
+const viewLabels = { list: "List", board: "Board", calendar: "Calendar" };
 
 const savedTitle = "Weekend groceries";
 
@@ -130,17 +131,18 @@ export const ControlsDemo = Html.component({
       ),
       specimen(
         h,
-        "Segments: Folio's Segmented",
-        Segmented(h, {
-          label: "View",
-          options: [
-            ["list", "List"],
-            ["board", "Board"],
-            ["calendar", "Calendar"],
-          ],
-          current: model.view,
-          onChange: (view) => ControlsMessage.PickedView({ view }),
-        }),
+        "View tabs: SectionTabs",
+        row(h, [
+          SectionTabs(h, {
+            label: "View",
+            current: model.view,
+            buttons: View.literals.map((view) => ({
+              id: view,
+              label: viewLabels[view],
+              onSelect: ControlsMessage.PickedView({ view }),
+            })),
+          }),
+        ]),
       ),
       specimen(
         h,

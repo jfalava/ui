@@ -72,10 +72,17 @@ export const OmnibarDemo = Html.component({
       Omnibar(h, {
         props: {
           id: `${h.props.scope}-packages-search`,
-          placeholder: "Search this page",
+          placeholder: "Search sections",
+          labels: {
+            addCondition: "Filter by stack",
+            conditionsHint:
+              "Matches any selected stack. Type stack:web and press Space to add a filter.",
+            searchEverythingHint: "Sections",
+            pagesAndActions: "Sections",
+          },
           page: {
             scope: "Packages",
-            placeholder: "Search packages, or type stack:",
+            placeholder: "Search packages",
             text: model.text,
             filters,
             conditions,
