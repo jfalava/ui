@@ -145,7 +145,7 @@
       "name": "@jfalava/ui-og",
       "version": "0.7.1",
       "dependencies": {
-        "@jfalava/og": "0.6.3",
+        "@jfalava/og": "0.7.0",
       },
       "devDependencies": {
         "@jfalava/ui-brand": "workspace:^",
@@ -435,7 +435,7 @@
 
     "@img/sharp-win32-x64": ["@img/sharp-win32-x64@0.35.6", "", { "os": "win32", "cpu": "x64" }, "sha512-EUgDbmorr4LYwGXHxhioVad3HkCu3kFVuuDzIQqEKrk6XwOCxXEIgqQchMdZpzfb1rnWLa/jDlC2ZLU5hz6zNQ=="],
 
-    "@jfalava/og": ["@jfalava/og@0.6.3", "", {}, "sha512-ChqLSOFWrJ2aS8+qZmAh4b6CAQ2qchHSCYD5q/rhMXxmml+jRniAI4KKWMMnx78kM87b9BNAd5rEMKAhyPFNHg=="],
+    "@jfalava/og": ["@jfalava/og@0.7.0", "", {}, "sha512-UU/ZgsFsVEyJnC+rbat11V/XsO65Kc057pl+XdXp1VisN56lD7FVhyGLcufmw2jw7gY9jpTFIBlmjsUjGKIkZw=="],
 
     "@jfalava/ts-standard": ["@jfalava/ts-standard@0.8.0", "", { "peerDependencies": { "@oxlint/plugins": "^1.95.0" }, "bin": { "ts-standard": "src/cli.ts" } }, "sha512-ZCxkPFTxrRaCC+vn/60gjPDYQ9HiosSivzV9NrDrfGpdOVlJofu+6MHPBNJVVxvTnE8H2IHBTLVJd29mY8TF5w=="],
 
