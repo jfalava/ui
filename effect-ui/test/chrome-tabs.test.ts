@@ -127,6 +127,7 @@ const Shell = Html.component({
         target: model.target,
         items: [
           { value: "rename", label: "Renombrar", disabled: false, message: Message.Rename() },
+          { value: "close", label: "Cerrar", disabled: false, message: Message.Closed() },
         ],
         showKeys: false,
         onOpen: (group, fromKeyboard) => Message.Menu({ group, fromKeyboard }),
@@ -212,6 +213,27 @@ it("opens the menu with either keyboard command, cancels with Escape and saves w
             .toHaveAttribute("title", "Casa\nUno");
           yield* play.keydown(Locator.attr("title", "Dos · Tres"), "ContextMenu");
           yield* play.expect(HtmlLocator.role("menu", { name: "Dos · Tres" })).toExist();
+        }).pipe(Effect.provide(TestHost.layer())),
+      ),
+    ),
+  ).resolves.toBeUndefined());
+
+it("starts a fresh search on each keyboard opening of the tab menu", () =>
+  expect(
+    Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const play = yield* HtmlPlay.make(Shell, { editable: true });
+          const menu = HtmlLocator.role("menu", { name: "Inicio" });
+          const rename = HtmlLocator.role("menuitem", { name: "Renombrar" });
+          const close = HtmlLocator.role("menuitem", { name: "Cerrar" });
+          yield* play.keydown(home, "ContextMenu");
+          yield* play.keydown(menu, "r");
+          yield* play.expect(rename).toHaveAttribute("data-highlighted", "");
+          yield* play.keydown(rename, "Escape");
+          yield* play.keydown(home, "F10", { shift: true });
+          yield* play.keydown(menu, "c");
+          yield* play.expect(close).toHaveAttribute("data-highlighted", "");
         }).pipe(Effect.provide(TestHost.layer())),
       ),
     ),

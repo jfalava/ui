@@ -73,6 +73,44 @@ describe("workspace", () => {
     expect(W.closeGroup(set, "missing", "others")).toBe(set);
   });
 
+  it("keeps pins together across reordering and bulk closes without stealing selection", () => {
+    const middle = W.open(split, document("middle"));
+    const set = W.open(middle, document("last"));
+    const pinned = W.setPinned(W.setPinned(set, middle.active, true), split.active, true);
+    expect(pinned.active).toBe(set.active);
+    expect(pinned.groups.map((g) => g.id)).toEqual([middle.active, split.active, set.active]);
+    expect(W.placeGroup(pinned, set.active, { beside: middle.active, after: false })).toEqual(
+      pinned,
+    );
+    const swapped = W.placeGroup(pinned, middle.active, { beside: set.active, after: true });
+    expect(swapped.groups.map((g) => g.id)).toEqual([split.active, middle.active, set.active]);
+    expect(W.closeGroup(swapped, set.active, "others")).toBe(swapped);
+    const kept = W.closeGroup(swapped, split.active, "right");
+    expect(kept.groups).toEqual(swapped.groups.slice(0, 2));
+    expect(kept.active).toBe(split.active);
+    expect(W.activePane(kept)).toBe(W.activePane(split));
+    const unpinned = W.setPinned(kept, split.active, false);
+    expect(unpinned.groups.map((g) => g.id)).toEqual([middle.active, split.active]);
+    expect(W.closeGroup(unpinned, middle.active, "others").groups).toEqual([kept.groups[1]]);
+  });
+
+  it("keeps a split pinned on transfer and restore, but leaves new tabs unpinned", () => {
+    const group = W.activeGroup(W.setPinned(split, split.active, true));
+    const moved = W.copyGroup(initial, group);
+    expect(moved.groups[0].pinned).toBe(true);
+    const saved = W.snapshot(moved, (pane) => pane.title);
+    const restored = W.restore(initial, saved, read);
+    expect(W.activeGroup(restored).pinned).toBe(true);
+    expect(W.activeGroup(W.duplicate(restored, restored.active)).pinned).toBeFalsy();
+    const singles = W.unsplit(restored, restored.active);
+    expect(singles.groups.filter((g) => g.pinned).map(W.focusedOf)).toEqual([
+      W.activePane(restored),
+    ]);
+    const closed = W.closeGroup(moved, moved.active);
+    const reopened = W.reopenGroup(closed, { group: moved.groups[0], order: [] });
+    expect(reopened).toEqual(moved);
+  });
+
   it("reopens bulk-closed tabs out of order without losing split state or replacing live tabs", () => {
     const named = W.rename(
       W.resize(split, "g0", { axis: "column", column: 0, index: 0 }, 0.3),

@@ -393,6 +393,7 @@
   box-shadow: inset 0 2px 0 0 var(--ring);
 }
 .ui-strip-close:focus-visible,
+.ui-strip-pin:focus-visible,
 .ui-strip-unsplit:focus-visible {
   outline-offset: -2px;
 }
@@ -510,6 +511,7 @@
   padding-left: --spacing(1);
 }
 
+.ui-strip-pin,
 .ui-strip-close {
   display: grid;
   place-items: center;
@@ -520,6 +522,12 @@
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
+}
+.ui-strip-pin,
+.ui-tab-list-close[data-pinned] {
+  color: color-mix(in oklab, var(--action) 60%, var(--foreground));
+}
+.ui-strip-close {
   color: var(--muted-foreground);
   opacity: 0;
   pointer-events: none;
@@ -530,6 +538,7 @@
   opacity: 1;
   pointer-events: auto;
 }
+.ui-strip-pin:hover,
 .ui-strip-close:hover {
   background: var(--nested);
   color: var(--foreground);
@@ -772,6 +781,7 @@
     gap: 0;
   }
   .ui-strip-bar .ui-icon-button,
+  .ui-strip-pin,
   .ui-strip-unsplit,
   .ui-pane-button {
     width: --spacing(11);
@@ -819,6 +829,9 @@
   }
   .ui-strip-label {
     height: 100%;
+  }
+  .ui-strip-tab:has(+ .ui-strip-pin) {
+    padding-right: 0;
   }
   .ui-strip-bar > .ui-icon-button:disabled:not(.ui-strip-new),
   .ui-tab-list-trigger svg,

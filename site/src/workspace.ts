@@ -164,7 +164,10 @@ export const readWorkspace = (
   }
 
   // At capacity keep the displaced tab recoverable instead of overwriting a pane in a split.
-  const spare = set.groups.findLast((group) => group.id !== set.active);
+  const spare =
+    set.groups.findLast((group) => !group.pinned && group.id !== set.active) ??
+    set.groups.findLast((group) => !group.pinned) ??
+    set.groups.findLast((group) => group.id !== set.active);
   const room =
     spare && Workspace.paneCount(set) === maxPanes
       ? afterClose(saved, Workspace.closeGroup(set, spare.id))

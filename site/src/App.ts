@@ -13,6 +13,8 @@ import Layout2RowIcon from "@hugeicons/core-free-icons/Layout2RowIcon";
 import Moon02Icon from "@hugeicons/core-free-icons/Moon02Icon";
 import PaintBoardIcon from "@hugeicons/core-free-icons/PaintBoardIcon";
 import PencilEdit01Icon from "@hugeicons/core-free-icons/PencilEdit01Icon";
+import PinIcon from "@hugeicons/core-free-icons/PinIcon";
+import PinOffIcon from "@hugeicons/core-free-icons/PinOffIcon";
 import RefreshCcwIcon from "@hugeicons/core-free-icons/RefreshCcwIcon";
 import Settings01Icon from "@hugeicons/core-free-icons/Settings01Icon";
 import Sun03Icon from "@hugeicons/core-free-icons/Sun03Icon";
@@ -172,6 +174,7 @@ export const AppMessage = UiSchema.TaggedEnum({
   ClickedSeparate: { pane: Schema.String },
   ClickedUnsplit: { group: Schema.String },
   ClickedDuplicate: { group: Schema.String },
+  ClickedPin: { group: Schema.String, pinned: Schema.Boolean },
   ClickedMoveTab: { group: Schema.String },
   CanceledMoveTab: {},
   OpenedTabMenu: { group: Schema.String, fromKeyboard: Schema.Boolean },
@@ -946,6 +949,13 @@ const tabsView = (h: Html.H<AppMessage>, model: AppModel) => {
             message: AppMessage.ClickedDuplicate({ group: menuGroup.id }),
           },
           {
+            value: "pin",
+            label: menuGroup.pinned ? "Unpin tab" : "Pin tab",
+            icon: menuGroup.pinned ? PinOffIcon : PinIcon,
+            disabled: false,
+            message: AppMessage.ClickedPin({ group: menuGroup.id, pinned: !menuGroup.pinned }),
+          },
+          {
             value: "move",
             label: "Move to workspace…",
             icon: FolderMoveToIcon,
@@ -986,14 +996,14 @@ const tabsView = (h: Html.H<AppMessage>, model: AppModel) => {
             value: "close-others",
             label: "Close others",
             icon: Layers01Icon,
-            disabled: lastTab,
+            disabled: Workspace.closeGroup(set, menuGroup.id, "others") === set,
             message: AppMessage.ClickedCloseGroup({ group: menuGroup.id, scope: "others" }),
           },
           {
             value: "close-right",
             label: "Close to right",
             icon: ArrowRightFromLineIcon,
-            disabled: menuGroup === Arr.lastNonEmpty(set.groups),
+            disabled: Workspace.closeGroup(set, menuGroup.id, "right") === set,
             message: AppMessage.ClickedCloseGroup({ group: menuGroup.id, scope: "right" }),
           },
           ...(latest
@@ -1017,6 +1027,15 @@ const tabsView = (h: Html.H<AppMessage>, model: AppModel) => {
     pages: Workspace.panesOf(group).map((pane) => ({ id: pane.id, label: labelOf(pane.section) })),
   });
 
+  // Keep the drop marker at the pin boundary when dragging across it.
+  const hint = model.stripHint;
+  const moving = set.groups.find((group) => group.id === dragging?.group);
+  const beside = set.groups.find((group) => group.id === hint?.group);
+  const boundary =
+    beside && Boolean(moving?.pinned) !== Boolean(beside.pinned)
+      ? set.groups.findLast((group) => group.pinned)
+      : undefined;
+
   return ChromeTabs(h, {
     active: set.active,
     trailing:
@@ -1028,6 +1047,13 @@ const tabsView = (h: Html.H<AppMessage>, model: AppModel) => {
       focus: group.focus,
       panel: () => groupView(group),
       onClose: closeOf(group),
+      pin: group.pinned
+        ? {
+            label: "Pinned",
+            unpin: `Unpin ${group.name ?? labelOfGroup(group)}`,
+            onUnpin: AppMessage.ClickedPin({ group: group.id, pinned: false }),
+          }
+        : undefined,
     })),
     stageMount: Stage().pipe(Mount.map((size) => AppMessage.MeasuredStage({ space: size }))),
     labels: {
@@ -1061,7 +1087,7 @@ const tabsView = (h: Html.H<AppMessage>, model: AppModel) => {
       types: dragTypes,
       dragging,
       sectionDrop: typeof dragging?.section === "string" && !space.phone,
-      hint: model.stripHint,
+      hint: boundary ? { group: boundary.id, after: true } : hint,
       onStart: (group, tab) => AppMessage.StartedDrag({ dragging: { group, tab, section: null } }),
       onEnd: AppMessage.EndedDrag(),
       onHover: (group, after) => AppMessage.HoveredGroup({ group, after }),
@@ -1198,7 +1224,9 @@ const update = AppDef.update({
     const { set } = $.model;
     if (
       current.set.groups.length === set.groups.length &&
-      current.set.groups.every((group, i) => group.id === set.groups[i]?.id)
+      current.set.groups.every(
+        (group, i) => group.id === set.groups[i]?.id && group.pinned === set.groups[i]?.pinned,
+      )
     ) {
       return $.evolve({ others });
     }
@@ -1328,6 +1356,12 @@ const update = AppDef.update({
   ClickedDuplicate: ($, { group }) => {
     const next = Workspace.duplicate($.model.set, group);
     return $.evolve({ set: next }).run(...follow($.model.set, next));
+  },
+  ClickedPin: ($, { group, pinned }) => {
+    const next = $.evolve({ set: Workspace.setPinned($.model.set, group, pinned) });
+    return $.model.tabQuery === null
+      ? next
+      : next.run(HtmlCommand.focus(TabListPick.at(group), () => Component.noop));
   },
   ClickedMoveTab: ($, { group }) => $.evolve({ ...dragEnded, movingTab: group, tabMenu: null }),
   CanceledMoveTab: ($) =>

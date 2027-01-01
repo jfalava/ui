@@ -3,10 +3,11 @@ import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
 import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon";
 import HistoryIcon from "@hugeicons/core-free-icons/HistoryIcon";
 import LayoutTwoColumnIcon from "@hugeicons/core-free-icons/LayoutTwoColumnIcon";
+import PinIcon from "@hugeicons/core-free-icons/PinIcon";
 import Search01Icon from "@hugeicons/core-free-icons/Search01Icon";
 import SquareLock01Icon from "@hugeicons/core-free-icons/SquareLock01Icon";
 import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
-import { Effect } from "effect";
+import { Effect, Struct } from "effect";
 import { Mount, View } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { ContextMenu, ListNavigation, Popover, Tabs } from "effect/ui/kit";
@@ -20,6 +21,7 @@ export const StripTab = Html.ref("StripTab", "button");
 export const TabListPick = Html.ref("TabListPick", "button");
 export const TabListSearch = Html.ref("TabListSearch", "input");
 const menuPrefix = "tab-menu-";
+const keyboardPrefix = "tab-key-";
 
 const SelectOnMount = Mount.make("SelectOnMount", {}, (input: HTMLInputElement) =>
   Effect.callback<never>(() => {
@@ -113,6 +115,8 @@ export type ChromeTab<M, R = never> = Readonly<{
   panel: () => View.Content<M, R>;
   onClose: M;
   onListClose?: M;
+  /** Pinned entries replace both quick-close actions with Unpin. */
+  pin?: Readonly<{ label: string; unpin: string; onUnpin: M }> | undefined;
 }>;
 
 export type ChromeTabsConfig<M, R = never> = Readonly<{
@@ -245,7 +249,9 @@ const tabList = <M, R>(h: Html.H<M>, { entries, active, list, labels }: ChromeTa
             "aria-disabled": entry.unavailable ? "true" : undefined,
             title: detail ? `${label}\n${detail}` : label,
             "aria-label": label,
-            "aria-description": detail,
+            "aria-description": tab?.pin
+              ? [tab.pin.label, detail].filter(Boolean).join(". ")
+              : detail,
           })
           .class("ui-tab-list-pick")
           .ref(TabListPick.at(entry.id))
@@ -269,12 +275,15 @@ const tabList = <M, R>(h: Html.H<M>, { entries, active, list, labels }: ChromeTa
           h.button
             .attrs({
               type: "button",
-              "aria-label": labels.closeNamed(name),
-              title: labels.closeTitle,
+              "aria-label": tab.pin?.unpin ?? labels.closeNamed(name),
+              title: tab.pin?.unpin ?? labels.closeTitle,
+              "data-pinned": flag(Boolean(tab.pin)),
             })
             .class("ui-tab-list-close")
-            .on("click", tab.onListClose ?? tab.onClose)
-            .children(Icon(h, labels.closeIcon ?? Cancel01Icon, "ui-icon-xs")),
+            .on("click", tab.pin ? tab.pin.onUnpin : (tab.onListClose ?? tab.onClose))
+            .children(
+              Icon(h, tab.pin ? PinIcon : (labels.closeIcon ?? Cancel01Icon), "ui-icon-xs"),
+            ),
       );
   };
   return Popover(h, {
@@ -447,9 +456,9 @@ export const ChromeTabs = <M, R = never>(h: Html.H<M>, config: ChromeTabsConfig<
             : list
         ).children(
           entries.map((entry) => {
-            const { id, pages, name } = entry;
+            const { id, pages, name, pin } = entry;
             const split = pages.length > 1;
-            const tab = split ? null : (pages[0]?.id ?? null);
+            const tab = split || pin ? null : (pages[0]?.id ?? null);
             const label = pages.map((page) => page.label).join(" · ");
             const draft = rename?.editing?.group === id ? rename.editing.draft : undefined;
             const hint =
@@ -471,7 +480,8 @@ export const ChromeTabs = <M, R = never>(h: Html.H<M>, config: ChromeTabsConfig<
               })
               .on(
                 "mousedown",
-                ({ button }) => (button === 1 && draft === undefined ? entry.onClose : undefined),
+                ({ button }) =>
+                  button === 1 && !pin && draft === undefined ? entry.onClose : undefined,
                 { preventDefault: true },
               );
             return (
@@ -532,15 +542,29 @@ export const ChromeTabs = <M, R = never>(h: Html.H<M>, config: ChromeTabsConfig<
                     .attrs({
                       title: name === undefined ? label : `${name}\n${label}`,
                       "aria-controls": panelIds.get(id),
+                      "aria-description": pin?.label,
                     })
-                    .on(
-                      "keydown",
-                      ({ key, shift, composing }) =>
-                        !composing && (key === "ContextMenu" || (key === "F10" && shift))
-                          ? menu?.onOpen(id, true)
-                          : undefined,
-                      { preventDefault: true },
-                    )
+                    .forward((node) => {
+                      // Effect dispatches keydown only to the innermost handler. Share the
+                      // menu's key handler with Tabs so opening also resets its typeahead.
+                      if (!trigger || rename?.editing) {
+                        return node;
+                      }
+                      const key = trigger(h.div.key(id).attr("id", `${keyboardPrefix}${id}`));
+                      const button = View.build(node, []);
+                      return {
+                        ...button,
+                        owned: [
+                          ...node.owned,
+                          ...key.owned.map((layer) => ({
+                            ...layer,
+                            mount: undefined,
+                            handlers: Struct.pick(layer.handlers, ["keydown"]),
+                            eventOptions: Struct.pick(layer.eventOptions, ["keydown"]),
+                          })),
+                        ],
+                      };
+                    })
                     .children(
                       ...(name !== undefined
                         ? [
@@ -574,12 +598,14 @@ export const ChromeTabs = <M, R = never>(h: Html.H<M>, config: ChromeTabsConfig<
                               ),
                           ])),
                     ),
-              button(
-                "ui-strip-close",
-                labels.close(name ?? label),
-                labels.closeIcon ?? Cancel01Icon,
-                entry.onClose,
-              ),
+              pin
+                ? button("ui-strip-pin", pin.unpin, PinIcon, pin.onUnpin)
+                : button(
+                    "ui-strip-close",
+                    labels.close(name ?? label),
+                    labels.closeIcon ?? Cancel01Icon,
+                    entry.onClose,
+                  ),
             );
           }),
         );
@@ -606,10 +632,13 @@ export const ChromeTabs = <M, R = never>(h: Html.H<M>, config: ChromeTabsConfig<
                   })),
                 },
                 onEmit: {
-                  RequestedOpen: ({ triggerId }) =>
-                    triggerId?.startsWith(menuPrefix)
-                      ? menu.onOpen(triggerId.slice(menuPrefix.length), false)
-                      : undefined,
+                  RequestedOpen: ({ triggerId }) => {
+                    const keyboard = triggerId?.startsWith(keyboardPrefix) === true;
+                    const prefix = keyboard ? keyboardPrefix : menuPrefix;
+                    return triggerId?.startsWith(prefix)
+                      ? menu.onOpen(triggerId.slice(prefix.length), keyboard)
+                      : undefined;
+                  },
                   RequestedClose: () => menu.onClose,
                   Picked: ({ value }) => menu.items.find((entry) => entry.value === value)?.message,
                   Highlighted: () => undefined,
