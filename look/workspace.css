@@ -225,12 +225,13 @@
   cursor: grab;
   --tab-line: var(--workspace-line);
 }
-.ui-strip-item:hover {
+.ui-strip-item:hover,
+.ui-strip-item[data-menu-target] {
   background: color-mix(in oklab, var(--foreground) 7%, transparent);
   color: var(--foreground);
 }
-.ui-strip-item:not(:hover, :has([aria-selected="true"]))
-  + .ui-strip-item:not(:hover, :has([aria-selected="true"]))::after {
+.ui-strip-item:not(:hover, [data-menu-target], :has([aria-selected="true"]))
+  + .ui-strip-item:not(:hover, [data-menu-target], :has([aria-selected="true"]))::after {
   content: "";
   position: absolute;
   inset: 22% auto 22% -2px;
@@ -334,6 +335,9 @@
   text-align: left;
 }
 .ui-strip-tab[aria-selected="true"] .ui-strip-label > svg {
+  color: var(--heading, var(--foreground));
+}
+.ui-strip-item[data-menu-target] .ui-strip-tab {
   color: var(--heading, var(--foreground));
 }
 /* Let shorter pane names give the longer ones room before truncating. */
@@ -787,4 +791,46 @@
   color: var(--muted-foreground);
   cursor: default;
   opacity: 0.5;
+}
+
+/* The tab menu follows the strip's scale, with one highlight for keys and pointer alike. */
+.ui-menu-popup.ui-tab-menu {
+  width: min(12.5rem, calc(100vw - 1rem));
+  max-height: var(--available-height);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: --spacing(1);
+  border-radius: var(--radius-lg);
+  box-shadow:
+    var(--inset-shadow-lit),
+    0 2px 4px var(--press-shade),
+    0 8px 20px var(--overlay-shadow);
+}
+.ui-tab-menu .ui-menu-option {
+  height: --spacing(7.5);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--foreground);
+  font-size: 0.8125rem;
+}
+.ui-tab-menu .ui-menu-option > svg {
+  color: var(--muted-foreground);
+}
+.ui-tab-menu .ui-menu-option[data-highlighted]:not([aria-disabled="true"]) {
+  background: var(--accent);
+  color: var(--accent-foreground);
+  box-shadow: var(--press-sunk);
+  & > svg {
+    color: inherit;
+  }
+}
+@media (max-width: 47.99rem), (pointer: coarse) {
+  .ui-menu-popup.ui-tab-menu {
+    width: min(14rem, calc(100vw - 1rem));
+  }
+  .ui-tab-menu .ui-menu-option {
+    height: --spacing(11);
+    padding-inline: --spacing(3);
+    font-size: 1rem;
+  }
 }

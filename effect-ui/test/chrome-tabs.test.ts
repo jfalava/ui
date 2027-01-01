@@ -4,7 +4,7 @@ import { Effect, Schema } from "effect";
 import { UiSchema } from "effect/ui";
 import { BrowserHost, Html } from "effect/ui/html";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
-import { TestHost } from "effect/ui/testing";
+import { Locator, TestHost } from "effect/ui/testing";
 import { afterEach, expect, it, vi } from "vitest";
 
 import type { ChromeTabsConfig } from "../src/chrome-tabs.ts";
@@ -186,6 +186,7 @@ it("opens the menu with either keyboard command, cancels with Escape and saves w
           const rename = HtmlLocator.role("menuitem", { name: "Renombrar" });
           const input = HtmlLocator.role("textbox", { name: "Nombre" });
           yield* play.keydown(home, "ContextMenu");
+          yield* play.expect(HtmlLocator.role("menu", { name: "Inicio" })).toExist();
           yield* play.click(rename);
           yield* play.expect(input).toHaveValue("Inicio");
           yield* play.type(input, "Otro");
@@ -198,6 +199,8 @@ it("opens the menu with either keyboard command, cancels with Escape and saves w
           yield* play
             .expect(HtmlLocator.role("tab", { name: "Casa" }))
             .toHaveAttribute("title", "Casa\nUno");
+          yield* play.keydown(Locator.attr("title", "Dos · Tres"), "ContextMenu");
+          yield* play.expect(HtmlLocator.role("menu", { name: "Dos · Tres" })).toExist();
         }).pipe(Effect.provide(TestHost.layer())),
       ),
     ),

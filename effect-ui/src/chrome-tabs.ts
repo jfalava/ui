@@ -153,6 +153,7 @@ export type ChromeTabsConfig<M, R = never> = Readonly<{
       Readonly<{
         value: string;
         label: string;
+        icon?: IconData;
         disabled: boolean;
         message: M | undefined;
         shortcut?: HotkeyChord | undefined;
@@ -191,6 +192,9 @@ export type ChromeTabsConfig<M, R = never> = Readonly<{
     ) => M;
   }>;
 }>;
+
+const tabName = <M, R>(entry: ChromeTab<M, R>) =>
+  entry.name ?? entry.pages.map((page) => page.label).join(" · ");
 
 const tabList = <M, R>(h: Html.H<M>, { entries, active, list, labels }: ChromeTabsConfig<M, R>) =>
   Popover(h, {
@@ -233,7 +237,7 @@ const tabList = <M, R>(h: Html.H<M>, { entries, active, list, labels }: ChromeTa
                   popover.title(h.h2).class("ui-tab-list-title").children(list.label),
                   h.ul.class("ui-tab-list-items").children(
                     entries.map((entry, index) => {
-                      const name = entry.name ?? entry.pages.map((page) => page.label).join(" · ");
+                      const name = tabName(entry);
                       const selected = entry.id === active;
                       return h.li
                         .key(entry.id)
@@ -285,6 +289,7 @@ const tabList = <M, R>(h: Html.H<M>, { entries, active, list, labels }: ChromeTa
 /** Controlled browser tabs. The caller owns navigation, menu policy and all drag state. */
 export const ChromeTabs = <M, R = never>(h: Html.H<M>, config: ChromeTabsConfig<M, R>) => {
   const { entries, active, labels, menu, rename, drag, newTab } = config;
+  const target = entries.find((entry) => entry.id === menu?.target?.group);
   const button = (className: string, label: string, data: IconData, message: M) =>
     h.button
       .class(className)
@@ -358,6 +363,7 @@ export const ChromeTabs = <M, R = never>(h: Html.H<M>, config: ChromeTabsConfig<
               .attrs({
                 "data-drop-position": hint,
                 "data-moving": flag(drag?.dragging?.group === id),
+                "data-menu-target": flag(entry === target),
               })
               .on(
                 "mousedown",
@@ -477,12 +483,13 @@ export const ChromeTabs = <M, R = never>(h: Html.H<M>, config: ChromeTabsConfig<
             : ContextMenu(h, {
                 key: "tab-menu",
                 props: {
-                  open: entries.some((entry) => entry.id === menu.target?.group),
+                  open: target !== undefined,
                   disabled: Boolean(rename?.editing),
                   finalFocus: !rename?.editing,
-                  anchor: menu.target?.fromKeyboard
-                    ? `${menuPrefix}${menu.target.group}`
-                    : undefined,
+                  anchor: target && `${menuPrefix}${target.id}`,
+                  sideOffset: 5,
+                  alignOffset: 0,
+                  collisionPadding: 8,
                   items: menu.items.map(({ value, label, disabled }) => ({
                     value,
                     label,
@@ -508,7 +515,8 @@ export const ChromeTabs = <M, R = never>(h: Html.H<M>, config: ChromeTabsConfig<
                       .children(
                         context
                           .popup(h.div)
-                          .class("ui-menu-popup")
+                          .class("ui-menu-popup ui-tab-menu")
+                          .attr("aria-label", target && tabName(target))
                           .children(
                             menu.items.flatMap((item) => [
                               item.separatorBefore &&
@@ -525,6 +533,7 @@ export const ChromeTabs = <M, R = never>(h: Html.H<M>, config: ChromeTabsConfig<
                                   item.shortcut && resolveMod(item.shortcut),
                                 )
                                 .children(
+                                  item.icon && Icon(h, item.icon, "ui-icon-sm"),
                                   h.span.class("ui-menu-option-label").children(item.label),
                                   item.shortcut &&
                                     menu.showKeys &&

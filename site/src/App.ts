@@ -1,10 +1,17 @@
+import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon";
 import ComputerIcon from "@hugeicons/core-free-icons/ComputerIcon";
+import Copy01Icon from "@hugeicons/core-free-icons/Copy01Icon";
 import DashboardSquareAddIcon from "@hugeicons/core-free-icons/DashboardSquareAddIcon";
 import GithubIcon from "@hugeicons/core-free-icons/GithubIcon";
+import Layout2ColumnIcon from "@hugeicons/core-free-icons/Layout2ColumnIcon";
+import Layout2RowIcon from "@hugeicons/core-free-icons/Layout2RowIcon";
 import Moon02Icon from "@hugeicons/core-free-icons/Moon02Icon";
 import PaintBoardIcon from "@hugeicons/core-free-icons/PaintBoardIcon";
+import PencilEdit01Icon from "@hugeicons/core-free-icons/PencilEdit01Icon";
+import RefreshCcwIcon from "@hugeicons/core-free-icons/RefreshCcwIcon";
 import Settings01Icon from "@hugeicons/core-free-icons/Settings01Icon";
 import Sun03Icon from "@hugeicons/core-free-icons/Sun03Icon";
+import Unlink02Icon from "@hugeicons/core-free-icons/Unlink02Icon";
 import LayoutLeftIcon from "@hugeicons/core-free-icons/LayoutLeftIcon";
 import { ChromeTabs, StripTab, TabListPick } from "@jfalava/ui-effect-ui/chrome-tabs";
 import { Segmented } from "@jfalava/ui-effect-ui/folio";
@@ -139,7 +146,7 @@ export const AppMessage = UiSchema.TaggedEnum({
   SelectedGroup: { id: Schema.String },
   FocusedPane: { id: Schema.String },
   ClickedNewTab: {},
-  ClickedSplit: { pane: Schema.String },
+  ClickedSplit: { pane: Schema.String, side: Schema.Literals(["right", "bottom"]) },
   ClickedClose: { pane: Schema.String },
   ClickedCloseGroup: { group: Schema.String },
   ClickedSeparate: { pane: Schema.String },
@@ -290,13 +297,13 @@ const dropErrors = {
   space: "Not enough room for another pane. Enlarge the window or close a pane.",
 } as const;
 
-/** "Split this pane" docks the Overview to the right of the pane it was pressed in. */
-const splitOf = (set: Tabs, space: Space, pane: string) =>
+/** Splitting docks the Overview beside the addressed pane. */
+const splitOf = (set: Tabs, space: Space, pane: string, side: "right" | "bottom") =>
   planDrop(set, space, {
     tab: null,
     section: "top",
     target: pane,
-    side: "right",
+    side,
     span: false,
   });
 
@@ -565,13 +572,13 @@ const sectionView = (
         ),
       });
     case "workspace": {
-      const split = splitOf(model.set, model.space, scope);
+      const split = splitOf(model.set, model.space, scope, "right");
       return section(h, {
         id,
         open,
         title: "Tabs and panes",
         description:
-          "Try it on this page. Drag a sidebar link to the tab strip to open a tab, or to the edge of a pane to split it. Drag a pane by its title to move it. Drag the divider to resize, or double-click to balance the panes. Right-click or long-press a tab to rename, duplicate or close it.",
+          "Right-click a tab or press Shift+F10 to rename, duplicate or split it. On a phone, hold a tab for its menu. Drag a sidebar link to the tab strip to open a tab, or to a pane edge to split it. Drag a pane by its title to move it. Drag the divider to resize, or double-click to balance the panes.",
         content: [
           specimen(
             h,
@@ -589,7 +596,7 @@ const sectionView = (
                   title: typeof split === "string" ? dropErrors[split] : undefined,
                 })
                 .disabled(typeof split === "string")
-                .on("click", AppMessage.ClickedSplit({ pane: scope }))
+                .on("click", AppMessage.ClickedSplit({ pane: scope, side: "right" }))
                 .children("Split this pane"),
             ]),
           ),
@@ -772,7 +779,7 @@ const tabsView = (h: Html.H<AppMessage>, model: AppModel) => {
 
   const mark = (pane: SitePane) => Icon(h, iconOf(pane.section), "ui-icon-sm");
   const splitButton = (pane: SitePane) => {
-    const split = splitOf(set, space, pane.id);
+    const split = splitOf(set, space, pane.id, "right");
     const label = `Split ${labelOf(pane.section)} to the right`;
     return h.button
       .class("ui-pane-button")
@@ -782,7 +789,7 @@ const tabsView = (h: Html.H<AppMessage>, model: AppModel) => {
         title: typeof split === "string" ? dropErrors[split] : label,
       })
       .disabled(typeof split === "string")
-      .on("click", AppMessage.ClickedSplit({ pane: pane.id }))
+      .on("click", AppMessage.ClickedSplit({ pane: pane.id, side: "right" }))
       .children(Icon(h, DashboardSquareAddIcon, "ui-icon-sm"));
   };
   const groupView = (group: Workspace.Group<SitePane>) =>
@@ -819,8 +826,9 @@ const tabsView = (h: Html.H<AppMessage>, model: AppModel) => {
       onResize: (event) => AppMessage.ResizedPanes(event),
     });
 
-  // The right-click menu acts on a whole strip entry: a split tab is duplicated and closed whole.
+  // Split beside this tab's focused pane, even when another tab is active.
   const menuGroup = set.groups.find((group) => group.id === model.tabMenu?.group);
+  const lastTab = set.groups.length === 1;
   const closeOf = (group: Workspace.Group<SitePane>) =>
     Workspace.isSplit(group)
       ? AppMessage.ClickedCloseGroup({ group: group.id })
@@ -832,6 +840,7 @@ const tabsView = (h: Html.H<AppMessage>, model: AppModel) => {
           {
             value: "rename",
             label: "Rename",
+            icon: PencilEdit01Icon,
             disabled: false,
             message: AppMessage.ClickedRename({
               group: menuGroup.id,
@@ -841,12 +850,36 @@ const tabsView = (h: Html.H<AppMessage>, model: AppModel) => {
           {
             value: "duplicate",
             label: "Duplicate",
+            icon: Copy01Icon,
             disabled: Workspace.duplicate(set, menuGroup.id) === set,
             message: AppMessage.ClickedDuplicate({ group: menuGroup.id }),
           },
+          ...(space.phone
+            ? []
+            : (["right", "bottom"] as const).map((side) => ({
+                value: `split-${side}`,
+                label: side === "right" ? "Split right" : "Split below",
+                icon: side === "right" ? Layout2ColumnIcon : Layout2RowIcon,
+                separatorBefore: side === "right",
+                disabled: typeof splitOf(set, space, menuGroup.focus, side) === "string",
+                message: AppMessage.ClickedSplit({ pane: menuGroup.focus, side }),
+              }))),
+          ...(Workspace.isSplit(menuGroup)
+            ? [
+                {
+                  value: "unsplit",
+                  label: "Separate into tabs",
+                  icon: Unlink02Icon,
+                  separatorBefore: space.phone,
+                  disabled: false,
+                  message: AppMessage.ClickedUnsplit({ group: menuGroup.id }),
+                },
+              ]
+            : []),
           {
             value: "close",
-            label: "Close",
+            label: lastTab ? "Reset tab" : "Close tab",
+            icon: lastTab ? RefreshCcwIcon : Cancel01Icon,
             disabled: false,
             separatorBefore: true,
             message: closeOf(menuGroup),
@@ -1068,8 +1101,8 @@ export const App = Html.component({
       const next = openTab($.model.set, null);
       return $.evolve({ set: next }).run(...follow($.model.set, next));
     },
-    ClickedSplit: ($, { pane }) => {
-      const next = splitOf($.model.set, $.model.space, pane);
+    ClickedSplit: ($, { pane, side }) => {
+      const next = splitOf($.model.set, $.model.space, pane, side);
       return typeof next === "string"
         ? $.model
         : $.evolve({ set: next }).run(...follow($.model.set, next));
