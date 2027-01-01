@@ -16,12 +16,12 @@ this repository keeps them that way.
 
 ## Use it
 
-Take it from git at a commit, with Blood 0.0.27. The program needs `ffi: Ffi {}` too, for `Cleanup`:
+Take it from git at a commit, with Blood 0.0.30. The program needs `ffi: Ffi {}` too, for `Cleanup`:
 
 ```text
 Package {
     name: "demo"
-    toolchain: "0.0.27"
+    toolchain: "0.0.30"
     entry: "demo.main"
     deps: [Dep { name: "jfa_cli", source: .Git { url: "https://github.com/jfalava/ui", rev: "<sha>", path: "blood-cli" }, caps: [.Clock, .Env, .Fs, .Stdio, .Tty, .Scheduler], allow_ffi: true }]
     ffi: Ffi {}

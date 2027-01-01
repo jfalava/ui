@@ -109,7 +109,7 @@
   "dependencies": {
     "@hugeicons/core-free-icons": "4.5.2",
     "@tanstack/hotkeys": "1.1.0",
-    "marked": "18.4.4"
+    "marked": "18.4.5"
   },
   "devDependencies": {
     "@oxlint/plugins": "catalog:build",

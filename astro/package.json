@@ -60,7 +60,7 @@
   "peerDependencies": {
     "@cloudflare/nimbus-docs": "^0.21.1",
     "@iconify-json/ph": "^1.2.2",
-    "astro": "^7.5.3",
+    "astro": "^7.5.5",
     "tailwindcss": "^4.3.5"
   }
 }
