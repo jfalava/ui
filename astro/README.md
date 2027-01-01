@@ -9,6 +9,8 @@ jfalava's brand, for docs sites built on `@cloudflare/nimbus-docs`.
 - `theme.css` imports Tailwind, Nimbus's theme and prose styles and `@jfalava/ui-brand`'s fonts and
   tokens, then maps Nimbus's `--nb-*` tokens onto the brand's `--jfa-*` ones. jfa.dev is the canon:
   page and section titles follow its `type-page-title` and `type-section-title`.
+- Paper and Charcoal grain cover `main#main-content`, its cards, code blocks and pagination,
+  and the dialog panel. Keep the sidebar outside `main` so it stays flat.
 
 ## Use it in a Nimbus site
 

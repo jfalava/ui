@@ -12,6 +12,7 @@
 @import "./nimbus/styles/prose.css";
 @import "@jfalava/ui-brand/fonts.css";
 @import "@jfalava/ui-brand/tokens.css";
+@import "@jfalava/ui-brand/grain.css";
 
 /* Tailwind does not scan node_modules, so name the components whose classes it must generate. */
 @source "./nimbus";
@@ -91,6 +92,23 @@ html {
   body {
     background-color: var(--nb-background);
     color: var(--nb-foreground);
+  }
+
+  /* Keep the grain on the reading pane and its opaque surfaces. The sidebars and header
+     sit outside main; translucent notes already show the page through their tint. */
+  main#main-content,
+  main
+    :is(
+      [data-slot="card"],
+      [data-slot="layer-card"],
+      [data-slot="layer-card-content"],
+      [data-slot="pagination-bar"],
+      .nb-code-figure
+    ),
+  [data-slot="dialog-content"] > div {
+    background-image: var(--jfa-grain);
+    background-size: var(--jfa-grain-size);
+    background-attachment: fixed;
   }
 }
 
@@ -177,6 +195,30 @@ html {
    badge for the copy button is more specific, so it still applies. */
 .nb-code-figure[data-nb-lang]:not(.nb-code-figure-titled)::before {
   opacity: 1;
+}
+
+/* Keep Copy outside the scrolling area. Padding inside pre scrolls away with the code.
+   Titled blocks already put Copy in the caption. */
+@media (hover: none), (width < 40rem) {
+  .nb-code-figure:not(.nb-code-figure-titled):has(> .nb-code-copy) {
+    padding-right: 2.75rem;
+
+    > pre.astro-code {
+      padding-right: 1rem;
+    }
+
+    > .nb-code-copy {
+      top: 0.625rem;
+      opacity: 1;
+    }
+
+    /* Expand the tap target without enlarging the icon or covering the scroller. */
+    > .nb-code-copy::after {
+      content: "";
+      position: absolute;
+      inset: -0.5625rem;
+    }
+  }
 }
 
 /* The page title is the h1 in the page-header slot. */

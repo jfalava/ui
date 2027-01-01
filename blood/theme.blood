@@ -48,6 +48,8 @@ pub struct Theme {
     pub uppercase: bool = false
     /// Whether controls and surfaces have relief, lit from above, instead of lying flat.
     pub bevel: bool = false
+    /// The split view's grain, uploaded once for this window with `Grain.sync`.
+    pub grain: Grain = Grain {}
 }
 
 /// The neutral dark theme: grays, with the text's own color as the accent.

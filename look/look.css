@@ -13,6 +13,7 @@
  */
 
 @import "@jfalava/ui-brand/tailwind.css";
+@import "@jfalava/ui-brand/grain.css";
 @import "./workspace.css" layer(components);
 @import "./controls.css" layer(components);
 
@@ -46,7 +47,6 @@
   --info: #304e77;
   --toast-icon-lightness: 78%;
   --overlay-shadow: rgb(65 42 14 / 16%);
-  --paper-grain: url("./paper.png");
   --side-gutter: var(--sidebar);
   --side-edge: none;
   --side-divider: rgb(84 54 14 / 15%);
@@ -65,7 +65,6 @@
   --toast-icon-lightness: 46%;
   --line: #493e31;
   --overlay-shadow: rgb(0 0 0 / 0.7);
-  --paper-grain: url("./charcoal.png");
   --side-gutter: transparent;
   /* Rebind the utility token for workspace.css inside a nested dark theme. */
   --inset-shadow-lit: var(--press-lit);
@@ -759,8 +758,8 @@
   .ui-strip-dock,
   .ui-strip-bar .ui-strip-item:has(.ui-strip-tab[aria-selected="true"]),
   .ui-group {
-    background-image: var(--paper-grain);
-    background-size: 160px 160px;
+    background-image: var(--jfa-grain);
+    background-size: var(--jfa-grain-size);
     background-attachment: fixed;
   }
   /* Phones get the drawer instead. */

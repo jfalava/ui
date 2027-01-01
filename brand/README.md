@@ -27,6 +27,9 @@ Import single files to take only part of it, such as `@jfalava/ui-brand/tokens.c
 tokens onto your own names (`--nb-background: var(--jfa-background)`). To keep the brand below your
 own styles, import it into a cascade layer: `@import "@jfalava/ui-brand" layer(brand);`.
 
+Look and Astro also import `@jfalava/ui-brand/grain.css` separately. It supplies `--jfa-grain`
+for `background-image` (Paper or Charcoal) and `--jfa-grain-size` for `background-size`.
+
 ## With Tailwind CSS v4
 
 ```css

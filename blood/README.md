@@ -2,8 +2,8 @@
 
 Components for native apps on [Blood](https://github.com/anomalyco/blood)'s `ui`. Every component
 takes a `Theme`, a plain value with the colors, font slots and radii, so an app changes its look by
-passing another one. `Theme.dark()` and `Theme.light()` are neutral grays; the jfa.dev brand is not
-here yet.
+passing another one. `Theme.dark()` and `Theme.light()` keep their neutral grays with or without
+relief and grain.
 
 | File             | What it has                                                                      |
 | ---------------- | -------------------------------------------------------------------------------- |
@@ -40,6 +40,11 @@ Dep { name: "jfa_ui", source: .Git { url: "https://github.com/jfalava/ui", rev: 
 The app owns all state. `table`, `split_view`, `select` and `menu` send the state to store next;
 `text_area` sends events for `TextArea.apply`. In a `v.stack` that fills the window, draw the page,
 then `update_badge`, a dialog, `popup_layer` and `tip_layer`, in that order.
+
+`Theme.bevel` gives controls and panels relief. For fine grain behind the sidebar and page,
+keep one `jfa_ui.Grain.new()` per window, pass it as `Theme.grain`, and call
+`s.grain.sync(mut r, ui.app.MAIN)` after each `Runner.next`. The window holds one tile for both
+themes. Hiding the sidebar removes the frame but keeps the page inset.
 
 One `Popup` can serve every `select` and `menu` of a window, since one is open at a time. `popup_layer`
 draws it over everything, so nothing clips it. Call `sync` on it after every `ui.app.Runner.next`: it
@@ -82,5 +87,6 @@ From this folder, with the compiler `workspace.blood` names:
 - `blood check --all-errors`, `blood lint` and `blood test`.
 - `blood build jfa_ui.gallery.main --dev -o target/gallery` builds the gallery, which shows every
   component. `GALLERY_PAGE` (`Basics`, `Table`, `Controls`, `Inputs`, `Flow`, `Select`, `Menu`,
-  `Dialog`, `Confirm`, `Update`, `Sidebar`, `Swatch`) and `GALLERY_THEME=light` choose what it opens on, and
+  `Dialog`, `Confirm`, `Update`, `Sidebar`, `Swatch`) and `GALLERY_THEME=light` choose what it opens on.
+  `GALLERY_BEVEL=1` turns on relief and grain, and
   `--headless-render out.png --frames 3` draws that to a PNG without a window.

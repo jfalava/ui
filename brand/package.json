@@ -1,6 +1,6 @@
 {
   "name": "@jfalava/ui-brand",
-  "version": "0.6.3",
+  "version": "0.6.4",
   "description": "jfalava's brand: color, glyphs and fonts.",
   "license": "MIT AND OFL-1.1",
   "repository": {
@@ -12,6 +12,9 @@
     "brand.css",
     "tokens.css",
     "fonts.css",
+    "grain.css",
+    "paper.png",
+    "charcoal.png",
     "base.css",
     "classes.css",
     "tailwind.css",
@@ -33,6 +36,7 @@
     "./brand.css": "./brand.css",
     "./tokens.css": "./tokens.css",
     "./fonts.css": "./fonts.css",
+    "./grain.css": "./grain.css",
     "./base.css": "./base.css",
     "./classes.css": "./classes.css",
     "./tailwind.css": "./tailwind.css",
