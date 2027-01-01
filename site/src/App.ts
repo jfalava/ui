@@ -124,7 +124,7 @@ type SettingsSection = typeof SettingsSection.Type;
 
 /**
  * What a drag carries: a pane, to dock beside another or take out of its split; a strip entry,
- * to reorder; a sidebar entry's section, to open in a tab or beside a pane.
+ * to reorder or move between workspaces; a sidebar entry's section, to open in a tab or beside a pane.
  */
 const dragTypes = {
   tab: "application/x-branding-pane",
@@ -187,6 +187,8 @@ export const AppMessage = UiSchema.TaggedEnum({
   MovedInTabList: { from: Schema.Int, key: Schema.String },
   StartedDrag: { dragging: Dragging },
   EndedDrag: {},
+  HoveredWorkspaces: {},
+  LeftWorkspaces: {},
   HoveredPane: PaneHint.fields,
   LeftPane: { target: Schema.String },
   DroppedOnPane: {
@@ -227,6 +229,7 @@ const AppModel = Schema.Struct({
   /** The panels' size, which decides whether a split fits. */
   space: StageSize,
   dragging: Schema.NullOr(Dragging),
+  workspaceHint: Schema.Boolean,
   paneHint: Schema.NullOr(PaneHint),
   stripHint: Schema.NullOr(Schema.Struct({ group: Schema.String, after: Schema.Boolean })),
   resizing: Schema.NullOr(Resizing),
@@ -239,7 +242,12 @@ const AppModel = Schema.Struct({
 });
 type AppModel = typeof AppModel.Type;
 
-const dragEnded = { dragging: null, paneHint: null, stripHint: null } as const;
+const dragEnded = {
+  dragging: null,
+  workspaceHint: false,
+  paneHint: null,
+  stripHint: null,
+} as const;
 const idleTabs = {
   ...dragEnded,
   resizing: null,
@@ -1159,7 +1167,7 @@ const update = AppDef.update({
           workspaceRevision: $.model.workspaceRevision + 1,
         }).run(
           ...follow($.model.set, workspaces.set),
-          ...($.model.movingTab === null
+          ...($.model.movingTab === null && !$.model.workspaceHint
             ? []
             : [HtmlCommand.focus(StripTab.at(workspaces.set.active), () => Component.noop)]),
         )
@@ -1321,7 +1329,7 @@ const update = AppDef.update({
     const next = Workspace.duplicate($.model.set, group);
     return $.evolve({ set: next }).run(...follow($.model.set, next));
   },
-  ClickedMoveTab: ($, { group }) => $.evolve({ movingTab: group, tabMenu: null }),
+  ClickedMoveTab: ($, { group }) => $.evolve({ ...dragEnded, movingTab: group, tabMenu: null }),
   CanceledMoveTab: ($) =>
     $.evolve({ movingTab: null }).run(
       HtmlCommand.focus(StripTab.at($.model.set.active), () => Component.noop),
@@ -1394,6 +1402,8 @@ const update = AppDef.update({
   },
   StartedDrag: ($, { dragging }) => $.evolve({ dragging }),
   EndedDrag: ($) => $.evolve(dragEnded),
+  HoveredWorkspaces: ($) => $.evolve({ workspaceHint: true, paneHint: null, stripHint: null }),
+  LeftWorkspaces: ($) => $.evolve({ workspaceHint: false }),
   HoveredPane: ($, { target, side, span }) => {
     const was = $.model.paneHint;
     return was?.target === target && was.side === side && was.span === span
@@ -1503,6 +1513,20 @@ export const App = AppDef.make({
       : step;
   },
   subscriptions: ({ model }) => [
+    // The pointer leaves the trigger before it reaches the popup. Keep the picker open
+    // across the header gap and between rows, but yield when it returns to the page.
+    model.workspaceHint &&
+      Subscription.make(
+        "workspace-drag",
+        Stream.suspend(() => Stream.fromEventListener<DragEvent>(window, "dragenter")).pipe(
+          Stream.filter(
+            (event) =>
+              event.target instanceof Element &&
+              !event.target.closest(".ui-frame-header, .workspace-list"),
+          ),
+          Stream.map(() => AppMessage.LeftWorkspaces()),
+        ),
+      ),
     model.storage === "on" &&
       Subscription.make(
         "workspaces",
@@ -1546,9 +1570,16 @@ export const App = AppDef.make({
                 others: model.others,
               },
               saving: model.storage === "on",
-              moving: model.set.groups.find((group) => group.id === model.movingTab) ?? null,
+              dragType: model.dragging?.group ? dragTypes.group : null,
+              moving:
+                model.set.groups.find(
+                  (group) =>
+                    group.id === (model.workspaceHint ? model.dragging?.group : model.movingTab),
+                ) ?? null,
             },
             onEmit: {
+              Hovered: () => AppMessage.HoveredWorkspaces(),
+              Dropped: ({ group }) => AppMessage.ClickedMoveTab({ group }),
               CanceledMove: () => AppMessage.CanceledMoveTab(),
               Changed: ({ workspaces, switching }) =>
                 AppMessage.ChangedWorkspaces({ workspaces, switching }),

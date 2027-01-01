@@ -35,7 +35,9 @@
   .workspace-trigger {
     @apply flex min-h-9 max-w-full items-center gap-1.5 rounded-md px-2 hover:bg-raised focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring md:max-w-52;
   }
-  .workspace-trigger[data-popup-open] {
+  .workspace-trigger[data-dragging],
+  .workspace-trigger[data-popup-open],
+  .workspace-new[data-active] {
     @apply bg-accent text-accent-foreground shadow-(--press-sunk);
   }
   .workspace-new {
@@ -48,6 +50,13 @@
   .workspace-list form,
   .workspace-list .workspace-confirm {
     @apply overflow-y-auto;
+  }
+  /* The sheet's shadow only dims the page. Block drops on tabs and panes behind it. */
+  @media (width < 48rem) {
+    .workspace-list[data-dragging]::before {
+      content: "";
+      @apply absolute inset-x-0 bottom-full h-dvh;
+    }
   }
   @media (pointer: coarse), (width < 48rem) {
     .workspace-trigger,

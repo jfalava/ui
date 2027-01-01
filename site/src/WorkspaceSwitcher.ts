@@ -1,6 +1,8 @@
 import Add01Icon from "@hugeicons/core-free-icons/Add01Icon";
 import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
+import ArrowRight02Icon from "@hugeicons/core-free-icons/ArrowRight02Icon";
 import Delete02Icon from "@hugeicons/core-free-icons/Delete02Icon";
+import FolderMoveToIcon from "@hugeicons/core-free-icons/FolderMoveToIcon";
 import Layers01Icon from "@hugeicons/core-free-icons/Layers01Icon";
 import PencilEdit01Icon from "@hugeicons/core-free-icons/PencilEdit01Icon";
 import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
@@ -26,6 +28,9 @@ const Editor = Schema.Struct({
 const Message = UiSchema.TaggedEnum({
   Open: {},
   Close: {},
+  HoverTrigger: {},
+  DropOnTrigger: { group: Schema.String },
+  Highlight: { index: Schema.NullOr(Schema.Int) },
   Move: { from: Schema.Int, key: Schema.String },
   Pick: { name: Schema.String },
   Edit: { name: Schema.NullOr(Schema.String) },
@@ -38,9 +43,11 @@ const Message = UiSchema.TaggedEnum({
 });
 const Events = UiSchema.TaggedEnum({
   Changed: { workspaces: Workspaces, switching: Schema.Boolean },
+  Hovered: {},
+  Dropped: { group: Schema.String },
   CanceledMove: {},
 });
-const closed = { open: false, editor: null };
+const closed = { open: false, editor: null, highlight: null };
 
 const nameTaken = (spaces: Workspaces, { draft, original }: typeof Editor.Type) =>
   inRecentOrder(spaces).some(
@@ -53,8 +60,13 @@ export const WorkspaceSwitcher = Html.component({
     spaces: Workspaces,
     saving: Schema.Boolean,
     moving: Schema.NullOr(Group),
+    dragType: Schema.NullOr(Schema.String),
   }),
-  model: Schema.Struct({ open: Schema.Boolean, editor: Schema.NullOr(Editor) }),
+  model: Schema.Struct({
+    open: Schema.Boolean,
+    editor: Schema.NullOr(Editor),
+    highlight: Schema.NullOr(Schema.Int),
+  }),
   message: Message,
   events: Events,
 }).make({
@@ -62,6 +74,10 @@ export const WorkspaceSwitcher = Html.component({
   update: {
     Open: ($) => $.evolve({ open: true }),
     Close: ($) => ($.props.moving ? $.set(closed).emit(Events.CanceledMove()) : $.set(closed)),
+    HoverTrigger: ($) => $.emit(Events.Hovered()),
+    DropOnTrigger: ($, { group }) =>
+      $.emit(Events.Dropped({ group })).run(HtmlCommand.focus(Pick.at("0"), () => Component.noop)),
+    Highlight: ($, { index }) => $.evolve({ highlight: index }),
     Move: ($, { from, key }) => {
       const last = $.props.spaces.others.length - ($.props.moving ? 1 : 0);
       const to = ListNavigation.target(key, { at: from, last });
@@ -82,11 +98,17 @@ export const WorkspaceSwitcher = Html.component({
         ? $.model
         : $.set(closed).emit(Events.Changed({ workspaces, switching: true }));
     },
-    Edit: ($, { name }) =>
-      $.evolve({ editor: { original: name, draft: name ?? "", copy: false, deleting: false } }).run(
+    Edit: ($, { name }) => {
+      const edit = $.evolve({
+        editor: { original: name, draft: name ?? "", copy: false, deleting: false },
+      }).run(
         HtmlCommand.focus(Name, () => Component.noop),
         HtmlCommand.select(Name, () => Component.noop),
-      ),
+      );
+      return $.props.dragType && $.props.moving
+        ? edit.emit(Events.Dropped({ group: $.props.moving.id }))
+        : edit;
+    },
     TypeName: ($, { draft }) =>
       $.model.editor ? $.evolve({ editor: { ...$.model.editor, draft } }) : $.model,
     ToggleCopy: ($) =>
@@ -147,12 +169,26 @@ export const WorkspaceSwitcher = Html.component({
     },
   },
   view: (h, model) => {
-    const { spaces, saving, moving } = h.props;
+    const { spaces, saving, moving, dragType } = h.props;
     const { editor } = model;
     const open = model.open || moving !== null;
     const entries = moving ? spaces.others : inRecentOrder(spaces);
     const panes = moving ? Workspace.panesOf(moving) : [];
     const title = `Switch workspace: ${spaces.name}`;
+    const trigger = h.button
+      .class("workspace-trigger")
+      .attrs({ type: "button", title, "aria-label": title });
+    const destination = (index: number, name: string | null, unavailable = false) => {
+      const action = name === null ? Message.Edit({ name }) : Message.Pick({ name });
+      const button = h.button.ref(Pick.at(String(index))).on("click", action);
+      return dragType && moving && !unavailable
+        ? button
+            .dropTarget({ accepts: [dragType], dropEffect: "move" })
+            .on("dragenter", Message.Highlight({ index }))
+            .on("dragleave", Message.Highlight({ index: null }))
+            .on("drop", ({ data }) => (data[dragType] === moving.id ? action : undefined))
+        : button;
+    };
     const creating = editor?.original === null;
     const taken = editor && nameTaken(spaces, editor);
     const cancel = h.button
@@ -179,6 +215,7 @@ export const WorkspaceSwitcher = Html.component({
                 entries.map(({ name, set }, i) => {
                   const count = set.groups.length;
                   const current = name === spaces.name;
+                  const highlighted = dragType && model.highlight === i;
                   const free = Workspace.defaults.maxPanes - Workspace.paneCount(set);
                   const unavailable = panes.length > free;
                   const detail = unavailable
@@ -187,10 +224,9 @@ export const WorkspaceSwitcher = Html.component({
                   return h.li
                     .key(name)
                     .class("ui-tab-list-item")
-                    .attr("data-active", current ? "" : undefined)
+                    .attr("data-active", current || highlighted ? "" : undefined)
                     .children(
-                      h.button
-                        .ref(Pick.at(String(i)))
+                      destination(i, name, unavailable)
                         .class("ui-tab-list-pick")
                         .attrs({
                           type: "button",
@@ -200,7 +236,6 @@ export const WorkspaceSwitcher = Html.component({
                           "aria-current": current ? "true" : undefined,
                           "aria-disabled": unavailable ? "true" : undefined,
                         })
-                        .on("click", Message.Pick({ name }))
                         .on(
                           "keydown",
                           (event) =>
@@ -215,6 +250,7 @@ export const WorkspaceSwitcher = Html.component({
                             .class("ui-tab-list-label")
                             .children(h.span.children(name), h.small.children(detail)),
                           current && Icon(h, Tick02Icon, "ui-icon-sm"),
+                          highlighted && Icon(h, ArrowRight02Icon, "ui-icon-sm"),
                         ),
                       !moving &&
                         h.button
@@ -231,11 +267,10 @@ export const WorkspaceSwitcher = Html.component({
               ),
             ),
             entries.length > 0 && h.div.class("ui-menu-separator shrink-0"),
-            h.button
-              .ref(Pick.at(String(entries.length)))
+            destination(entries.length, null)
               .class("workspace-new")
+              .attr("data-active", dragType && model.highlight === entries.length ? "" : undefined)
               .attr("type", "button")
-              .on("click", Message.Edit({ name: null }))
               .children(Icon(h, Add01Icon, "ui-icon-sm"), "New workspace"),
             !saving &&
               h.p
@@ -322,7 +357,15 @@ export const WorkspaceSwitcher = Html.component({
               );
     return Popover(h, {
       key: "workspaces",
-      props: { open, side: "bottom", align: "start", sideOffset: 6, collisionPadding: 8 },
+      props: {
+        open,
+        side: "bottom",
+        align: "start",
+        sideOffset: 6,
+        collisionPadding: 8,
+        initialFocus: !dragType,
+        finalFocus: !dragType,
+      },
       onEmit: {
         RequestedOpen: () => Message.Open(),
         RequestedClose: () => Message.Close(),
@@ -332,13 +375,19 @@ export const WorkspaceSwitcher = Html.component({
         h.span.class("ui-contents").children(
           popover
             .trigger({
-              element: h.button
-                .class("workspace-trigger")
-                .attrs({ type: "button", title, "aria-label": title }),
+              element: dragType
+                ? trigger
+                    .attr("data-dragging", "")
+                    .dropTarget({ accepts: [dragType], dropEffect: "move" })
+                    .on("dragenter", Message.HoverTrigger())
+                    .on("drop", ({ data }) =>
+                      data[dragType] ? Message.DropOnTrigger({ group: data[dragType] }) : undefined,
+                    )
+                : trigger,
             })
             .children(
               h.span.class("truncate").children(spaces.name),
-              Icon(h, ArrowDown01Icon, "ui-icon-xs"),
+              Icon(h, dragType ? FolderMoveToIcon : ArrowDown01Icon, "ui-icon-xs"),
             ),
           popover.portal(h.div)?.children(
             popover
@@ -348,6 +397,7 @@ export const WorkspaceSwitcher = Html.component({
                 popover
                   .popup(h.div)
                   .class("ui-tab-list workspace-list")
+                  .attr("data-dragging", dragType ? "" : undefined)
                   .children(
                     popover
                       .title(h.h2)
