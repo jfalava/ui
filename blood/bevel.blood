@@ -2,8 +2,7 @@
 /// the page, and what is typed into or chosen is pressed in. `ui` has no inset shadow, and a gradient
 /// of its ignores hover and press, so each is drawn as opaque boxes over each other.
 ///
-/// Shading only moves a ground away from the words on it: lighter at the top under dark words, darker
-/// at the foot under light ones.
+/// Neutral faces keep their ground. Only the accent has a sheen, away from its ink.
 namespace jfa_ui
 
 priv const WHITE: ui.Color = ui.Color { r: 1.0, g: 1.0, b: 1.0, a: 1.0 }
@@ -22,10 +21,11 @@ pub struct Relief {
 
 /// The top and the foot of a raised face.
 priv fn face(bg: ui.Color, filled: bool, t: Theme) -> (ui.Color, ui.Color) {
-    let ink = if filled { t.on_accent } else { t.text }
+    if !filled { return (bg, bg) }
+    let ink = t.on_accent
     let dark_words = 0.2126 * ink.r + 0.7152 * ink.g + 0.0722 * ink.b < 0.2
-    if dark_words { (ui.Color.over_srgb(bg, WHITE, if filled { 0.3 } else { 0.6 }), bg) }
-    else { (bg, ui.Color.over_srgb(bg, BLACK, if filled { 0.22 } else { 0.28 })) }
+    if dark_words { (ui.Color.over_srgb(bg, WHITE, 0.3), bg) }
+    else { (bg, ui.Color.over_srgb(bg, BLACK, 0.22)) }
 }
 
 priv fn layer<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, pad: ui.Insets, st: ui.Style) {
@@ -38,8 +38,8 @@ pub fn raised<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, r: Relief, t: Th
     if !t.bevel { return }
     let radius = std.num.max<f32>(0.0, r.radius - 1.0)
     let (top, foot) = face(r.bg, r.filled, t)
-    let light = ui.Color.over_srgb(top, WHITE, if r.filled { 0.34 } else if t.dark { 0.14 } else { 0.9 })
-    let shade = if r.filled { foot } else { ui.Color.over_srgb(foot, BLACK, if t.dark { 0.55 } else { 0.14 }) }
+    let light = ui.Color.over_srgb(top, WHITE, if r.filled { 0.34 } else if t.dark { 0.07 } else { 0.0 })
+    let shade = if r.filled { foot } else { ui.Color.over_srgb(foot, BLACK, if t.dark { 0.35 } else { 0.08 }) }
     let inner = ui.Insets { left: 1.0, top: 2.0, right: 1.0, bottom: 2.0 }
     v.stack(key, ui.Box { h: .Fill }) { mut v =>
         // The face lies a point inside the edge, above and below, so the edge shows as a crescent.

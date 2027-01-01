@@ -1,6 +1,55 @@
 /// A sidebar beside a page, with a grip between them to drag.
 namespace jfa_ui
 
+/// One translucent, neutral tile per window. The same specks darken paper and lift charcoal.
+@derive(Copy)
+pub struct Grain {
+    priv window: u64 = 0
+    priv tile: ui.ImageId = ui.ImageId.none()
+}
+
+pub fn Grain.new() -> Grain { Grain {} }
+
+/// Call after `Runner.next`. The host releases its image when the window closes.
+pub fn Grain.sync<WinId: std.Eq, Msg>(mut g: Grain, mut r: ui.app.Runner<WinId, Msg>, id: WinId) needs { ui.WindowHost } {
+    let window = r.window_handle(id)
+    if g.window == window { return }
+    g = Grain { window }
+    if window == 0 { return }
+    let _ = r.with_window(id) { mut w =>
+        let pixels = Vec.with_capacity<u8>(256 * 256 * 4)
+        for i in 0..(256 * 256) {
+            // Bias the alpha toward clear, with a maximum of 15/255. A fixed seed keeps it still.
+            let n = std.rand.splitmix_mix(i) & 255u64
+            pixels.push(51u8)
+            pixels.push(51u8)
+            pixels.push(51u8)
+            pixels.push((n * n / 4096).to_u8())
+        }
+        g.tile = w.upload_image(pixels.view_of(), 256, 256)
+    }
+    if !g.tile.is_none() {
+        r.invalidate(id)
+        r.wake_now()
+    }
+}
+
+/// Draw first in a clipped box. The tiles extend to the viewport without taking layout
+/// space from the column's children or changing their keys.
+priv fn grain<Msg: std.Storable>(mut v: ui.View<Msg>, g: Grain) {
+    if g.tile.is_none() { return }
+    let cols = std.f32.ceil(v.width() / 160.0).to_u64()
+    let rows = std.f32.ceil(v.height() / 160.0).to_u64()
+    v.col("grain", ui.Box { w: .Fixed(0.0), h: .Fixed(0.0) }) { mut v =>
+        for y in 0..rows {
+            v.row_ix(y, ui.Box { w: .Hug, h: .Fixed(160.0) }) { mut v =>
+                for x in 0..cols { v.image("$x", ui.Size { w: 160.0, h: 160.0 }, g.tile) }
+            }
+        }
+    }
+    v.decorative()
+}
+
 /// How wide a sidebar is and whether it shows. Keep one in the app's state and replace it with
 /// what `split_view` sends.
 @derive(Copy, Eq, Show)
@@ -28,7 +77,8 @@ pub fn Pane.sized(p: Pane, width: f32) -> Pane {
 /// `sidebar` on the left, `main` in a bordered panel `inset` points from the window's edges, or
 /// against them at 0. The grip between them drags, and is a Tab stop: the arrow keys move it 8
 /// points or, with Shift, 32; Home restores the usual width, End the widest, and Enter hides it.
-/// A hidden sidebar is not drawn, so the app shows its own button to bring it back.
+/// Hiding the sidebar keeps the inset but drops the page frame. The app shows its own button
+/// to bring the sidebar back.
 pub fn split_view<Msg: std.Storable>(
     mut v: ui.View<Msg>,
     key: str,
@@ -39,8 +89,9 @@ pub fn split_view<Msg: std.Storable>(
     sidebar: |mut ui.View<Msg>| -> (),
     page: |mut ui.View<Msg>| -> (),
 ) {
-    let back = v.style(ui.Style { bg: .Some(t.sidebar) })
+    let back = v.style(ui.Style { bg: .Some(if pane.open { t.sidebar } else { t.page }), clip_children: !t.grain.tile.is_none() })
     v.row(key, ui.Box { h: .Fill, style: back }) { mut v =>
+        grain(mut v, t.grain)
         if pane.open {
             let clip = v.style(ui.Style { clip_children: true })
             v.col("sidebar", ui.Box { w: .Fixed(pane.width), h: .Fill, style: clip }) { mut v => sidebar(mut v) }
@@ -48,14 +99,18 @@ pub fn split_view<Msg: std.Storable>(
         }
         let left = if pane.open { 0.0 } else { inset }
         v.col("frame", ui.Box { h: .Fill, pad: ui.Insets { left, top: inset, right: inset, bottom: inset } }) { mut v =>
+            let framed = pane.open && inset > 0.0
             let panel = v.style(ui.Style {
-                bg: .Some(t.page)
-                border_w: if inset > 0.0 { 1.0 } else { 0.0 }
+                bg: if pane.open { .Some(t.page) } else { .None }
+                border_w: if framed { 1.0 } else { 0.0 }
                 border: .Some(t.border)
-                radius: if inset > 0.0 { t.radius + 4.0 } else { 0.0 }
+                radius: if framed { t.radius + 4.0 } else { 0.0 }
                 clip_children: true
             })
-            v.col("main", ui.Box { h: .Fill, style: panel }) { mut v => page(mut v) }
+            v.col("main", ui.Box { h: .Fill, style: panel }) { mut v =>
+                if pane.open { grain(mut v, t.grain) }
+                page(mut v)
+            }
         }
     }
 }

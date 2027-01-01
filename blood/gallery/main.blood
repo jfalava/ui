@@ -30,6 +30,7 @@ struct State {
     page: Page = .Basics
     light: bool = false
     bevel: bool = false
+    grain: jfa_ui.Grain = jfa_ui.Grain.new()
     pane: jfa_ui.Pane = jfa_ui.Pane.new(180.0, 150.0, 300.0)
     table: jfa_ui.TableState = jfa_ui.TableState.new()
     selected: Option<u64> = .Some(2)
@@ -49,7 +50,7 @@ struct State {
 }
 
 fn draw(s: State, mut v: ui.View<Msg>) {
-    let t = jfa_ui.Theme { bevel: s.bevel, ..if s.light { jfa_ui.Theme.light() } else { jfa_ui.Theme.dark() } }
+    let t = jfa_ui.Theme { bevel: s.bevel, grain: s.grain, ..if s.light { jfa_ui.Theme.light() } else { jfa_ui.Theme.dark() } }
     v.stack("root", ui.Box { h: .Fill }) { mut v =>
         jfa_ui.split_view(mut v, "split", s.pane, 8.0, t, |pane| .Pane { pane },
             { mut v => sidebar(s, mut v, t) },
@@ -326,6 +327,7 @@ pub fn main() -> u8 {
         let r = ui.app.Runner.open<ui.app.Main, Msg>()
         defer r.close()
         while r.next(mut s, { _, mut sh => sh.window(ui.app.MAIN, "jfa_ui", 860.0, 860.0) }, { _, s, mut v => draw(s, mut v) }, on) {
+            if s.bevel { s.grain.sync(mut r, ui.app.MAIN) }
             let _ = s.brief.sync(mut r, ui.app.MAIN)
             let _ = s.notes.sync(mut r, ui.app.MAIN)
             let _ = s.select.sync(mut r, ui.app.MAIN)
