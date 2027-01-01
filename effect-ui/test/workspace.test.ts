@@ -58,6 +58,27 @@ describe("workspace", () => {
     expect(W.closeGroup(set, "missing", "others")).toBe(set);
   });
 
+  it("reopens bulk-closed tabs out of order without losing split state or replacing live tabs", () => {
+    const named = W.rename(
+      W.resize(split, "g0", { axis: "column", column: 0, index: 0 }, 0.3),
+      "g0",
+      "Work",
+    );
+    const middle = W.open(named, document("middle"));
+    const set = W.open(middle, document("last"));
+    const order = set.groups.map((g) => g.id);
+    const closed = W.closeGroup(set, set.active, "others");
+    const live = W.open(closed, document("new"));
+    const saved = { group: W.activeGroup(named), order };
+    expect(W.reopenGroup(live, saved, { ...W.defaults, maxPanes: 3 })).toBe(live);
+    const restored = W.reopenGroup(live, saved, { ...W.defaults, maxPanes: 4 });
+    expect(W.activePane(restored)).toEqual(W.activePane(named));
+    expect(W.reopenGroup(restored, saved)).toBe(restored);
+    const all = W.reopenGroup(restored, { group: W.activeGroup(middle), order });
+    expect(all.groups).toEqual([...set.groups, W.activeGroup(live)]);
+    expect(all.next).toBe(live.next);
+  });
+
   it("rejects over-capacity operations atomically, accounting for transposed axes", () => {
     const limits = { ...W.defaults, maxRows: 1, maxColumns: 3, maxPanes: 3 };
     expect(W.dockNew(split, document("third"), "t0", "top", true, limits)).toBe(split);

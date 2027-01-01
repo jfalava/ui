@@ -239,6 +239,30 @@ export const closeGroup = <T extends Pane>(
   };
 };
 
+/** Reopen a group from this workspace. Its former neighbors may themselves have been closed. */
+export const reopenGroup = <T extends Pane>(
+  set: Workspace<T>,
+  { group, order }: { readonly group: Group<T>; readonly order: ReadonlyArray<string> },
+  limits = defaults,
+): Workspace<T> => {
+  const panes = panesOf(group);
+  if (
+    paneCount(set) + panes.length > limits.maxPanes ||
+    set.groups.some((g) => g.id === group.id) ||
+    panes.some(({ id }) => groupOf(set, id))
+  ) {
+    return set;
+  }
+  // Use the original strip order so a bulk close can be undone in any order.
+  const index = order.indexOf(group.id);
+  const positions = new Map(set.groups.map((g, i) => [g.id, i]));
+  const slots = order.map((id) => positions.get(id));
+  const right = slots.slice(index + 1).find((slot) => slot !== undefined);
+  const left = slots.slice(0, index).findLast((slot) => slot !== undefined);
+  const at = right ?? (left === undefined ? set.groups.length : left + 1);
+  return { ...set, groups: insertAt(set.groups, at, group), active: group.id };
+};
+
 /** Focus follows the slot, falling back to the previous pane at an edge. */
 export const close = <T extends Pane>(set: Workspace<T>, id: string): Workspace<T> => {
   const group = groupOf(set, id);

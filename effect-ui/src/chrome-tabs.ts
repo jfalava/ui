@@ -1,6 +1,7 @@
 import Add01Icon from "@hugeicons/core-free-icons/Add01Icon";
 import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
 import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon";
+import HistoryIcon from "@hugeicons/core-free-icons/HistoryIcon";
 import LayoutTwoColumnIcon from "@hugeicons/core-free-icons/LayoutTwoColumnIcon";
 import Search01Icon from "@hugeicons/core-free-icons/Search01Icon";
 import SquareLock01Icon from "@hugeicons/core-free-icons/SquareLock01Icon";
@@ -148,8 +149,17 @@ export type ChromeTabsConfig<M, R = never> = Readonly<{
     onOpen: M;
     onClose: M;
     onPick: (group: string) => M;
-    /** Indexes refer to the visible rows in strip order. */
+    /** Visible rows are open tabs in strip order, then recently closed tabs. */
     onMove: (from: number, key: string) => M;
+    /** Closed IDs must be distinct from open IDs. Search and onPick cover both. */
+    recent?: Readonly<{
+      label: string;
+      reopen: (name: string) => string;
+      entries: ReadonlyArray<
+        Pick<ChromeTab<M, R>, "id" | "name" | "pages" | "mark"> &
+          Readonly<{ unavailable?: string | undefined }>
+      >;
+    }>;
     search?:
       | Readonly<{
           label: string;
@@ -207,13 +217,66 @@ export type ChromeTabsConfig<M, R = never> = Readonly<{
   }>;
 }>;
 
-const tabName = <M, R>(entry: ChromeTab<M, R>) =>
+const tabName = (entry: Pick<ChromeTab<never>, "name" | "pages">) =>
   entry.name ?? entry.pages.map((page) => page.label).join(" · ");
 
 const tabList = <M, R>(h: Html.H<M>, { entries, active, list, labels }: ChromeTabsConfig<M, R>) => {
-  const { search } = list;
-  const rows = search ? entries.filter(({ id }) => search.matches.has(id)) : entries;
-  const first = rows[0];
+  const { search, recent } = list;
+  const matches = ({ id }: { id: string }) => !search || search.matches.has(id);
+  const open = entries.filter(matches);
+  const closed = recent?.entries.filter(matches) ?? [];
+  const first = open[0] ?? closed[0];
+  const row = (entry: (typeof closed)[number], index: number) => {
+    const tab = open[index];
+    const name = tabName(entry);
+    const label = !tab && recent ? recent.reopen(name) : name;
+    const detail =
+      entry.unavailable ?? (entry.name && entry.pages.map((page) => page.label).join(" · "));
+    const selected = entry.id === active;
+    return h.li
+      .key(entry.id)
+      .class("ui-tab-list-item")
+      .attr("data-active", flag(selected))
+      .children(
+        h.button
+          .attrs({
+            type: "button",
+            "aria-current": selected ? "page" : undefined,
+            "aria-disabled": entry.unavailable ? "true" : undefined,
+            title: detail ? `${label}\n${detail}` : label,
+            "aria-label": label,
+            "aria-description": detail,
+          })
+          .class("ui-tab-list-pick")
+          .ref(TabListPick.at(entry.id))
+          .on("click", () => (entry.unavailable ? undefined : list.onPick(entry.id)))
+          .on(
+            "keydown",
+            (event) => (ListNavigation.isKey(event) ? list.onMove(index, event.key) : undefined),
+            { preventDefault: true },
+          )
+          .children(
+            entry.pages.length > 1
+              ? Icon(h, LayoutTwoColumnIcon, "ui-icon-sm ui-tab-list-split")
+              : entry.mark,
+            h.span
+              .class("ui-tab-list-label")
+              .children(h.span.children(name), detail && h.small.children(detail)),
+            selected && Icon(h, Tick02Icon, "ui-icon-sm"),
+            !tab && Icon(h, HistoryIcon, "ui-icon-sm"),
+          ),
+        tab &&
+          h.button
+            .attrs({
+              type: "button",
+              "aria-label": labels.closeNamed(name),
+              title: labels.closeTitle,
+            })
+            .class("ui-tab-list-close")
+            .on("click", tab.onListClose ?? tab.onClose)
+            .children(Icon(h, labels.closeIcon ?? Cancel01Icon, "ui-icon-xs")),
+      );
+  };
   return Popover(h, {
     key: "tab-list",
     props: { open: list.open, side: "bottom", align: "end", sideOffset: 6, collisionPadding: 8 },
@@ -278,7 +341,7 @@ const tabList = <M, R>(h: Html.H<M>, { entries, active, list, labels }: ChromeTa
                             if (!first || event.composing) {
                               return undefined;
                             }
-                            if (event.key === "Enter") {
+                            if (event.key === "Enter" && (open.length || !closed[0]?.unavailable)) {
                               return list.onPick(first.id);
                             }
                             return ListNavigation.isKey(event) &&
@@ -291,9 +354,9 @@ const tabList = <M, R>(h: Html.H<M>, { entries, active, list, labels }: ChromeTa
                       h.span
                         .attr("role", "status")
                         .children(
-                          rows.length === entries.length
+                          search.query.trim() === ""
                             ? String(entries.length)
-                            : `${rows.length} / ${entries.length}`,
+                            : `${open.length + closed.length} / ${entries.length + (recent?.entries.length ?? 0)}`,
                         ),
                       search.query !== "" &&
                         h.button
@@ -307,56 +370,19 @@ const tabList = <M, R>(h: Html.H<M>, { entries, active, list, labels }: ChromeTa
                           .children(Icon(h, Cancel01Icon, "ui-icon-xs")),
                     ),
                   search && !first && h.p.class("ui-tab-list-empty").children(search.empty),
-                  h.ul.class("ui-tab-list-items").children(
-                    rows.map((entry, index) => {
-                      const name = tabName(entry);
-                      const pages = entry.name && entry.pages.map((page) => page.label).join(" · ");
-                      const selected = entry.id === active;
-                      return h.li
-                        .key(entry.id)
-                        .class("ui-tab-list-item")
-                        .attr("data-active", flag(selected))
-                        .children(
-                          h.button
-                            .attrs({
-                              type: "button",
-                              "aria-current": selected ? "page" : undefined,
-                              title: pages ? `${name}\n${pages}` : name,
-                              "aria-label": name,
-                              "aria-description": pages,
-                            })
-                            .class("ui-tab-list-pick")
-                            .ref(TabListPick.at(entry.id))
-                            .on("click", list.onPick(entry.id))
-                            .on(
-                              "keydown",
-                              (event) =>
-                                ListNavigation.isKey(event)
-                                  ? list.onMove(index, event.key)
-                                  : undefined,
-                              { preventDefault: true },
-                            )
-                            .children(
-                              entry.pages.length > 1
-                                ? Icon(h, LayoutTwoColumnIcon, "ui-icon-sm ui-tab-list-split")
-                                : entry.mark,
-                              h.span
-                                .class("ui-tab-list-label")
-                                .children(h.span.children(name), pages && h.small.children(pages)),
-                              selected && Icon(h, Tick02Icon, "ui-icon-sm"),
-                            ),
-                          h.button
-                            .attrs({
-                              type: "button",
-                              "aria-label": labels.closeNamed(name),
-                              title: labels.closeTitle,
-                            })
-                            .class("ui-tab-list-close")
-                            .on("click", entry.onListClose ?? entry.onClose)
-                            .children(Icon(h, labels.closeIcon ?? Cancel01Icon, "ui-icon-xs")),
-                        );
-                    }),
-                  ),
+                  h.div
+                    .class("ui-tab-list-items")
+                    .children(
+                      open.length > 0 && h.ul.children(open.map(row)),
+                      recent &&
+                        closed.length > 0 &&
+                        h.h3.class("ui-tab-list-recent").children(recent.label),
+                      recent &&
+                        closed.length > 0 &&
+                        h.ul
+                          .attr("aria-label", recent.label)
+                          .children(closed.map((entry, index) => row(entry, open.length + index))),
+                    ),
                 ),
             ),
         ),

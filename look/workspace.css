@@ -119,16 +119,29 @@
   color: var(--muted-foreground);
   text-align: center;
 }
+.ui-tab-list-recent {
+  margin: 0 --spacing(2);
+  padding-block: --spacing(1.5) --spacing(0.5);
+  color: var(--heading);
+  font-size: var(--type-xs, 0.75rem);
+  font-weight: 500;
+}
+.ui-tab-list-items > ul + .ui-tab-list-recent {
+  margin-top: --spacing(1);
+  border-top: 1px solid color-mix(in oklab, var(--foreground) 10%, transparent);
+}
 .ui-tab-list-items {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.ui-tab-list-items > ul {
   display: grid;
   /* Without a 0 minimum, the column grows to the longest label and the list scrolls sideways. */
   grid-template-columns: minmax(0, 1fr);
   gap: --spacing(0.5);
   margin: 0;
   padding: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
   list-style: none;
 }
 .ui-tab-list-item {
@@ -136,8 +149,12 @@
   align-items: center;
   border-radius: var(--radius-sm);
 }
-.ui-tab-list-item:hover {
+.ui-tab-list-item:hover:not(:has([aria-disabled="true"])) {
   background: var(--nested);
+}
+.ui-tab-list-pick[aria-disabled="true"] {
+  color: var(--muted-foreground);
+  cursor: not-allowed;
 }
 .ui-tab-list-item[data-active] {
   background: var(--accent);

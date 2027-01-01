@@ -4,6 +4,7 @@ import ComputerIcon from "@hugeicons/core-free-icons/ComputerIcon";
 import Copy01Icon from "@hugeicons/core-free-icons/Copy01Icon";
 import DashboardSquareAddIcon from "@hugeicons/core-free-icons/DashboardSquareAddIcon";
 import GithubIcon from "@hugeicons/core-free-icons/GithubIcon";
+import HistoryIcon from "@hugeicons/core-free-icons/HistoryIcon";
 import Layers01Icon from "@hugeicons/core-free-icons/Layers01Icon";
 import Layout2ColumnIcon from "@hugeicons/core-free-icons/Layout2ColumnIcon";
 import Layout2RowIcon from "@hugeicons/core-free-icons/Layout2RowIcon";
@@ -113,7 +114,7 @@ const SitePane = Schema.Struct({ id: Schema.String, section: Schema.NullOr(Schem
 type SitePane = typeof SitePane.Type;
 type Tabs = Workspace.Workspace<SitePane>;
 // Typed as the workspace module's own type, which its operations infer their pane type from.
-const TabsSchema = Workspace.schema(SitePane).Workspace;
+const { Workspace: TabsSchema, Group } = Workspace.schema(SitePane);
 const Tabs: Schema.Codec<Tabs, typeof TabsSchema.Encoded> = TabsSchema;
 
 /**
@@ -211,6 +212,7 @@ const AppModel = Schema.Struct({
   settings: Schema.NullOr(SettingsSection),
   /** The tabs, and the panes of each. Kept for the visit only. */
   set: Tabs,
+  recent: Schema.Array(Schema.Struct({ group: Group, order: Schema.Array(Schema.String) })),
   /** The panels' size, which decides whether a split fits. */
   space: StageSize,
   dragging: Schema.NullOr(Dragging),
@@ -282,11 +284,12 @@ const labelOfGroup = (group: Workspace.Group<SitePane>) =>
     .map((pane) => labelOf(pane.section))
     .join(" · ");
 
-const listedTabs = (set: Tabs, query: string) => {
+const listedTabs = (set: Tabs, query: string, recent: AppModel["recent"] = []) => {
+  const groups = [...set.groups, ...recent.map((entry) => entry.group)];
   const term = query.trim().toLowerCase();
   return term === ""
-    ? set.groups
-    : set.groups.filter((group) =>
+    ? groups
+    : groups.filter((group) =>
         `${group.name ?? ""} ${labelOfGroup(group)}`.toLowerCase().includes(term),
       );
 };
@@ -598,7 +601,7 @@ const sectionView = (
         open,
         title: "Tabs and panes",
         description:
-          "Right-click a tab or press Shift+F10 to rename, duplicate or split it. On a phone, hold a tab for its menu. Drag a sidebar link to the tab strip to open a tab, or to a pane edge to split it. Drag a pane by its title to move it. Drag the divider to resize, or double-click to balance the panes.",
+          "Right-click a tab or press Shift+F10 to rename, duplicate or split it. On a phone, hold a tab for its menu. Open All tabs to search open and recently closed tabs. Drag a sidebar link to the tab strip to open a tab, or to a pane edge to split it. Drag a pane by its title to move it. Drag the divider to resize, or double-click to balance the panes.",
         content: [
           specimen(
             h,
@@ -853,6 +856,9 @@ const tabsView = (h: Html.H<AppMessage>, model: AppModel) => {
   const closeIcon = lastTab ? RefreshCcwIcon : Cancel01Icon;
   const closeOf = (group: Workspace.Group<SitePane>) =>
     AppMessage.ClickedCloseGroup({ group: group.id, scope: "single" });
+  const latest = model.recent[0];
+  const free = Workspace.defaults.maxPanes - Workspace.paneCount(set);
+  const pick = (group: string) => AppMessage.PickedFromTabList({ group });
   const tabMenu =
     menuGroup === undefined
       ? []
@@ -918,8 +924,26 @@ const tabsView = (h: Html.H<AppMessage>, model: AppModel) => {
             disabled: menuGroup === Arr.lastNonEmpty(set.groups),
             message: AppMessage.ClickedCloseGroup({ group: menuGroup.id, scope: "right" }),
           },
+          ...(latest
+            ? [
+                {
+                  value: "reopen",
+                  label: "Reopen closed tab",
+                  icon: HistoryIcon,
+                  disabled: Workspace.panesOf(latest.group).length > free,
+                  separatorBefore: true,
+                  message: pick(latest.group.id),
+                },
+              ]
+            : []),
         ];
   const allTabs = `All tabs (${set.groups.length})`;
+  const tabInfo = (group: Workspace.Group<SitePane>) => ({
+    id: group.id,
+    name: group.name,
+    mark: !Workspace.isSplit(group) && mark(group.columns[0][0]),
+    pages: Workspace.panesOf(group).map((pane) => ({ id: pane.id, label: labelOf(pane.section) })),
+  });
 
   return ChromeTabs(h, {
     active: set.active,
@@ -928,14 +952,8 @@ const tabsView = (h: Html.H<AppMessage>, model: AppModel) => {
         ? []
         : [splitButton(Workspace.activePane(set))],
     entries: set.groups.map((group) => ({
-      id: group.id,
-      name: group.name,
+      ...tabInfo(group),
       focus: group.focus,
-      mark: !Workspace.isSplit(group) && mark(group.columns[0][0]),
-      pages: Workspace.panesOf(group).map((pane) => ({
-        id: pane.id,
-        label: labelOf(pane.section),
-      })),
       panel: () => groupView(group),
       onClose: closeOf(group),
     })),
@@ -981,13 +999,31 @@ const tabsView = (h: Html.H<AppMessage>, model: AppModel) => {
     newTab: {
       label: "New tab",
       title: "New tab",
-      disabled: Workspace.paneCount(set) >= Workspace.defaults.maxPanes,
+      disabled: free <= 0,
       message: AppMessage.ClickedNewTab(),
     },
     list: {
       label: allTabs,
       title: allTabs,
       open: model.tabQuery !== null,
+      recent: {
+        label: "Recently closed",
+        reopen: (name) => `Reopen ${name}`,
+        entries:
+          model.tabQuery === null
+            ? []
+            : model.recent.map(({ group }) => {
+                const info = tabInfo(group);
+                const needed = info.pages.length - free;
+                return {
+                  ...info,
+                  unavailable:
+                    needed > 0
+                      ? `Close ${needed} ${needed === 1 ? "pane" : "panes"} to reopen`
+                      : undefined,
+                };
+              }),
+      },
       search:
         model.tabQuery === null
           ? undefined
@@ -996,12 +1032,14 @@ const tabsView = (h: Html.H<AppMessage>, model: AppModel) => {
               clear: "Clear search",
               empty: "No matching tabs",
               query: model.tabQuery,
-              matches: new Set(listedTabs(set, model.tabQuery).map((group) => group.id)),
+              matches: new Set(
+                listedTabs(set, model.tabQuery, model.recent).map((group) => group.id),
+              ),
               onInput: (query) => AppMessage.FilteredTabs({ query }),
             },
       onOpen: AppMessage.OpenedTabList(),
       onClose: AppMessage.ClosedTabList(),
-      onPick: (group) => AppMessage.PickedFromTabList({ group }),
+      onPick: pick,
       onMove: (from, key) => AppMessage.MovedInTabList({ from, key }),
     },
   });
@@ -1030,6 +1068,7 @@ export const App = Html.component({
     isMenuOpen: false,
     settings: null,
     set: Workspace.initial(paneOf($.props.section)),
+    recent: [],
     space: { width: 0, height: 0, phone: false },
     dragging: null,
     paneHint: null,
@@ -1162,6 +1201,13 @@ export const App = Html.component({
         );
       }
       const next = Workspace.closeGroup(set, group, scope);
+      const order = set.groups.map((entry) => entry.id);
+      const closed = set.groups
+        .filter((entry) => !next.groups.includes(entry))
+        .sort((a, b) => Number(b.id === set.active) - Number(a.id === set.active))
+        .map((entry) => ({ group: entry, order }));
+      // Keep at least one full strip, even after Close others.
+      const recent = [...closed, ...$.model.recent].slice(0, Workspace.defaults.maxPanes);
       if (tabQuery !== null) {
         const at = listedTabs(set, tabQuery).findIndex((entry) => entry.id === group);
         const remaining = listedTabs(next, tabQuery);
@@ -1169,9 +1215,9 @@ export const App = Html.component({
         const focus = neighbor
           ? HtmlCommand.focus(TabListPick.at(neighbor.id), () => Component.noop)
           : HtmlCommand.focus(TabListSearch, () => Component.noop);
-        return $.evolve({ set: next }).run(...follow(set, next), focus);
+        return $.evolve({ set: next, recent }).run(...follow(set, next), focus);
       }
-      return $.evolve({ set: next }).run(...follow(set, next));
+      return $.evolve({ set: next, recent }).run(...follow(set, next));
     },
     ClickedSeparate: ($, { pane }) => {
       const next = Workspace.separate($.model.set, pane);
@@ -1232,11 +1278,19 @@ export const App = Html.component({
         ? $.evolve({ tabQuery: query }).run(HtmlCommand.focus(TabListSearch, () => Component.noop))
         : $.evolve({ tabQuery: query }),
     PickedFromTabList: ($, { group }) => {
-      const next = Workspace.select($.model.set, group);
-      return $.evolve({ set: next, tabQuery: null }).run(...follow($.model.set, next));
+      const { set, recent } = $.model;
+      const closed = recent.find((entry) => entry.group.id === group);
+      const next = closed ? Workspace.reopenGroup(set, closed) : Workspace.select(set, group);
+      return next === set
+        ? $.model
+        : $.evolve({
+            set: next,
+            recent: closed ? recent.filter((entry) => entry !== closed) : recent,
+            tabQuery: null,
+          }).run(...follow(set, next));
     },
     MovedInTabList: ($, { from, key }) => {
-      const groups = listedTabs($.model.set, $.model.tabQuery ?? "");
+      const groups = listedTabs($.model.set, $.model.tabQuery ?? "", $.model.recent);
       const to = ListNavigation.target(key, { at: from, last: groups.length - 1 });
       const group = to === undefined ? undefined : groups[to];
       return group === undefined
