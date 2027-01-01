@@ -1,15 +1,16 @@
 import Book02Icon from "@hugeicons/core-free-icons/Book02Icon";
+import BrowserIcon from "@hugeicons/core-free-icons/BrowserIcon";
 import CommandLineIcon from "@hugeicons/core-free-icons/CommandLineIcon";
 import DashboardSquare01Icon from "@hugeicons/core-free-icons/DashboardSquare01Icon";
+import Home01Icon from "@hugeicons/core-free-icons/Home01Icon";
 import Image01Icon from "@hugeicons/core-free-icons/Image01Icon";
 import KeyboardIcon from "@hugeicons/core-free-icons/KeyboardIcon";
-import LayoutTwoColumnIcon from "@hugeicons/core-free-icons/LayoutTwoColumnIcon";
 import LayoutLeftIcon from "@hugeicons/core-free-icons/LayoutLeftIcon";
 import Notification01Icon from "@hugeicons/core-free-icons/Notification01Icon";
 import PackageIcon from "@hugeicons/core-free-icons/PackageIcon";
 import PaintBoardIcon from "@hugeicons/core-free-icons/PaintBoardIcon";
+import PreferenceHorizontalIcon from "@hugeicons/core-free-icons/PreferenceHorizontalIcon";
 import Search01Icon from "@hugeicons/core-free-icons/Search01Icon";
-import Settings01Icon from "@hugeicons/core-free-icons/Settings01Icon";
 import TableIcon from "@hugeicons/core-free-icons/TableIcon";
 import TextFontIcon from "@hugeicons/core-free-icons/TextFontIcon";
 import TextIcon from "@hugeicons/core-free-icons/TextIcon";
@@ -79,7 +80,7 @@ export const sectionGroups: ReadonlyArray<
       {
         id: "workspace",
         label: "Tabs and panes",
-        icon: LayoutTwoColumnIcon,
+        icon: BrowserIcon,
         description: "Browser-style tabs that drag, split into panes and resize.",
       },
       {
@@ -115,7 +116,7 @@ export const sectionGroups: ReadonlyArray<
       {
         id: "settings",
         label: "SettingsWindow",
-        icon: Settings01Icon,
+        icon: PreferenceHorizontalIcon,
         description: "An app's settings in a window over it, with tabs on phones.",
       },
       {
@@ -176,6 +177,9 @@ export const pathOf = (section: string | null, style: "day" | "night" = "day") =
 /** A section's name, as its sidebar entry and its tab read. */
 export const labelOf = (section: string | null) =>
   sectionLinks.find((link) => link.id === section)?.label ?? "Overview";
+
+export const iconOf = (section: string | null) =>
+  sectionLinks.find((link) => link.id === section)?.icon ?? Home01Icon;
 
 /** The document's title while a section shows. */
 export const titleOf = (section: string | null) =>

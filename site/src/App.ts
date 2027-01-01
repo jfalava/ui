@@ -1,20 +1,24 @@
 import ComputerIcon from "@hugeicons/core-free-icons/ComputerIcon";
+import DashboardSquareAddIcon from "@hugeicons/core-free-icons/DashboardSquareAddIcon";
 import GithubIcon from "@hugeicons/core-free-icons/GithubIcon";
-import Home01Icon from "@hugeicons/core-free-icons/Home01Icon";
 import Moon02Icon from "@hugeicons/core-free-icons/Moon02Icon";
 import PaintBoardIcon from "@hugeicons/core-free-icons/PaintBoardIcon";
 import Settings01Icon from "@hugeicons/core-free-icons/Settings01Icon";
 import Sun03Icon from "@hugeicons/core-free-icons/Sun03Icon";
 import LayoutLeftIcon from "@hugeicons/core-free-icons/LayoutLeftIcon";
 import { ChromeTabs, StripTab, TabListPick } from "@jfalava/ui-effect-ui/chrome-tabs";
+import { Segmented } from "@jfalava/ui-effect-ui/folio";
 import { Frame } from "@jfalava/ui-effect-ui/frame";
 import * as Hotkeys from "@jfalava/ui-effect-ui/hotkeys";
+import { Icon } from "@jfalava/ui-effect-ui/icon";
 import type { IconData } from "@jfalava/ui-effect-ui/icon";
 import {
   MenuCheck,
   MenuLabel,
   MenuNote,
+  MenuSeparator,
   SidebarMenu,
+  ThemeModeSegments,
   themeModeLabels,
 } from "@jfalava/ui-effect-ui/menu";
 import { Omnibar } from "@jfalava/ui-effect-ui/omnibar";
@@ -27,7 +31,6 @@ import {
   saveThemeMode,
   systemThemeChanges,
 } from "@jfalava/ui-effect-ui/preferences";
-import { SectionTabs } from "@jfalava/ui-effect-ui/section-tabs";
 import { SettingRow, SettingsWindow } from "@jfalava/ui-effect-ui/settings";
 import { Sidebar, SidebarLabel } from "@jfalava/ui-effect-ui/sidebar";
 import {
@@ -63,6 +66,7 @@ import { row, section, specimen } from "./parts.ts";
 import type { OpenSection } from "./parts.ts";
 import {
   actions,
+  iconOf,
   labelOf,
   pathOf,
   searchIndex,
@@ -115,7 +119,7 @@ const Dragging = Schema.Struct({
 type Dragging = typeof Dragging.Type;
 
 export const AppMessage = UiSchema.TaggedEnum({
-  ToggledRail: {},
+  ToggledRail: { fromHeader: Schema.Boolean },
   LeftRail: {},
   RequestedOpenDrawer: {},
   RequestedCloseDrawer: {},
@@ -298,17 +302,6 @@ const splitOf = (set: Tabs, space: Space, pane: string) =>
 
 // VIEW
 
-const themeTabs = (h: Html.H<AppMessage>, current: ThemeMode) =>
-  SectionTabs(h, {
-    label: "Colour mode",
-    current,
-    buttons: ThemeMode.literals.map((mode) => ({
-      id: mode,
-      label: themeModeLabels[mode],
-      onSelect: AppMessage.PickedTheme({ mode }),
-    })),
-  });
-
 const sidebarView = (h: Html.H<AppMessage>, model: AppModel) => {
   const shown = Workspace.activePane(model.set).section;
   // A plain click shows the section in the focused pane and puts the phones' drawer away; a
@@ -341,16 +334,18 @@ const sidebarView = (h: Html.H<AppMessage>, model: AppModel) => {
         preventDefault: true,
       })
       .attr("aria-label", "Branding by JFA")
-      .class("font-sans font-bold tracking-tight text-heading no-underline")
+      .class("font-sans text-base font-bold tracking-tight text-heading no-underline")
       // The byline after the name, as jfa.dev's headers draw it.
       .children(
         h.span.children(
           h.span.class("uppercase").children("Branding"),
-          h.span.class("pl-0.5 text-xs tracking-tight").children("by JFA"),
+          h.span
+            .class("pl-1 text-xs font-medium text-(--jfa-sidebar-muted-ink)")
+            .children("by JFA"),
         ),
       ),
     navLabel: "Sections",
-    home: link(null, "Overview", Home01Icon),
+    home: link(null, labelOf(null), iconOf(null)),
     groups: sectionGroups.map((group) => ({
       label: group.label,
       items: group.items.map((item) => link(item.id, item.label, item.icon)),
@@ -367,16 +362,22 @@ const sidebarView = (h: Html.H<AppMessage>, model: AppModel) => {
         onClose: () => AppMessage.RequestedCloseMenu(),
         children: [
           MenuLabel(h, "Mode"),
-          themeTabs(h, model.theme),
-          MenuLabel(h, "Sidebar"),
+          ThemeModeSegments(h, {
+            current: model.theme,
+            onChange: (mode) => AppMessage.PickedTheme({ mode }),
+          }),
+          MenuSeparator(h),
+          MenuLabel(h, "Desktop sidebar"),
           MenuCheck(h, {
             label: "Collapse to a rail",
             checked: model.isRailCollapsed,
-            onChange: () => AppMessage.ToggledRail(),
+            onChange: () => AppMessage.ToggledRail({ fromHeader: false }),
           }),
           MenuNote(
             h,
-            `Saved in this browser. ${Hotkeys.labelOf(RAIL_SHORTCUT)} switches the rail.`,
+            model.isDrawerOpen
+              ? "Saved in this browser."
+              : `Toggle the rail with ${Hotkeys.labelOf(RAIL_SHORTCUT)}.`,
           ),
         ],
       }),
@@ -388,7 +389,7 @@ const sidebarView = (h: Html.H<AppMessage>, model: AppModel) => {
     isRailCollapsed: model.isRailCollapsed,
     isRailSettling: model.isRailSettling,
     toggleLabel: `${model.isRailCollapsed ? "Expand" : "Collapse"} sidebar (${Hotkeys.labelOf(RAIL_SHORTCUT)})`,
-    onToggleRail: AppMessage.ToggledRail(),
+    onToggleRail: AppMessage.ToggledRail({ fromHeader: true }),
     onLeaveRail: AppMessage.LeftRail(),
     drawer: {
       open: model.isDrawerOpen,
@@ -467,14 +468,23 @@ const settingsWindow = (h: Html.H<AppMessage>, model: AppModel) =>
               control: h.input
                 .attrs({ type: "checkbox", role: "switch" })
                 .checked(model.isRailCollapsed)
-                .on("change", AppMessage.ToggledRail()),
+                .on("change", AppMessage.ToggledRail({ fromHeader: false })),
             }),
           ]
         : [
             SettingRow(h, {
               label: "Colour mode",
               hint: "System follows your device. Saved in this browser.",
-              control: themeTabs(h, model.theme),
+              control: Segmented(h, {
+                label: "Colour mode",
+                options: [
+                  ["system", "System"],
+                  ["light", "Light"],
+                  ["dark", "Dark"],
+                ],
+                current: model.theme,
+                onChange: (mode) => AppMessage.PickedTheme({ mode }),
+              }),
             }),
           ],
   });
@@ -544,7 +554,7 @@ const sectionView = (
             h.button
               .class("ui-button")
               .attrs({ type: "button", "aria-keyshortcuts": Hotkeys.resolveMod(RAIL_SHORTCUT) })
-              .on("click", AppMessage.ToggledRail())
+              .on("click", AppMessage.ToggledRail({ fromHeader: false }))
               .children(model.isRailCollapsed ? "Expand the sidebar" : "Collapse the sidebar"),
             h.button
               .class("ui-button")
@@ -561,7 +571,7 @@ const sectionView = (
         open,
         title: "Tabs and panes",
         description:
-          "This page's own tabs: ChromeTabs draws the strip, SplitPanes the panes of a tab, and Workspace holds both as plain data. Click a section's heading to open it in a tab of its own, or drag a sidebar entry onto the tabs, or to a side of a pane to split it. Drag a pane's bar to move it, a divider to resize, and right-click a tab to rename, duplicate or close it. The address is the focused pane's section, so a link opens on it and previews with its card.",
+          "Try it on this page. Drag a sidebar link to the tab strip to open a tab, or to the edge of a pane to split it. Drag a pane by its title to move it. Drag the divider to resize, or double-click to balance the panes. Right-click or long-press a tab to rename, duplicate or close it.",
         content: [
           specimen(
             h,
@@ -760,6 +770,21 @@ const tabsView = (h: Html.H<AppMessage>, model: AppModel) => {
           }
         : undefined;
 
+  const mark = (pane: SitePane) => Icon(h, iconOf(pane.section), "ui-icon-sm");
+  const splitButton = (pane: SitePane) => {
+    const split = splitOf(set, space, pane.id);
+    const label = `Split ${labelOf(pane.section)} to the right`;
+    return h.button
+      .class("ui-pane-button")
+      .attrs({
+        type: "button",
+        "aria-label": label,
+        title: typeof split === "string" ? dropErrors[split] : label,
+      })
+      .disabled(typeof split === "string")
+      .on("click", AppMessage.ClickedSplit({ pane: pane.id }))
+      .children(Icon(h, DashboardSquareAddIcon, "ui-icon-sm"));
+  };
   const groupView = (group: Workspace.Group<SitePane>) =>
     SplitPanes(h, {
       group,
@@ -769,6 +794,8 @@ const tabsView = (h: Html.H<AppMessage>, model: AppModel) => {
       preview,
       labels: splitLabels,
       label: (pane) => labelOf(pane.section),
+      mark,
+      actions: (pane) => !space.phone && splitButton(pane),
       content: (pane) => paneContent(h, model, pane),
       tabType: dragTypes.tab,
       externalTypes: [dragTypes.section],
@@ -829,10 +856,15 @@ const tabsView = (h: Html.H<AppMessage>, model: AppModel) => {
 
   return ChromeTabs(h, {
     active: set.active,
+    trailing:
+      space.phone || Workspace.isSplit(Workspace.activeGroup(set))
+        ? []
+        : [splitButton(Workspace.activePane(set))],
     entries: set.groups.map((group) => ({
       id: group.id,
       name: group.name,
       focus: group.focus,
+      mark: !Workspace.isSplit(group) && mark(group.columns[0][0]),
       pages: Workspace.panesOf(group).map((pane) => ({
         id: pane.id,
         label: labelOf(pane.section),
@@ -938,11 +970,12 @@ export const App = Html.component({
     isTabListOpen: false,
   }),
   update: {
-    ToggledRail: ($) => {
+    ToggledRail: ($, { fromHeader }) => {
       const isCollapsed = !$.model.isRailCollapsed;
-      return $.evolve({ isRailCollapsed: isCollapsed, isRailSettling: isCollapsed }).run(
-        SaveRail.make({ isCollapsed }),
-      );
+      return $.evolve({
+        isRailCollapsed: isCollapsed,
+        isRailSettling: fromHeader && isCollapsed,
+      }).run(SaveRail.make({ isCollapsed }));
     },
     LeftRail: ($) => $.evolve({ isRailSettling: false }),
     RequestedOpenDrawer: ($) => $.evolve({ isDrawerOpen: true }),
@@ -974,7 +1007,9 @@ export const App = Html.component({
       }
       if (href === actions.rail) {
         const isCollapsed = !$.model.isRailCollapsed;
-        return closed.evolve({ isRailCollapsed: isCollapsed }).run(SaveRail.make({ isCollapsed }));
+        return closed
+          .evolve({ isRailCollapsed: isCollapsed, isRailSettling: false })
+          .run(SaveRail.make({ isCollapsed }));
       }
       if (!href.startsWith("/")) {
         return closed.run(GoTo.make({ href, isNewTab }));
@@ -1207,7 +1242,9 @@ export const App = Html.component({
     Subscription.make(
       "shortcuts",
       Hotkeys.stream<AppMessage>({
-        bindings: [{ keys: RAIL_SHORTCUT, mapEvent: () => AppMessage.ToggledRail() }],
+        bindings: [
+          { keys: RAIL_SHORTCUT, mapEvent: () => AppMessage.ToggledRail({ fromHeader: false }) },
+        ],
       }),
     ),
     Subscription.make(

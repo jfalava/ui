@@ -2,12 +2,54 @@ import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon";
 import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon";
 import PanelLeftCloseIcon from "@hugeicons/core-free-icons/PanelLeftCloseIcon";
 import PanelLeftOpenIcon from "@hugeicons/core-free-icons/PanelLeftOpenIcon";
+import { Effect } from "effect";
+import { Mount } from "effect/ui";
 import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { Drawer } from "effect/ui/kit";
 
 import { Icon, flag, visuallyHidden } from "./parts.ts";
 import type { IconData } from "./parts.ts";
+
+/** Reveal the current link inside the nav, without moving focus or scrolling the page. */
+const SidebarNav = Mount.make("SidebarNav", {}, (nav: HTMLElement) =>
+  Effect.callback<never>(() => {
+    if (typeof ResizeObserver === "undefined") {
+      return;
+    }
+    let current: Element | null = null;
+    let height = 0;
+    const reveal = () => {
+      const link = nav.querySelector('[aria-current="page"]');
+      // Unfolding the rail changes its width. Leave the reader's scroll position alone.
+      if (link === current && height === nav.clientHeight) {
+        return;
+      }
+      current = link;
+      height = nav.clientHeight;
+      if (!link || !height) {
+        return;
+      }
+      const bounds = nav.getBoundingClientRect();
+      const row = link.getBoundingClientRect();
+      const padding = Number.parseFloat(getComputedStyle(nav).scrollPaddingTop) || 0;
+      const inset = Math.min(padding, Math.max(0, (height - row.height) / 2));
+      if (row.top < bounds.top + inset) {
+        nav.scrollTop += row.top - bounds.top - inset;
+      } else if (row.bottom > bounds.bottom - inset) {
+        nav.scrollTop += row.bottom - bounds.bottom + inset;
+      }
+    };
+    const size = new ResizeObserver(reveal);
+    size.observe(nav);
+    const selection = new MutationObserver(reveal);
+    selection.observe(nav, { subtree: true, attributeFilter: ["aria-current"], childList: true });
+    return Effect.sync(() => {
+      size.disconnect();
+      selection.disconnect();
+    });
+  }),
+);
 
 /** The children of a sidebar link, action or popover trigger: `span.ui-side-label`. */
 export const SidebarLabel = <M>(h: Html.H<M>, icon: IconData, label: string) =>
@@ -55,6 +97,7 @@ export const Sidebar = <M>(h: Html.H<M>, config: SidebarConfig<M>) => {
       h.div.class("ui-side-head").children(config.brand, control),
       h.nav
         .class("ui-side-nav")
+        .onMount(SidebarNav())
         .attr("aria-label", config.navLabel)
         .children(
           config.home,
@@ -91,7 +134,8 @@ export const Sidebar = <M>(h: Html.H<M>, config: SidebarConfig<M>) => {
             "aria-expanded": isRailCollapsed ? "false" : "true",
           })
           .on("click", config.onToggleRail)
-          .children(Icon(h, isRailCollapsed ? PanelLeftOpenIcon : PanelLeftCloseIcon)),
+          // The glyph's arrow points in the direction the panel will move.
+          .children(Icon(h, isRailCollapsed ? PanelLeftCloseIcon : PanelLeftOpenIcon)),
         !drawer.open,
       ),
     ),
