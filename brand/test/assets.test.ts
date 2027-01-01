@@ -99,7 +99,7 @@ describe("tokens.json", () => {
       expect(palette["action-foreground"].hex).toBe("#0e0602");
       expect(palette["sidebar-accent"].hex).toBe(palette.selection.hex);
     }
-    expect(tokens.color.light.background.hex).toBe("#e5d3b2");
+    expect(tokens.color.light.background.hex).toBe("#efe2c9");
     expect(tokens.color.light.foreground.hex).toBe("#18181b");
     expect(tokens.color.dark.background.hex).toBe("#1f1f2a");
     expect(tokens.color.dark.foreground.hex).toBe("#f4f4f5");

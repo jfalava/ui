@@ -19,14 +19,14 @@
   --jfa-text-label: 0.6875rem;
   --jfa-text-kbd: 0.6875rem;
   --jfa-text-kbd-xs: 0.625rem;
-  /* Hybrid: neutral text and dividers, antique gold actions and purple selections. */
-  --jfa-background: #e5d3b2;
+  /* Hybrid: neutral text on paper, antique gold actions and purple selections. */
+  --jfa-background: #efe2c9;
   --jfa-foreground: #18181b;
   --jfa-heading: #211818;
   --jfa-selection: #ebd8ec;
-  --jfa-card: #f2e4c9;
+  --jfa-card: #faf0dc;
   --jfa-card-foreground: #18181b;
-  --jfa-popover: #f7ead1;
+  --jfa-popover: #fff6e6;
   --jfa-popover-foreground: #18181b;
   --jfa-primary: #68247f;
   --jfa-primary-foreground: #fff3ff;
@@ -49,7 +49,7 @@
   --jfa-rail-border: oklch(0.353 0.0455 76.03);
   --jfa-rail-foreground: oklch(0.7165 0.0784 72.55);
   --jfa-rail-swatch: oklch(0.4073 0.022 58.97);
-  --jfa-border: #b4a996;
+  --jfa-border: #cbbda6;
   --jfa-input: #806038;
   --jfa-ring: #704717;
   --jfa-chart-1: oklch(0.65 0.2 30);

@@ -24,6 +24,9 @@
   --raised: color-mix(in oklab, var(--surface), var(--foreground) 7%);
   --nested: color-mix(in oklab, var(--surface), var(--foreground) 13%);
   --faint: var(--muted-foreground);
+  --press-lit:
+    inset 0 1px 0 0 var(--lit-top), inset 0 -1px 0 0 var(--lit-bottom),
+    inset 0 0 0 1px var(--lit-ring);
   --press-raised:
     inset 0 1px var(--lit-top), inset 0 -1px var(--lit-bottom), 0 1px 2px var(--press-shade);
   --press-sunk: inset 0 1px 3px var(--lit-bottom), inset 0 0 0 1px var(--lit-ring);
@@ -33,16 +36,21 @@
 }
 :root {
   /* Letterpress follows the app's theme, even when the browser uses the opposite scheme. */
-  --lit-top: rgb(255 255 255 / 90%);
-  --lit-bottom: rgb(0 0 0 / 14%);
+  --lit-top: transparent;
+  --lit-bottom: rgb(76 44 14 / 10%);
   --lit-ring: rgb(0 0 0 / 7%);
   --press-shade: rgb(0 0 0 / 12%);
-  --press-sheen: linear-gradient(rgb(255 255 255 / 60%), transparent);
+  --press-sheen: none;
   --delete-fill: var(--destructive);
   --delete-ink: var(--destructive-foreground);
   --info: #304e77;
   --toast-icon-lightness: 78%;
-  --overlay-shadow: rgb(0 0 0 / 0.14);
+  --overlay-shadow: rgb(65 42 14 / 16%);
+  --paper-grain: url("./paper.png");
+  --side-gutter: var(--sidebar);
+  --side-edge: none;
+  --side-divider: rgb(84 54 14 / 15%);
+  --side-floating: 0 12px 34px var(--overlay-shadow), inset 0 0 0 1px rgb(94 63 24 / 16%);
 }
 .dark,
 [data-mode="dark"] {
@@ -57,6 +65,13 @@
   --toast-icon-lightness: 46%;
   --line: #493e31;
   --overlay-shadow: rgb(0 0 0 / 0.7);
+  --paper-grain: none;
+  --side-gutter: transparent;
+  /* Rebind the utility token for workspace.css inside a nested dark theme. */
+  --inset-shadow-lit: var(--press-lit);
+  --side-edge: var(--inset-shadow-lit), inset 0 0 0 1px var(--sidebar-border);
+  --side-divider: var(--lit-bottom);
+  --side-floating: 0 1rem 2.5rem var(--overlay-shadow), var(--side-edge);
 }
 @theme inline {
   --color-surface: var(--surface);
@@ -65,9 +80,7 @@
   --color-faint: var(--faint);
   --color-info: var(--info);
   --inset-shadow-sunk: var(--press-sunk);
-  --inset-shadow-lit:
-    inset 0 1px 0 0 var(--lit-top), inset 0 -1px 0 0 var(--lit-bottom),
-    inset 0 0 0 1px var(--lit-ring);
+  --inset-shadow-lit: var(--press-lit);
   --shadow-overlay: 0 16px 40px var(--overlay-shadow);
 }
 
@@ -438,6 +451,7 @@
     height: 100dvh;
     padding: 0.5rem;
     box-sizing: border-box;
+    background-color: var(--side-gutter);
   }
   .ui-side-panel {
     /* Keep navigation warm while the page uses neutral text. */
@@ -450,9 +464,7 @@
     border-radius: 0.8125rem;
     background: var(--sidebar);
     color: var(--sidebar-foreground);
-    box-shadow:
-      var(--inset-shadow-lit),
-      inset 0 0 0 1px var(--sidebar-border);
+    box-shadow: var(--side-edge);
     font-size: 0.875rem;
     line-height: 1.35;
   }
@@ -591,7 +603,7 @@
     flex: none;
     margin: 0 0.5625rem;
     padding: 0.5rem 0;
-    border-top: 1px solid var(--lit-bottom);
+    border-top: 1px solid var(--side-divider);
     box-shadow: inset 0 1px var(--lit-top);
   }
   .ui-side-foot :is(.ui-menu-trigger, a[target="_blank"]) > .ui-side-label::after {
@@ -709,10 +721,7 @@
     }
     &:is(:hover:not([data-rail-settling]), :has(:focus-visible, [data-popup-open])) .ui-side-panel {
       width: 15.5rem;
-      box-shadow:
-        0 1rem 2.5rem var(--overlay-shadow),
-        var(--inset-shadow-lit),
-        inset 0 0 0 1px var(--sidebar-border);
+      box-shadow: var(--side-floating);
     }
   }
   .ui-side-backdrop {
@@ -724,10 +733,7 @@
     padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
     border-radius: 0 1rem 1rem 0;
     background: var(--sidebar);
-    box-shadow:
-      0 1rem 2.5rem var(--overlay-shadow),
-      var(--inset-shadow-lit),
-      inset 0 0 0 1px var(--sidebar-border);
+    box-shadow: var(--side-floating);
     outline: none;
   }
   .ui-side-drawer .ui-side-panel {
@@ -741,6 +747,19 @@
   }
   .ui-side-drawer .ui-side-close {
     width: 2.75rem;
+  }
+  /* One sheet across the shell. Keep the tile aligned where the rail, tabs and panes meet. */
+  .ui-side,
+  .ui-side-panel,
+  :is(.ui-side[data-rail], :root[data-rail] .ui-side, .ui-side-drawer) .ui-side-panel,
+  .ui-frame-header,
+  .ui-tabs-root,
+  .ui-strip-dock,
+  .ui-strip-bar .ui-strip-item:has(.ui-strip-tab[aria-selected="true"]),
+  .ui-group {
+    background-image: var(--paper-grain);
+    background-size: 160px 160px;
+    background-attachment: fixed;
   }
   /* Phones get the drawer instead. */
   @media (width < 48rem) {
