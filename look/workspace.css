@@ -40,10 +40,20 @@
   display: none;
 }
 
-/* The list of every open tab, which the strip's chevron opens, as Chrome's tab search. */
+/* Keep the same surface for the two menus on the tab strip. */
+.ui-tab-list,
+.ui-menu-popup.ui-tab-menu {
+  padding: --spacing(1);
+  border-radius: var(--radius-lg);
+  box-shadow:
+    var(--inset-shadow-lit),
+    0 2px 4px var(--press-shade),
+    0 8px 20px var(--overlay-shadow);
+}
 .ui-tab-list-trigger[data-popup-open] {
-  background: var(--nested);
-  color: var(--foreground);
+  background: var(--accent);
+  color: var(--accent-foreground);
+  box-shadow: var(--press-sunk);
 }
 .ui-tab-list-positioner {
   z-index: 50;
@@ -51,12 +61,11 @@
 .ui-tab-list {
   display: flex;
   flex-direction: column;
-  width: min(22rem, calc(100vw - --spacing(4)));
-  max-height: min(28rem, 70vh);
-  padding: --spacing(1.5);
-  border-radius: var(--radius-xl);
+  width: min(19rem, calc(100vw - --spacing(4)));
+  max-height: min(24rem, var(--available-height, 70vh));
   background: var(--raised);
-  box-shadow: var(--shadow-overlay), var(--inset-shadow-lit);
+  color: var(--foreground);
+  font-size: 0.8125rem;
   outline: none;
   /*
    * A view transition draws the named pages above the live document, top layer included, so
@@ -73,28 +82,74 @@
   font-size: var(--type-xs, 0.75rem);
   font-weight: 500;
 }
+.ui-tab-list-search {
+  display: flex;
+  align-items: center;
+  gap: --spacing(2);
+  padding-inline: --spacing(2);
+  margin-bottom: --spacing(1);
+  border-bottom: 1px solid color-mix(in oklab, var(--foreground) 10%, transparent);
+  color: var(--muted-foreground);
+}
+.ui-tab-list-search:has(.ui-tab-list-clear) {
+  padding-right: 0;
+}
+.ui-tab-list-search:focus-within > svg {
+  color: var(--heading);
+}
+.ui-tab-list-search input {
+  flex: 1;
+  min-width: 0;
+  height: --spacing(9);
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--foreground);
+  font: inherit;
+}
+.ui-tab-list-search input::placeholder {
+  color: var(--muted-foreground);
+}
+.ui-tab-list-search > span {
+  font-size: var(--type-xs, 0.75rem);
+  font-variant-numeric: tabular-nums;
+}
+.ui-tab-list-empty {
+  margin: --spacing(4) 0;
+  color: var(--muted-foreground);
+  text-align: center;
+}
 .ui-tab-list-items {
   display: grid;
   /* Without a 0 minimum, the column grows to the longest label and the list scrolls sideways. */
   grid-template-columns: minmax(0, 1fr);
-  gap: --spacing(1);
+  gap: --spacing(0.5);
   margin: 0;
   padding: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
   list-style: none;
 }
 .ui-tab-list-item {
   display: flex;
   align-items: center;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
 }
-/*
- * The row under the pointer or the keyboard is lit, as in Chrome's tab search, instead of a
- * focus ring: the list opens by its shortcut with focus on the first row, and arrow keys walk it.
- */
-.ui-tab-list-item:hover,
-.ui-tab-list-item:focus-within {
+.ui-tab-list-item:hover {
   background: var(--nested);
+}
+.ui-tab-list-item[data-active] {
+  background: var(--accent);
+  color: var(--accent-foreground);
+  box-shadow: var(--press-sunk);
+  font-weight: 500;
+}
+.ui-tab-list-item:has(.ui-tab-list-pick:focus-visible),
+.ui-tab-list-clear:focus-visible,
+.ui-tab-list-close:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
 }
 .ui-tab-list-pick:focus-visible {
   outline: none;
@@ -105,28 +160,38 @@
   align-items: center;
   gap: --spacing(2);
   min-width: 0;
-  height: var(--control-height-lg, 2.5rem);
-  padding: 0 --spacing(2);
+  min-height: --spacing(8);
+  padding: --spacing(1.5) --spacing(2);
   border: 0;
   border-radius: var(--radius-md);
   background: transparent;
-  color: var(--muted-foreground);
-  font-size: var(--control-text, 0.875rem);
+  color: inherit;
+  font: inherit;
   text-align: left;
 }
-.ui-tab-list-item[data-active] .ui-tab-list-pick {
-  color: var(--foreground);
-  font-weight: 500;
+.ui-tab-list-item:not([data-active]) .ui-tab-list-pick > svg,
+.ui-tab-list-item:not([data-active]) .ui-tab-list-label small {
+  color: var(--muted-foreground);
 }
-.ui-tab-list-split {
-  flex-shrink: 0;
+.ui-tab-list-item:not([data-active]) .ui-tab-list-pick > .ui-tab-list-split {
+  color: var(--heading);
 }
 .ui-tab-list-label {
   flex: 1;
+  min-width: 0;
+  line-height: 1.35;
+}
+.ui-tab-list-label small {
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+.ui-tab-list-label > * {
+  display: block;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+.ui-tab-list-clear,
 .ui-tab-list-close {
   display: grid;
   place-items: center;
@@ -140,9 +205,28 @@
   background: transparent;
   color: var(--muted-foreground);
 }
-.ui-tab-list-close:hover {
-  background: var(--line, var(--border));
+.ui-tab-list-item[data-active] .ui-tab-list-close {
+  color: inherit;
+}
+.ui-tab-list-clear:hover,
+.ui-tab-list-item .ui-tab-list-close:hover {
+  background: color-mix(in oklab, var(--foreground) 10%, transparent);
   color: var(--foreground);
+}
+@media (max-width: 47.99rem), (pointer: coarse) {
+  .ui-tab-list {
+    font-size: 1rem;
+  }
+  .ui-tab-list-clear,
+  .ui-tab-list-close {
+    width: --spacing(11);
+    height: --spacing(11);
+    margin-right: 0;
+  }
+  .ui-tab-list-pick,
+  .ui-tab-list-search input {
+    min-height: --spacing(11);
+  }
 }
 
 /* ---- Workspace tabs: one page or a split view per entry ---- */
@@ -661,8 +745,7 @@
     inset-block: max(1rem, env(safe-area-inset-top)) auto;
   }
   /* Compact control text is too small to read on a phone. */
-  .ui-strip-tab,
-  .ui-tab-list-pick {
+  .ui-strip-tab {
     font-size: 1rem;
   }
   .ui-tab-list-title {
@@ -673,12 +756,8 @@
   }
   .ui-strip-bar .ui-icon-button,
   .ui-strip-unsplit,
-  .ui-pane-button,
-  .ui-tab-list-close {
+  .ui-pane-button {
     width: --spacing(11);
-    height: --spacing(11);
-  }
-  .ui-tab-list-pick {
     height: --spacing(11);
   }
   .ui-strip-new,
@@ -799,12 +878,6 @@
   max-height: var(--available-height);
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: --spacing(1);
-  border-radius: var(--radius-lg);
-  box-shadow:
-    var(--inset-shadow-lit),
-    0 2px 4px var(--press-shade),
-    0 8px 20px var(--overlay-shadow);
 }
 .ui-tab-menu .ui-menu-option {
   height: --spacing(7.5);

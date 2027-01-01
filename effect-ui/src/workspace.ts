@@ -215,15 +215,28 @@ export const rename = <T extends Pane>(
   return !group || group.name === clean ? set : replace(set, { ...group, name: clean });
 };
 
-/** The last group stays open. Otherwise its neighbor inherits selection. */
-export const closeGroup = <T extends Pane>(set: Workspace<T>, id: string): Workspace<T> => {
+/** Close whole groups in strip order. Keep the active group when it survives. */
+export const closeGroup = <T extends Pane>(
+  set: Workspace<T>,
+  id: string,
+  scope: "single" | "others" | "right" = "single",
+): Workspace<T> => {
   const index = set.groups.findIndex((g) => g.id === id);
-  const groups = set.groups.filter((g) => g.id !== id);
-  if (index === -1 || !Arr.isReadonlyArrayNonEmpty(groups)) {
+  if (index === -1) {
+    return set;
+  }
+  const groups = set.groups.filter((_, i) =>
+    scope === "others" ? i === index : scope === "right" ? i <= index : i !== index,
+  );
+  if (!Arr.isReadonlyArrayNonEmpty(groups) || groups.length === set.groups.length) {
     return set;
   }
   const neighbor = groups[index] ?? Arr.lastNonEmpty(groups);
-  return { ...set, groups, active: set.active === id ? neighbor.id : set.active };
+  return {
+    ...set,
+    groups,
+    active: groups.some((g) => g.id === set.active) ? set.active : neighbor.id,
+  };
 };
 
 /** Focus follows the slot, falling back to the previous pane at an edge. */

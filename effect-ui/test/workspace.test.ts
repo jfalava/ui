@@ -41,6 +41,23 @@ describe("workspace", () => {
     expect(W.close(initial, "t0")).toBe(initial);
   });
 
+  it("closes relative to the addressed tab, preserving splits and surviving selection", () => {
+    const middle = W.duplicate(split, split.active);
+    const set = W.open(middle, document("last"));
+    const right = W.closeGroup(set, middle.active, "right");
+    expect(right.groups).toEqual(middle.groups);
+    expect(right.active).toBe(middle.active);
+    expect(W.closeGroup(W.select(set, split.active), middle.active, "right").active).toBe(
+      split.active,
+    );
+    const only = W.closeGroup(set, middle.active, "others");
+    expect(only.groups).toEqual([W.activeGroup(middle)]);
+    expect(only.active).toBe(middle.active);
+    expect(W.closeGroup(only, only.active, "others")).toBe(only);
+    expect(W.closeGroup(set, set.active, "right")).toBe(set);
+    expect(W.closeGroup(set, "missing", "others")).toBe(set);
+  });
+
   it("rejects over-capacity operations atomically, accounting for transposed axes", () => {
     const limits = { ...W.defaults, maxRows: 1, maxColumns: 3, maxPanes: 3 };
     expect(W.dockNew(split, document("third"), "t0", "top", true, limits)).toBe(split);

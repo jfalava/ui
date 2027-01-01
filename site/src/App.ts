@@ -1,8 +1,10 @@
+import ArrowRightFromLineIcon from "@hugeicons/core-free-icons/ArrowRightFromLineIcon";
 import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon";
 import ComputerIcon from "@hugeicons/core-free-icons/ComputerIcon";
 import Copy01Icon from "@hugeicons/core-free-icons/Copy01Icon";
 import DashboardSquareAddIcon from "@hugeicons/core-free-icons/DashboardSquareAddIcon";
 import GithubIcon from "@hugeicons/core-free-icons/GithubIcon";
+import Layers01Icon from "@hugeicons/core-free-icons/Layers01Icon";
 import Layout2ColumnIcon from "@hugeicons/core-free-icons/Layout2ColumnIcon";
 import Layout2RowIcon from "@hugeicons/core-free-icons/Layout2RowIcon";
 import Moon02Icon from "@hugeicons/core-free-icons/Moon02Icon";
@@ -13,7 +15,12 @@ import Settings01Icon from "@hugeicons/core-free-icons/Settings01Icon";
 import Sun03Icon from "@hugeicons/core-free-icons/Sun03Icon";
 import Unlink02Icon from "@hugeicons/core-free-icons/Unlink02Icon";
 import LayoutLeftIcon from "@hugeicons/core-free-icons/LayoutLeftIcon";
-import { ChromeTabs, StripTab, TabListPick } from "@jfalava/ui-effect-ui/chrome-tabs";
+import {
+  ChromeTabs,
+  StripTab,
+  TabListPick,
+  TabListSearch,
+} from "@jfalava/ui-effect-ui/chrome-tabs";
 import { Segmented } from "@jfalava/ui-effect-ui/folio";
 import { Frame } from "@jfalava/ui-effect-ui/frame";
 import * as Hotkeys from "@jfalava/ui-effect-ui/hotkeys";
@@ -148,7 +155,10 @@ export const AppMessage = UiSchema.TaggedEnum({
   ClickedNewTab: {},
   ClickedSplit: { pane: Schema.String, side: Schema.Literals(["right", "bottom"]) },
   ClickedClose: { pane: Schema.String },
-  ClickedCloseGroup: { group: Schema.String },
+  ClickedCloseGroup: {
+    group: Schema.String,
+    scope: Schema.Literals(["single", "others", "right"]),
+  },
   ClickedSeparate: { pane: Schema.String },
   ClickedUnsplit: { group: Schema.String },
   ClickedDuplicate: { group: Schema.String },
@@ -160,6 +170,7 @@ export const AppMessage = UiSchema.TaggedEnum({
   CanceledRename: {},
   OpenedTabList: {},
   ClosedTabList: {},
+  FilteredTabs: { query: Schema.String },
   PickedFromTabList: { group: Schema.String },
   MovedInTabList: { from: Schema.Int, key: Schema.String },
   StartedDrag: { dragging: Dragging },
@@ -210,7 +221,7 @@ const AppModel = Schema.Struct({
   renaming: Schema.NullOr(
     Schema.Struct({ group: Schema.String, label: Schema.String, draft: Schema.String }),
   ),
-  isTabListOpen: Schema.Boolean,
+  tabQuery: Schema.NullOr(Schema.String),
 });
 type AppModel = typeof AppModel.Type;
 
@@ -270,6 +281,15 @@ const labelOfGroup = (group: Workspace.Group<SitePane>) =>
   Workspace.panesOf(group)
     .map((pane) => labelOf(pane.section))
     .join(" · ");
+
+const listedTabs = (set: Tabs, query: string) => {
+  const term = query.trim().toLowerCase();
+  return term === ""
+    ? set.groups
+    : set.groups.filter((group) =>
+        `${group.name ?? ""} ${labelOfGroup(group)}`.toLowerCase().includes(term),
+      );
+};
 
 /**
  * A pane, or a sidebar entry by its section, docked beside a pane: the workspace it makes, or why
@@ -829,10 +849,10 @@ const tabsView = (h: Html.H<AppMessage>, model: AppModel) => {
   // Split beside this tab's focused pane, even when another tab is active.
   const menuGroup = set.groups.find((group) => group.id === model.tabMenu?.group);
   const lastTab = set.groups.length === 1;
+  const closeTitle = lastTab ? "Reset" : "Close";
+  const closeIcon = lastTab ? RefreshCcwIcon : Cancel01Icon;
   const closeOf = (group: Workspace.Group<SitePane>) =>
-    Workspace.isSplit(group)
-      ? AppMessage.ClickedCloseGroup({ group: group.id })
-      : AppMessage.ClickedClose({ pane: group.columns[0][0].id });
+    AppMessage.ClickedCloseGroup({ group: group.id, scope: "single" });
   const tabMenu =
     menuGroup === undefined
       ? []
@@ -878,11 +898,25 @@ const tabsView = (h: Html.H<AppMessage>, model: AppModel) => {
             : []),
           {
             value: "close",
-            label: lastTab ? "Reset tab" : "Close tab",
-            icon: lastTab ? RefreshCcwIcon : Cancel01Icon,
+            label: `${closeTitle} tab`,
+            icon: closeIcon,
             disabled: false,
             separatorBefore: true,
             message: closeOf(menuGroup),
+          },
+          {
+            value: "close-others",
+            label: "Close others",
+            icon: Layers01Icon,
+            disabled: lastTab,
+            message: AppMessage.ClickedCloseGroup({ group: menuGroup.id, scope: "others" }),
+          },
+          {
+            value: "close-right",
+            label: "Close to right",
+            icon: ArrowRightFromLineIcon,
+            disabled: menuGroup === Arr.lastNonEmpty(set.groups),
+            message: AppMessage.ClickedCloseGroup({ group: menuGroup.id, scope: "right" }),
           },
         ];
   const allTabs = `All tabs (${set.groups.length})`;
@@ -910,9 +944,10 @@ const tabsView = (h: Html.H<AppMessage>, model: AppModel) => {
       tabs: "Tabs",
       locked: "Locked",
       unsplit: (label) => `Split ${label} into tabs`,
-      close: (label) => `Close ${label}`,
-      closeNamed: (name) => `Close ${name}`,
-      closeTitle: "Close",
+      close: (label) => `${closeTitle} ${label}`,
+      closeNamed: (name) => `${closeTitle} ${name}`,
+      closeTitle,
+      closeIcon,
     },
     onSelect: (id) => AppMessage.SelectedGroup({ id }),
     onFocus: (id) => AppMessage.FocusedPane({ id }),
@@ -952,7 +987,18 @@ const tabsView = (h: Html.H<AppMessage>, model: AppModel) => {
     list: {
       label: allTabs,
       title: allTabs,
-      open: model.isTabListOpen,
+      open: model.tabQuery !== null,
+      search:
+        model.tabQuery === null
+          ? undefined
+          : {
+              label: "Search tabs",
+              clear: "Clear search",
+              empty: "No matching tabs",
+              query: model.tabQuery,
+              matches: new Set(listedTabs(set, model.tabQuery).map((group) => group.id)),
+              onInput: (query) => AppMessage.FilteredTabs({ query }),
+            },
       onOpen: AppMessage.OpenedTabList(),
       onClose: AppMessage.ClosedTabList(),
       onPick: (group) => AppMessage.PickedFromTabList({ group }),
@@ -960,15 +1006,6 @@ const tabsView = (h: Html.H<AppMessage>, model: AppModel) => {
     },
   });
 };
-
-/**
- * The page always keeps one tab, so closing the last one resets it instead: its own name goes
- * and its panes scroll back to the top.
- */
-const resetLastTab = (set: Tabs, group: Workspace.Group<SitePane>) => ({
-  set: Workspace.rename(set, group.id, ""),
-  scrolls: Workspace.panesOf(group).map((pane) => ScrollPaneTop.make({ pane: pane.id })),
-});
 
 /** Opens a section in a tab of its own, after the tab on screen, and puts it on screen. */
 const openTab = (set: Tabs, section: string | null) => Workspace.open(set, paneOf(section));
@@ -1000,7 +1037,7 @@ export const App = Html.component({
     resizing: null,
     tabMenu: null,
     renaming: null,
-    isTabListOpen: false,
+    tabQuery: null,
   }),
   update: {
     ToggledRail: ($, { fromHeader }) => {
@@ -1109,22 +1146,31 @@ export const App = Html.component({
     },
     ClickedClose: ($, { pane }) => {
       const { set } = $.model;
-      const group = Workspace.groupOf(set, pane);
-      if (group !== undefined && set.groups.length === 1 && !Workspace.isSplit(group)) {
-        const reset = resetLastTab(set, group);
-        return $.evolve({ set: reset.set, renaming: null }).run(...reset.scrolls);
-      }
       const next = Workspace.close(set, pane);
       return $.evolve({ set: next }).run(...follow(set, next));
     },
-    ClickedCloseGroup: ($, { group }) => {
-      const { set } = $.model;
-      const found = set.groups.find((each) => each.id === group);
-      if (found !== undefined && set.groups.length === 1) {
-        const reset = resetLastTab(set, found);
-        return $.evolve({ set: reset.set, renaming: null }).run(...reset.scrolls);
+    ClickedCloseGroup: ($, { group, scope }) => {
+      const { set, tabQuery } = $.model;
+      // The final tab stays open. Reset its name and scroll each pane back to the top.
+      if (scope === "single" && set.groups.length === 1 && set.groups[0].id === group) {
+        return $.evolve({
+          set: Workspace.rename(set, group, ""),
+          renaming: null,
+          tabQuery: null,
+        }).run(
+          ...Workspace.panesOf(set.groups[0]).map((pane) => ScrollPaneTop.make({ pane: pane.id })),
+        );
       }
-      const next = Workspace.closeGroup(set, group);
+      const next = Workspace.closeGroup(set, group, scope);
+      if (tabQuery !== null) {
+        const at = listedTabs(set, tabQuery).findIndex((entry) => entry.id === group);
+        const remaining = listedTabs(next, tabQuery);
+        const neighbor = remaining[at] ?? remaining.at(-1);
+        const focus = neighbor
+          ? HtmlCommand.focus(TabListPick.at(neighbor.id), () => Component.noop)
+          : HtmlCommand.focus(TabListSearch, () => Component.noop);
+        return $.evolve({ set: next }).run(...follow(set, next), focus);
+      }
       return $.evolve({ set: next }).run(...follow(set, next));
     },
     ClickedSeparate: ($, { pane }) => {
@@ -1179,14 +1225,18 @@ export const App = Html.component({
         : $.evolve({ renaming: null }).run(
             HtmlCommand.focus(StripTab.at($.model.renaming.group), () => Component.noop),
           ),
-    OpenedTabList: ($) => $.evolve({ isTabListOpen: true }),
-    ClosedTabList: ($) => $.evolve({ isTabListOpen: false }),
+    OpenedTabList: ($) => $.evolve({ tabQuery: "" }),
+    ClosedTabList: ($) => $.evolve({ tabQuery: null }),
+    FilteredTabs: ($, { query }) =>
+      query === ""
+        ? $.evolve({ tabQuery: query }).run(HtmlCommand.focus(TabListSearch, () => Component.noop))
+        : $.evolve({ tabQuery: query }),
     PickedFromTabList: ($, { group }) => {
       const next = Workspace.select($.model.set, group);
-      return $.evolve({ set: next, isTabListOpen: false }).run(...follow($.model.set, next));
+      return $.evolve({ set: next, tabQuery: null }).run(...follow($.model.set, next));
     },
     MovedInTabList: ($, { from, key }) => {
-      const { groups } = $.model.set;
+      const groups = listedTabs($.model.set, $.model.tabQuery ?? "");
       const to = ListNavigation.target(key, { at: from, last: groups.length - 1 });
       const group = to === undefined ? undefined : groups[to];
       return group === undefined

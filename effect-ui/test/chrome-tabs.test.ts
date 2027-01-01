@@ -100,6 +100,17 @@ const Shell = Html.component({
     }
     return ChromeTabs(h, {
       ...base,
+      list: {
+        ...base.list,
+        search: {
+          label: "Buscar",
+          clear: "Borrar",
+          empty: "Sin resultados",
+          query: "Tres",
+          matches: new Set(["b"]),
+          onInput: () => Message.Closed(),
+        },
+      },
       drag: {
         types: { tab: "text/tab", group: "text/group", section: "text/section" },
         dragging: { group: null },
@@ -201,6 +212,23 @@ it("opens the menu with either keyboard command, cancels with Escape and saves w
             .toHaveAttribute("title", "Casa\nUno");
           yield* play.keydown(Locator.attr("title", "Dos · Tres"), "ContextMenu");
           yield* play.expect(HtmlLocator.role("menu", { name: "Dos · Tres" })).toExist();
+        }).pipe(Effect.provide(TestHost.layer())),
+      ),
+    ),
+  ).resolves.toBeUndefined());
+
+it("picks the first matching tab with Enter without filtering the strip", () =>
+  expect(
+    Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const play = yield* HtmlPlay.make(Shell, { editable: true });
+          yield* play.click(HtmlLocator.role("button", { name: "Todas" }));
+          yield* play.expect(home).toHaveAttribute("aria-selected", "true");
+          yield* play.keydown(HtmlLocator.role("searchbox", { name: "Buscar" }), "Enter");
+          yield* play
+            .expect(Locator.attr("title", "Dos · Tres"))
+            .toHaveAttribute("aria-selected", "true");
         }).pipe(Effect.provide(TestHost.layer())),
       ),
     ),

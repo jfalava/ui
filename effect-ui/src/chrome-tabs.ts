@@ -2,6 +2,7 @@ import Add01Icon from "@hugeicons/core-free-icons/Add01Icon";
 import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
 import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon";
 import LayoutTwoColumnIcon from "@hugeicons/core-free-icons/LayoutTwoColumnIcon";
+import Search01Icon from "@hugeicons/core-free-icons/Search01Icon";
 import SquareLock01Icon from "@hugeicons/core-free-icons/SquareLock01Icon";
 import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
 import { Effect } from "effect";
@@ -10,12 +11,13 @@ import { Html } from "effect/ui/html";
 import { ContextMenu, ListNavigation, Popover, Tabs } from "effect/ui/kit";
 import { resolveMod, ShortcutHint } from "./hotkeys.ts";
 import type { HotkeyChord } from "./hotkeys.ts";
-import { flag, Icon } from "./parts.ts";
+import { flag, Icon, visuallyHidden } from "./parts.ts";
 import type { IconData } from "./parts.ts";
 
 /** Targets for focus commands after dismissal, rename and list navigation. */
 export const StripTab = Html.ref("StripTab", "button");
 export const TabListPick = Html.ref("TabListPick", "button");
+export const TabListSearch = Html.ref("TabListSearch", "input");
 const menuPrefix = "tab-menu-";
 
 const SelectOnMount = Mount.make("SelectOnMount", {}, (input: HTMLInputElement) =>
@@ -126,6 +128,7 @@ export type ChromeTabsConfig<M, R = never> = Readonly<{
     close: (label: string) => string;
     closeNamed: (label: string) => string;
     closeTitle: string;
+    closeIcon?: IconData;
   }>;
   onSelect: (group: string) => M;
   onFocus: (page: string) => M;
@@ -145,7 +148,18 @@ export type ChromeTabsConfig<M, R = never> = Readonly<{
     onOpen: M;
     onClose: M;
     onPick: (group: string) => M;
+    /** Indexes refer to the visible rows in strip order. */
     onMove: (from: number, key: string) => M;
+    search?:
+      | Readonly<{
+          label: string;
+          clear: string;
+          empty: string;
+          query: string;
+          matches: ReadonlySet<string>;
+          onInput: (query: string) => M;
+        }>
+      | undefined;
   }>;
   menu?: Readonly<{
     target: Readonly<{ group: string; fromKeyboard: boolean }> | null;
@@ -196,10 +210,13 @@ export type ChromeTabsConfig<M, R = never> = Readonly<{
 const tabName = <M, R>(entry: ChromeTab<M, R>) =>
   entry.name ?? entry.pages.map((page) => page.label).join(" · ");
 
-const tabList = <M, R>(h: Html.H<M>, { entries, active, list, labels }: ChromeTabsConfig<M, R>) =>
-  Popover(h, {
+const tabList = <M, R>(h: Html.H<M>, { entries, active, list, labels }: ChromeTabsConfig<M, R>) => {
+  const { search } = list;
+  const rows = search ? entries.filter(({ id }) => search.matches.has(id)) : entries;
+  const first = rows[0];
+  return Popover(h, {
     key: "tab-list",
-    props: { open: list.open, side: "bottom", align: "end", sideOffset: 6 },
+    props: { open: list.open, side: "bottom", align: "end", sideOffset: 6, collisionPadding: 8 },
     onEmit: {
       RequestedOpen: () => list.onOpen,
       RequestedClose: () => list.onClose,
@@ -234,10 +251,66 @@ const tabList = <M, R>(h: Html.H<M>, { entries, active, list, labels }: ChromeTa
                 .popup(h.div)
                 .class("ui-tab-list")
                 .children(
-                  popover.title(h.h2).class("ui-tab-list-title").children(list.label),
+                  popover
+                    .title(h.h2)
+                    .class("ui-tab-list-title")
+                    .attr("style", search && visuallyHidden)
+                    .children(list.label),
+                  search &&
+                    h.div.class("ui-tab-list-search").children(
+                      Icon(h, Search01Icon, "ui-icon-sm"),
+                      h.input
+                        .ref(TabListSearch)
+                        .attrs({
+                          type: "text",
+                          role: "searchbox",
+                          enterkeyhint: "search",
+                          placeholder: search.label,
+                          "aria-label": search.label,
+                          autocomplete: "off",
+                          spellcheck: "false",
+                        })
+                        .value(search.query)
+                        .on("input", ({ value }) => search.onInput(value))
+                        .on(
+                          "keydown",
+                          (event) => {
+                            if (!first || event.composing) {
+                              return undefined;
+                            }
+                            if (event.key === "Enter") {
+                              return list.onPick(first.id);
+                            }
+                            return ListNavigation.isKey(event) &&
+                              (event.key === "ArrowDown" || event.key === "ArrowUp")
+                              ? list.onMove(0, event.key === "ArrowUp" ? "End" : "Home")
+                              : undefined;
+                          },
+                          { preventDefault: true },
+                        ),
+                      h.span
+                        .attr("role", "status")
+                        .children(
+                          rows.length === entries.length
+                            ? String(entries.length)
+                            : `${rows.length} / ${entries.length}`,
+                        ),
+                      search.query !== "" &&
+                        h.button
+                          .class("ui-tab-list-clear")
+                          .attrs({
+                            type: "button",
+                            "aria-label": search.clear,
+                            title: search.clear,
+                          })
+                          .on("click", search.onInput(""))
+                          .children(Icon(h, Cancel01Icon, "ui-icon-xs")),
+                    ),
+                  search && !first && h.p.class("ui-tab-list-empty").children(search.empty),
                   h.ul.class("ui-tab-list-items").children(
-                    entries.map((entry, index) => {
+                    rows.map((entry, index) => {
                       const name = tabName(entry);
+                      const pages = entry.name && entry.pages.map((page) => page.label).join(" · ");
                       const selected = entry.id === active;
                       return h.li
                         .key(entry.id)
@@ -248,7 +321,9 @@ const tabList = <M, R>(h: Html.H<M>, { entries, active, list, labels }: ChromeTa
                             .attrs({
                               type: "button",
                               "aria-current": selected ? "page" : undefined,
-                              title: name,
+                              title: pages ? `${name}\n${pages}` : name,
+                              "aria-label": name,
+                              "aria-description": pages,
                             })
                             .class("ui-tab-list-pick")
                             .ref(TabListPick.at(entry.id))
@@ -265,7 +340,9 @@ const tabList = <M, R>(h: Html.H<M>, { entries, active, list, labels }: ChromeTa
                               entry.pages.length > 1
                                 ? Icon(h, LayoutTwoColumnIcon, "ui-icon-sm ui-tab-list-split")
                                 : entry.mark,
-                              h.span.class("ui-tab-list-label").children(name),
+                              h.span
+                                .class("ui-tab-list-label")
+                                .children(h.span.children(name), pages && h.small.children(pages)),
                               selected && Icon(h, Tick02Icon, "ui-icon-sm"),
                             ),
                           h.button
@@ -276,7 +353,7 @@ const tabList = <M, R>(h: Html.H<M>, { entries, active, list, labels }: ChromeTa
                             })
                             .class("ui-tab-list-close")
                             .on("click", entry.onListClose ?? entry.onClose)
-                            .children(Icon(h, Cancel01Icon, "ui-icon-xs")),
+                            .children(Icon(h, labels.closeIcon ?? Cancel01Icon, "ui-icon-xs")),
                         );
                     }),
                   ),
@@ -285,6 +362,7 @@ const tabList = <M, R>(h: Html.H<M>, { entries, active, list, labels }: ChromeTa
         ),
       ),
   });
+};
 
 /** Controlled browser tabs. The caller owns navigation, menu policy and all drag state. */
 export const ChromeTabs = <M, R = never>(h: Html.H<M>, config: ChromeTabsConfig<M, R>) => {
@@ -470,7 +548,12 @@ export const ChromeTabs = <M, R = never>(h: Html.H<M>, config: ChromeTabsConfig<
                               ),
                           ])),
                     ),
-              button("ui-strip-close", labels.close(name ?? label), Cancel01Icon, entry.onClose),
+              button(
+                "ui-strip-close",
+                labels.close(name ?? label),
+                labels.closeIcon ?? Cancel01Icon,
+                entry.onClose,
+              ),
             );
           }),
         );
