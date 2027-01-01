@@ -14,7 +14,7 @@ import { Html, HtmlCommand } from "effect/ui/html";
 import { ListNavigation, Popover } from "effect/ui/kit";
 
 import { labelOf } from "./sections.ts";
-import { Group, inRecentOrder, moveTab, paneOf, Workspaces } from "./workspace.ts";
+import { inRecentOrder, moveTabs, paneOf, tabsToMove, Transfer, Workspaces } from "./workspace.ts";
 
 const Name = Html.ref("WorkspaceName", "input");
 const Pick = Html.ref("PickWorkspace", "button");
@@ -59,7 +59,7 @@ export const WorkspaceSwitcher = Html.component({
   props: Schema.Struct({
     spaces: Workspaces,
     saving: Schema.Boolean,
-    moving: Schema.NullOr(Group),
+    moving: Schema.NullOr(Transfer),
     dragType: Schema.NullOr(Schema.String),
   }),
   model: Schema.Struct({
@@ -92,7 +92,7 @@ export const WorkspaceSwitcher = Html.component({
         return $.set(closed);
       }
       const workspaces = moving
-        ? moveTab(spaces, moving, name)
+        ? moveTabs(spaces, moving, name)
         : { ...next, others: inRecentOrder(spaces).filter((entry) => entry !== next) };
       return workspaces === spaces
         ? $.model
@@ -106,7 +106,7 @@ export const WorkspaceSwitcher = Html.component({
         HtmlCommand.select(Name, () => Component.noop),
       );
       return $.props.dragType && $.props.moving
-        ? edit.emit(Events.Dropped({ group: $.props.moving.id }))
+        ? edit.emit(Events.Dropped({ group: $.props.moving.group }))
         : edit;
     },
     TypeName: ($, { draft }) =>
@@ -126,7 +126,7 @@ export const WorkspaceSwitcher = Html.component({
       }
       if ($.props.moving) {
         return $.set(closed).emit(
-          Events.Changed({ workspaces: moveTab(spaces, $.props.moving, name), switching: true }),
+          Events.Changed({ workspaces: moveTabs(spaces, $.props.moving, name), switching: true }),
         );
       }
       if (editor.original === null) {
@@ -173,7 +173,11 @@ export const WorkspaceSwitcher = Html.component({
     const { editor } = model;
     const open = model.open || moving !== null;
     const entries = moving ? spaces.others : inRecentOrder(spaces);
-    const panes = moving ? Workspace.panesOf(moving) : [];
+    const tabs = moving ? tabsToMove(spaces.set, moving) : [];
+    const panes = tabs.flatMap(Workspace.panesOf);
+    const subject = moving?.whole
+      ? `${tabs[0]?.collection?.name} (${tabs.length} ${tabs.length === 1 ? "tab" : "tabs"})`
+      : (tabs[0]?.name ?? panes.map((pane) => labelOf(pane.section)).join(" · "));
     const title = `Switch workspace: ${spaces.name}`;
     const trigger = h.button
       .class("workspace-trigger")
@@ -186,7 +190,7 @@ export const WorkspaceSwitcher = Html.component({
             .dropTarget({ accepts: [dragType], dropEffect: "move" })
             .on("dragenter", Message.Highlight({ index }))
             .on("dragleave", Message.Highlight({ index: null }))
-            .on("drop", ({ data }) => (data[dragType] === moving.id ? action : undefined))
+            .on("drop", ({ data }) => (data[dragType] === moving.group ? action : undefined))
         : button;
     };
     const creating = editor?.original === null;
@@ -198,7 +202,7 @@ export const WorkspaceSwitcher = Html.component({
       .on("click", Message.Cancel())
       .children("Cancel");
     const heading = moving
-      ? `Move ${moving.name ?? panes.map((pane) => labelOf(pane.section)).join(" · ")} to${editor ? " a new workspace" : "…"}`
+      ? `Move ${subject} to${editor ? " a new workspace" : "…"}`
       : !editor
         ? "Workspaces"
         : editor.deleting

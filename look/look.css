@@ -867,6 +867,9 @@
   .ui-omnibar-row-label {
     @apply truncate;
   }
+  .ui-omnibar-row-text .ui-pill {
+    @apply max-w-full truncate;
+  }
   .ui-omnibar-row-meta {
     @apply hidden max-w-[40%] shrink-0 truncate text-xs text-faint sm:block;
   }

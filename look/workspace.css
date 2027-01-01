@@ -302,6 +302,46 @@
   scroll-padding-inline: calc(var(--tab-curve) + 1px);
   scrollbar-width: none;
 }
+.ui-strip-dock {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  align-self: stretch;
+  gap: inherit;
+  flex: none;
+  max-width: 45%;
+  background: var(--sidebar, var(--background));
+}
+.ui-strip-dock:only-child {
+  max-width: 100%;
+}
+.ui-strip-pins {
+  --pin-width: 0px;
+  height: 100%;
+  align-items: flex-end;
+  gap: inherit;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+/* Only the part that actually scrolls fades. Leave the sticky pins opaque. */
+:is(.ui-strip, .ui-strip-pins):is([data-scroll-left], [data-scroll-right]) {
+  --left-ink: black;
+  --right-ink: black;
+  mask-image: linear-gradient(
+    to right,
+    black var(--pin-width, 0px),
+    var(--left-ink) var(--pin-width, 0px),
+    black calc(var(--pin-width, 0px) + --spacing(4)),
+    black calc(100% - --spacing(4)),
+    var(--right-ink)
+  );
+  &[data-scroll-left] {
+    --left-ink: transparent;
+  }
+  &[data-scroll-right] {
+    --right-ink: transparent;
+  }
+}
 /* Without leading tools the first tab shares the page's left edge. */
 .ui-strip-bar > .ui-strip:first-child,
 .ui-strip-bar > .ui-contents:first-child > .ui-strip:first-child {
@@ -334,6 +374,12 @@
 [data-group-color="slate"] {
   --group-ink: color-mix(in oklab, var(--muted-foreground) 75%, var(--foreground));
 }
+.ui-collection-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ui-collection-title::before,
 .ui-tab-list [data-group-color]:is(small, .ui-tab-list-pick)::before {
   content: "";
   display: inline-block;
@@ -343,10 +389,12 @@
   border-radius: 50%;
   background: var(--group-ink);
 }
+.ui-collection-title::before,
 .ui-tab-list small[data-group-color]::before {
   margin-right: --spacing(1.5);
 }
 .ui-tab-collection {
+  position: relative;
   display: flex;
   flex: none;
   align-items: center;
@@ -362,6 +410,9 @@
   font-size: 0.8125rem;
   font-weight: 500;
   cursor: pointer;
+}
+.ui-tab-collection[draggable="true"] {
+  cursor: grab;
 }
 .ui-tab-collection span {
   overflow: hidden;
@@ -412,7 +463,8 @@
   background: color-mix(in oklab, var(--foreground) 7%, transparent);
   color: var(--foreground);
 }
-.ui-strip-item:not(:hover, [data-menu-target], :has([aria-selected="true"]))
+:is(.ui-strip:not([data-moving-collection]), .ui-strip-pins)
+  > .ui-strip-item:not(:hover, [data-menu-target], :has([aria-selected="true"]))
   + .ui-strip-item:not(:hover, [data-menu-target], :has([aria-selected="true"]))::after {
   content: "";
   position: absolute;
@@ -478,11 +530,21 @@
 .ui-strip-unsplit:focus-visible {
   outline-offset: -2px;
 }
-.ui-strip-item[data-moving] {
+.ui-strip-item[data-moving],
+.ui-tab-collection[data-moving] {
   opacity: 0.4;
 }
+/* Cover the gap under the insertion marker so a release there hits the neighbor, not the strip end. */
+.ui-strip[data-moving-collection] > :is(.ui-tab-collection, .ui-strip-item)::after {
+  content: "";
+  position: absolute;
+  inset: 0 -2px;
+}
+.ui-strip[data-moving-collection] > .ui-tab-collection::after {
+  inset: -5px --spacing(-1.5);
+}
 /* Where a dragged group or tab would land in the strip. */
-.ui-strip-item[data-drop-position]::before {
+.ui-strip [data-drop-position]::before {
   content: "";
   position: absolute;
   top: --spacing(1.5);
@@ -496,6 +558,15 @@
 }
 .ui-strip-item[data-drop-position="after"]::before {
   right: -2px;
+}
+.ui-tab-collection[data-drop-position]::before {
+  inset-block: 0;
+}
+.ui-tab-collection[data-drop-position="before"]::before {
+  left: -5px;
+}
+.ui-tab-collection[data-drop-position="after"]::before {
+  right: -5px;
 }
 
 .ui-strip-rename {
@@ -888,9 +959,7 @@
     /* The open tab stops short of the edges, so the next one shows that there is more. */
     scroll-padding-inline: --spacing(10);
     overscroll-behavior-x: contain;
-    /* Labels fade out before the count; the padding keeps the last tab clear of the fade. */
     padding-right: calc(var(--tab-curve) + --spacing(4));
-    mask-image: linear-gradient(to left, transparent, #000 --spacing(4));
   }
   .ui-strip-item,
   .ui-strip-item:has(.ui-strip-tab[aria-selected="true"]) {

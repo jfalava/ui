@@ -437,6 +437,34 @@ export const placeGroup = <T extends Pane>(
   };
 };
 
+/** Move a named run as a unit. Unlike a single tab, it never joins the drop target. */
+export const placeCollection = <T extends Pane>(
+  set: Workspace<T>,
+  name: string,
+  { beside, after }: Place,
+): Workspace<T> => {
+  const members = set.groups.filter((g) => g.collection?.name === name);
+  const rest = set.groups.filter((g) => g.collection?.name !== name);
+  const target = rest.find((g) => g.id === beside);
+  if (!Arr.isReadonlyArrayNonEmpty(members) || (beside !== null && !target)) {
+    return set;
+  }
+  const neighbor = target?.collection?.name;
+  const matches = (g: Group) => (neighbor ? g.collection?.name === neighbor : g === target);
+  const at = !target
+    ? rest.length
+    : target.pinned
+      ? rest.findLastIndex((g) => g.pinned) + 1
+      : after
+        ? rest.findLastIndex(matches) + 1
+        : rest.findIndex(matches);
+  if (set.groups[at] === members[0]) {
+    return set;
+  }
+  const groups = Arr.appendAll(Arr.appendAll(rest.slice(0, at), members), rest.slice(at));
+  return { ...set, groups };
+};
+
 /** Nearest edge in relative coordinates, so even a wide pane has a top and bottom. */
 export const sideAt = (x: number, y: number, width: number, height: number): Side => {
   const dx = width > 0 ? x / width - 0.5 : 0;

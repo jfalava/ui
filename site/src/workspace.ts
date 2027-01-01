@@ -1,5 +1,5 @@
 import * as Workspace from "@jfalava/ui-effect-ui/workspace";
-import { Effect, Option, Schema } from "effect";
+import { Array as Arr, Effect, Option, Schema } from "effect";
 
 import { sectionOf, sectionOfAddress } from "./sections.ts";
 
@@ -11,9 +11,21 @@ export const { Workspace: TabsSchema, Group } = Workspace.schema(SitePane);
 const Tabs: Schema.Codec<Tabs, typeof TabsSchema.Encoded> = TabsSchema;
 
 // Closed tabs refer to their former neighbors by id, so save the allocator with both lists.
+const Closed = Schema.Struct({
+  group: Group,
+  order: Schema.Array(Schema.String),
+  batch: Schema.optional(
+    Schema.Struct({
+      rest: Schema.Array(Group),
+      active: Schema.String,
+      placeholder: Schema.optional(Schema.String),
+    }),
+  ),
+});
+export const closedTabs = ({ group, batch }: typeof Closed.Type) => [group, ...(batch?.rest ?? [])];
 const Layout = Schema.Struct({
   set: Tabs,
-  recent: Schema.Array(Schema.Struct({ group: Group, order: Schema.Array(Schema.String) })),
+  recent: Schema.Array(Closed),
 });
 type Layout = typeof Layout.Type;
 export const StorageMode = Schema.Literals(["on", "off", "unavailable"]);
@@ -59,7 +71,27 @@ const validLayout = Schema.makeFilter(({ set, recent }: Layout) => {
     ids.add(id);
     return true;
   };
-  return [...set.groups, ...recent.map(({ group }) => group)].every((group) => {
+  for (const entry of recent) {
+    if (!entry.batch) {
+      continue;
+    }
+    const members = closedTabs(entry);
+    const { collection } = entry.group;
+    if (
+      !collection ||
+      !members.some((g) => g.id === entry.batch?.active) ||
+      members.flatMap(Workspace.panesOf).length > maxPanes ||
+      members.some(
+        (g) =>
+          g.collection?.name !== collection.name ||
+          g.collection.collapsed !== collection.collapsed ||
+          g.collection.color !== collection.color,
+      )
+    ) {
+      return false;
+    }
+  }
+  return [...set.groups, ...recent.flatMap(closedTabs)].every((group) => {
     const panes = Workspace.panesOf(group);
     return (
       claim(group.id, "g") &&
@@ -112,27 +144,122 @@ export const paneOf =
   (section: string | null) =>
   (id: string): SitePane => ({ id, section });
 
+export const Transfer = Schema.Struct({
+  group: Schema.String,
+  whole: Schema.optional(Schema.Boolean),
+});
+export const tabsToMove = (set: Tabs, { group, whole }: typeof Transfer.Type) => {
+  const tab = set.groups.find((g) => g.id === group);
+  return whole && tab?.collection
+    ? set.groups.filter((g) => g.collection?.name === tab.collection?.name)
+    : tab && !whole
+      ? [tab]
+      : [];
+};
+
 /** A move is one saved change to both layouts, never a close followed by a reopen. */
-export const moveTab = (spaces: Workspaces, group: typeof Group.Type, name: string): Workspaces => {
+export const moveTabs = (
+  spaces: Workspaces,
+  transfer: typeof Transfer.Type,
+  name: string,
+): Workspaces => {
   const [source, ...others] = inRecentOrder(spaces);
-  const target = others.find((entry) => entry.name === name);
-  const set: Tabs = target
-    ? Workspace.copyGroup(target.set, group)
-    : { groups: [group], active: group.id, next: source.set.next };
-  if (set === target?.set) {
+  const groups = tabsToMove(source.set, transfer);
+  if (!Arr.isReadonlyArrayNonEmpty(groups)) {
     return spaces;
   }
-  const remaining =
-    source.set.groups.length === 1 ? Workspace.open(source.set, paneOf(null)) : source.set;
+  const target = others.find((entry) => entry.name === name);
+  const selected = groups.find((g) => g.id === source.set.active) ?? groups[0];
+  let set: Tabs = { groups, active: selected.id, next: source.set.next };
+  if (target) {
+    set = target.set;
+    let active = set.active;
+    for (const group of groups) {
+      const next = Workspace.copyGroup(set, group);
+      if (next === set) {
+        return spaces;
+      }
+      if (group === selected) {
+        active = next.active;
+      }
+      set = next;
+    }
+    set = Workspace.select(set, active);
+  }
   return {
     name,
     set,
     recent: target?.recent ?? [],
     others: [
-      { ...source, set: Workspace.closeGroup(remaining, group.id) },
+      { ...source, set: removeTabs(source.set, groups) },
       ...others.filter((entry) => entry !== target),
     ],
   };
+};
+
+const removeTabs = (set: Tabs, groups: readonly Workspace.Group<SitePane>[]) => {
+  let remaining = set;
+  for (const group of groups) {
+    if (remaining.groups.length === 1) {
+      remaining = Workspace.open(remaining, paneOf(null));
+    }
+    remaining = Workspace.closeGroup(remaining, group.id);
+  }
+  return remaining;
+};
+
+export const closeCollection = ({ set, recent }: Layout, name: string): Layout => {
+  const members = set.groups.filter((g) => g.collection?.name === name);
+  const [group, ...rest] = members;
+  if (!group) {
+    return { set, recent };
+  }
+  const next = removeTabs(set, members);
+  const entry = {
+    group,
+    order: set.groups.map((g) => g.id),
+    batch: {
+      rest,
+      active: members.find((g) => g.id === set.active)?.id ?? group.id,
+      placeholder: members.length === set.groups.length ? next.active : undefined,
+    },
+  };
+  return { set: next, recent: [entry, ...recent].slice(0, maxPanes) };
+};
+
+// An untouched Overview left by closing the last group costs no slot, even at the pane limit.
+const replacesOverview = (set: Tabs, entry: typeof Closed.Type) => {
+  const [only] = set.groups;
+  return (
+    set.groups.length === 1 &&
+    entry.batch?.placeholder === only.id &&
+    !only.name &&
+    !only.pinned &&
+    !only.collection &&
+    !Workspace.isSplit(only) &&
+    only.columns[0][0].section === null
+  );
+};
+
+export const panesNeeded = (set: Tabs, entry: typeof Closed.Type) =>
+  closedTabs(entry).flatMap(Workspace.panesOf).length - Number(replacesOverview(set, entry));
+
+export const reopenClosed = (set: Tabs, entry: typeof Closed.Type): Tabs => {
+  if (!entry.batch) {
+    return Workspace.reopenGroup(set, entry);
+  }
+  if (replacesOverview(set, entry)) {
+    return { ...set, groups: [entry.group, ...entry.batch.rest], active: entry.batch.active };
+  }
+  let next = set;
+  for (const group of closedTabs(entry)) {
+    const restored = Workspace.reopenGroup(next, { group, order: entry.order });
+    if (restored === next) {
+      return set;
+    }
+    next = restored;
+  }
+  return Workspace.select(next, entry.batch.active);
 };
 
 export const afterClose = ({ set, recent }: Layout, next: Tabs): Layout => {

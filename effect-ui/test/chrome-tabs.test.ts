@@ -15,10 +15,15 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
+const Target = Schema.Struct({
+  group: Schema.String,
+  fromKeyboard: Schema.Boolean,
+  whole: Schema.optional(Schema.Boolean),
+});
 const Message = UiSchema.TaggedEnum({
   Selected: { id: Schema.String },
   List: { open: Schema.Boolean },
-  Menu: { group: Schema.String, fromKeyboard: Schema.Boolean },
+  Menu: Target.fields,
   Closed: {},
   Rename: {},
   Typed: { draft: Schema.String },
@@ -28,11 +33,11 @@ const Message = UiSchema.TaggedEnum({
 });
 const Shell = Html.component({
   name: "Shell",
-  props: Schema.Struct({ editable: Schema.Boolean }),
+  props: Schema.Struct({ editable: Schema.Boolean, folded: Schema.optionalKey(Schema.Boolean) }),
   model: Schema.Struct({
     active: Schema.String,
     open: Schema.Boolean,
-    target: Schema.NullOr(Schema.Struct({ group: Schema.String, fromKeyboard: Schema.Boolean })),
+    target: Schema.NullOr(Target),
     name: Schema.String,
     draft: Schema.NullOr(Schema.String),
   }),
@@ -65,6 +70,9 @@ const Shell = Html.component({
         {
           id: "b",
           focus: "3",
+          collection: h.props.folded
+            ? { name: "Diseño", label: "Abrir Diseño", collapsed: true, onToggle: Message.Closed() }
+            : undefined,
           pages: [
             { id: "2", label: "Dos" },
             { id: "3", label: "Tres" },
@@ -131,6 +139,7 @@ const Shell = Html.component({
         ],
         showKeys: false,
         onOpen: (group, fromKeyboard) => Message.Menu({ group, fromKeyboard }),
+        onOpenCollection: (group) => Message.Menu({ group, whole: true, fromKeyboard: false }),
         onClose: Message.Closed(),
       },
       rename: {
@@ -213,6 +222,22 @@ it("opens the menu with either keyboard command, cancels with Escape and saves w
             .toHaveAttribute("title", "Casa\nUno");
           yield* play.keydown(Locator.attr("title", "Dos · Tres"), "ContextMenu");
           yield* play.expect(HtmlLocator.role("menu", { name: "Dos · Tres" })).toExist();
+        }).pipe(Effect.provide(TestHost.layer())),
+      ),
+    ),
+  ).resolves.toBeUndefined());
+
+it("opens a folded group's menu without selecting its hidden tab", () =>
+  expect(
+    Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const play = yield* HtmlPlay.make(Shell, { editable: true, folded: true });
+          const group = HtmlLocator.role("button", { name: "Abrir Diseño" });
+          yield* play.keydown(group, "F10", { shift: true });
+          yield* play.expect(HtmlLocator.role("menu", { name: "Diseño" })).toExist();
+          yield* play.expect(group).toHaveAttribute("aria-expanded", "false");
+          yield* play.expect(home).toHaveAttribute("aria-selected", "true");
         }).pipe(Effect.provide(TestHost.layer())),
       ),
     ),

@@ -141,6 +141,35 @@ describe("workspace", () => {
     expect(W.activePane(outside)).toBe(W.activePane(set));
   });
 
+  it("moves a folded run past a neighboring run without joining it or crossing pins", () => {
+    const second = W.open(split, document("second"));
+    const pair = W.setCollection(
+      W.setCollection(second, split.active, "Work"),
+      second.active,
+      "Work",
+    );
+    const folded = W.updateCollection(pair, "Work", {
+      name: "Work",
+      collapsed: true,
+      color: "sky",
+    });
+    const third = W.open(folded, document("third"));
+    const fourth = W.open(third, document("fourth"));
+    const other = W.setCollection(
+      W.setCollection(fourth, third.active, "Read"),
+      fourth.active,
+      "Read",
+    );
+    const pin = W.open(other, document("pin"));
+    const set = W.select(W.setPinned(pin, pin.active, true), split.active);
+    const moved = W.placeCollection(set, "Work", { beside: third.active, after: true });
+    expect(moved.groups).toEqual([set.groups[0], ...set.groups.slice(3), ...folded.groups]);
+    expect(W.activePane(moved)).toBe(W.activePane(split));
+    expect(W.placeCollection(moved, "Work", { beside: second.active, after: false })).toBe(moved);
+    expect(W.placeCollection(moved, "Work", { beside: fourth.active, after: false })).toEqual(set);
+    expect(W.placeCollection(moved, "Work", { beside: pin.active, after: false })).toEqual(set);
+  });
+
   it("uses the destination group's color and fold state on transfer and reopen", () => {
     const foreign = W.activeGroup(W.setCollection(split, split.active, "Review", "sky"));
     expect(W.activeGroup(W.copyGroup(initial, foreign)).collection?.color).toBe("sky");

@@ -1,4 +1,6 @@
 import Add01Icon from "@hugeicons/core-free-icons/Add01Icon";
+import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
+import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon";
 import ArrowRightFromLineIcon from "@hugeicons/core-free-icons/ArrowRightFromLineIcon";
 import BrowserIcon from "@hugeicons/core-free-icons/BrowserIcon";
 import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon";
@@ -27,6 +29,7 @@ import {
   StripTab,
   TabListPick,
   TabListSearch,
+  collectionMenuAnchor,
   tabMenuAnchor,
 } from "@jfalava/ui-effect-ui/chrome-tabs";
 import { Segmented } from "@jfalava/ui-effect-ui/folio";
@@ -43,7 +46,8 @@ import {
   ThemeModeSegments,
   themeModeLabels,
 } from "@jfalava/ui-effect-ui/menu";
-import { Omnibar } from "@jfalava/ui-effect-ui/omnibar";
+import { matchesQuery, Omnibar } from "@jfalava/ui-effect-ui/omnibar";
+import type { Result } from "@jfalava/ui-effect-ui/omnibar";
 import { CommandPalette } from "@jfalava/ui-effect-ui/palette";
 import {
   ThemeMode,
@@ -98,10 +102,15 @@ import {
 } from "./sections.ts";
 import {
   afterClose,
+  closeCollection,
+  closedTabs,
   decodeWorkspaces,
   inRecentOrder,
   paneOf,
+  panesNeeded,
+  reopenClosed,
   StorageMode,
+  Transfer,
   workspaceKey,
   Workspaces,
 } from "./workspace.ts";
@@ -134,11 +143,13 @@ type SettingsSection = typeof SettingsSection.Type;
 const dragTypes = {
   tab: "application/x-branding-pane",
   group: "application/x-branding-tab",
+  collection: "application/x-branding-collection",
   section: "application/x-branding-section",
 } as const;
 const Dragging = Schema.Struct({
   tab: Schema.NullOr(Schema.String),
   group: Schema.NullOr(Schema.String),
+  whole: Schema.optional(Schema.Boolean),
   section: Schema.NullOr(Schema.String),
 });
 type Dragging = typeof Dragging.Type;
@@ -155,6 +166,8 @@ export const AppMessage = UiSchema.TaggedEnum({
   ChangedSystemTheme: {},
   RequestedOpenPalette: {},
   RequestedClosePalette: {},
+  SearchedHeader: { query: Schema.String },
+  SearchedPalette: { query: Schema.String },
   RequestedOpenSettings: {},
   RequestedCloseSettings: {},
   SelectedSettings: { section: SettingsSection },
@@ -178,7 +191,13 @@ export const AppMessage = UiSchema.TaggedEnum({
   ClickedUnsplit: { group: Schema.String },
   ClickedDuplicate: { group: Schema.String },
   ClickedPin: { group: Schema.String, pinned: Schema.Boolean },
-  OpenedGrouping: { group: Schema.String, edit: Schema.Boolean },
+  OpenedGrouping: {
+    group: Schema.String,
+    edit: Schema.Boolean,
+    whole: Schema.optional(Schema.Boolean),
+  },
+  ClosedCollection: { name: Schema.String },
+  AddedToCollection: { name: Schema.String },
   TypedCollection: { draft: Schema.String },
   PickedCollectionColor: { color: Workspace.CollectionColor },
   ClosedGrouping: {},
@@ -187,9 +206,14 @@ export const AppMessage = UiSchema.TaggedEnum({
     name: Schema.String,
     next: Schema.NullOr(Workspace.Collection),
   },
-  ClickedMoveTab: { group: Schema.String },
+  PlacedCollection: {
+    name: Schema.String,
+    beside: Schema.NullOr(Schema.String),
+    after: Schema.Boolean,
+  },
+  ClickedMoveTab: Transfer.fields,
   CanceledMoveTab: {},
-  OpenedTabMenu: { group: Schema.String, fromKeyboard: Schema.Boolean },
+  OpenedTabMenu: { ...Transfer.fields, fromKeyboard: Schema.Boolean },
   ClosedTabMenu: {},
   ClickedRename: { group: Schema.String, label: Schema.String },
   TypedName: { text: Schema.String },
@@ -235,6 +259,8 @@ const AppModel = Schema.Struct({
   isRailSettling: Schema.Boolean,
   isDrawerOpen: Schema.Boolean,
   isPaletteOpen: Schema.Boolean,
+  headerQuery: Schema.String,
+  paletteQuery: Schema.String,
   /** The Sidebar footer's Appearance menu. */
   isMenuOpen: Schema.Boolean,
   settings: Schema.NullOr(SettingsSection),
@@ -248,16 +274,16 @@ const AppModel = Schema.Struct({
   paneHint: Schema.NullOr(PaneHint),
   stripHint: Schema.NullOr(Schema.Struct({ group: Schema.String, after: Schema.Boolean })),
   resizing: Schema.NullOr(Resizing),
-  tabMenu: Schema.NullOr(Schema.Struct({ group: Schema.String, fromKeyboard: Schema.Boolean })),
+  tabMenu: Schema.NullOr(Schema.Struct({ ...Transfer.fields, fromKeyboard: Schema.Boolean })),
   grouping: Schema.NullOr(
     Schema.Struct({
-      group: Schema.String,
+      ...Transfer.fields,
       editing: Schema.NullOr(Schema.String),
       draft: Schema.String,
       color: Workspace.CollectionColor,
     }),
   ),
-  movingTab: Schema.NullOr(Schema.String),
+  movingTab: Schema.NullOr(Transfer),
   renaming: Schema.NullOr(
     Schema.Struct({ group: Schema.String, label: Schema.String, draft: Schema.String }),
   ),
@@ -354,15 +380,16 @@ const labelOfGroup = (group: Workspace.Group<SitePane>) =>
     .join(" · ");
 
 const listedTabs = (set: Tabs, query: string, recent: AppModel["recent"] = []) => {
-  const groups = [...set.groups, ...recent.map((entry) => entry.group)];
   const term = query.trim().toLowerCase();
-  return term === ""
-    ? groups
-    : groups.filter((group) =>
-        `${group.collection?.name ?? ""} ${group.name ?? ""} ${labelOfGroup(group)}`
-          .toLowerCase()
-          .includes(term),
-      );
+  const match = (group: Workspace.Group<SitePane>) =>
+    !term ||
+    `${group.collection?.name ?? ""} ${group.name ?? ""} ${labelOfGroup(group)}`
+      .toLowerCase()
+      .includes(term);
+  return [
+    ...set.groups.filter(match),
+    ...recent.filter((entry) => closedTabs(entry).some(match)).map((entry) => entry.group),
+  ];
 };
 
 /**
@@ -502,17 +529,73 @@ const sidebarView = (h: Html.H<AppMessage>, model: AppModel) => {
   });
 };
 
-const search = (h: Html.H<AppMessage>) =>
+// Tab ids are only unique inside a workspace. Resolve against the current layouts on pick.
+const workspaceHref = (name: string, tab?: string) => `workspace:${JSON.stringify([name, tab])}`;
+
+const searchProps = (model: AppModel, query: string) => {
+  const spaces = model.others.map(({ name, set }): Result => {
+    const href = workspaceHref(name);
+    const count = set.groups.length;
+    return {
+      key: href,
+      href,
+      kind: "action",
+      title: name,
+      meta: `${count} ${count === 1 ? "tab" : "tabs"}`,
+      thumb: null,
+      pills: [],
+    };
+  });
+  const tabs: Result[] = [];
+  if (query) {
+    for (const { name, set } of inRecentOrder(model)) {
+      for (const group of set.groups) {
+        const panes = labelOfGroup(group);
+        const title = group.name ?? panes;
+        const collection = group.collection?.name ?? "";
+        if (matchesQuery(query, name, title, collection, panes)) {
+          const href = workspaceHref(name, group.id);
+          tabs.push({
+            key: href,
+            href,
+            title,
+            kind: "record",
+            thumb: null,
+            meta: collection || (group.name ? panes : ""),
+            pills: [{ text: name, tone: "plain" }],
+          });
+        }
+      }
+    }
+  }
+  return {
+    index: searchIndex,
+    searching: false,
+    live: true,
+    suggestions: [
+      { label: "Switch workspace", items: spaces.slice(0, 4) },
+      { label: "Actions", items: searchIndex.filter((item) => item.kind === "action") },
+    ],
+    results: [
+      {
+        source: "workspaces",
+        label: "Switch workspace",
+        query,
+        items: spaces.filter(({ title }) => matchesQuery(query, title)),
+      },
+      { source: "tabs", label: "Open tabs", query, items: tabs },
+    ],
+  };
+};
+
+const search = (h: Html.H<AppMessage>, model: AppModel) =>
   Omnibar(h, {
     key: "site-search",
     props: {
       id: "site-search",
-      placeholder: "Search sections and actions",
+      placeholder: model.space.phone ? "Search" : "Search tabs, workspaces and sections",
       page: null,
-      index: searchIndex,
-      results: [],
-      searching: false,
-      records: false,
+      ...searchProps(model, model.headerQuery),
       big: false,
     },
     onEmit: {
@@ -521,7 +604,7 @@ const search = (h: Html.H<AppMessage>) =>
       PickedCondition: () => undefined,
       RemovedFilter: () => undefined,
       Navigated: (navigation) => AppMessage.Navigated(navigation),
-      SearchedRecords: () => undefined,
+      SearchedRecords: ({ query }) => AppMessage.SearchedHeader({ query }),
       SearchedAll: () => undefined,
     },
   });
@@ -532,17 +615,15 @@ const palette = (h: Html.H<AppMessage>, model: AppModel) =>
     props: {
       id: "palette",
       open: model.isPaletteOpen,
-      placeholder: "Go to a section or run a command",
-      index: searchIndex,
-      results: [],
-      searching: false,
-      records: false,
+      placeholder: "Find a tab, workspace, section or action",
+      ...searchProps(model, model.paletteQuery),
+      labels: { newTabHint: "{keys} opens a section in a new tab" },
     },
     onEmit: {
       RequestedOpen: () => AppMessage.RequestedOpenPalette(),
       RequestedClose: () => AppMessage.RequestedClosePalette(),
       Navigated: (navigation) => AppMessage.Navigated(navigation),
-      SearchedRecords: () => undefined,
+      SearchedRecords: ({ query }) => AppMessage.SearchedPalette({ query }),
       SearchedAll: () => undefined,
     },
   });
@@ -692,7 +773,7 @@ const sectionView = (
         open,
         title: "Tabs and panes",
         description:
-          "Use the workspace name beside search to switch layouts or create one from your open tabs. Right-click a tab or press Shift+F10 to rename, duplicate or split it. On a phone, hold a tab for its menu. Open All tabs to search open and recently closed tabs. Drag a sidebar link to the tab strip to open a tab, or to a pane edge to split it. Drag a pane by its title to move it. Drag the divider to resize, or double-click to balance the panes.",
+          "Use the workspace name beside search to switch layouts or create one. Right-click a tab or group, press Shift+F10, or hold it on a phone for its menu. Drag a group to reorder it or drop it on a workspace. All tabs searches open and recently closed tabs and restores a closed group in one go. Drag a sidebar link to the strip to open a tab, or to a pane edge to split it. Drag a pane by its title to move it. Drag the divider to resize, or double-click to balance the panes.",
         content: [
           specimen(
             h,
@@ -723,7 +804,7 @@ const sectionView = (
         open,
         title: "Omnibar and CommandPalette",
         description:
-          "The header's Omnibar searches this page's sections and actions; / focuses it. The palette is the same bar in a dialog, on ⌘K (Ctrl+K elsewhere), where ⌘Enter opens a section in a new tab. Below, an Omnibar searches a page of its own: a scope chip, stack: conditions typed or picked from + Filter, and removable chips.",
+          "Search all workspaces, open tabs, sections and actions in the header or press ⌘K (Ctrl+K elsewhere) for the palette. Combine a workspace or group name with a pane title to find a tab. ⌘Enter opens a section in a new tab. Below, an Omnibar searches a page of its own: a scope chip, stack: conditions typed or picked from + Filter, and removable chips.",
         content: [
           specimen(
             h,
@@ -809,6 +890,7 @@ const sectionView = (
             (
               [
                 ["Mod+K", "Open the palette"],
+                [Hotkeys.commandChord("J"), "Return to the previous workspace"],
                 [RAIL_SHORTCUT, "Collapse or expand the sidebar"],
                 ["/", "Search this page"],
               ] as const
@@ -901,7 +983,7 @@ const groupingView = (h: Html.H<AppMessage>, { set, grouping }: AppModel) => {
     key: "tab-groups",
     props: {
       open: Boolean(tab),
-      anchor: tab && tabMenuAnchor(tab.id),
+      anchor: tab && (grouping?.whole ? collectionMenuAnchor(tab.id) : tabMenuAnchor(tab.id)),
       side: "bottom",
       align: "start",
       sideOffset: 5,
@@ -988,7 +1070,8 @@ const groupingView = (h: Html.H<AppMessage>, { set, grouping }: AppModel) => {
                           .attr("role", "alert")
                           .children("That group already exists."),
                     ),
-                  names.size > 0 &&
+                  !grouping?.whole &&
+                    names.size > 0 &&
                     h.div.class("ui-tab-list-items").children(
                       h.p
                         .class("ui-tab-list-recent")
@@ -1015,21 +1098,35 @@ const groupingView = (h: Html.H<AppMessage>, { set, grouping }: AppModel) => {
                         }),
                       ),
                     ),
-                  editing && tab && h.div.class("ui-menu-separator shrink-0"),
-                  editing &&
+                  !grouping?.whole && editing && tab && h.div.class("ui-menu-separator shrink-0"),
+                  !grouping?.whole &&
+                    editing &&
+                    tab &&
+                    h.button
+                      .class("workspace-new")
+                      .attr("type", "button")
+                      .on("click", AppMessage.ClickedMoveTab({ group: tab.id, whole: true }))
+                      .children(
+                        Icon(h, FolderMoveToIcon, "ui-icon-sm"),
+                        "Move group to workspace…",
+                      ),
+                  !grouping?.whole &&
+                    editing &&
                     tab &&
                     h.button
                       .class("workspace-new")
                       .attr("type", "button")
                       .on("click", AppMessage.OpenedGrouping({ group: tab.id, edit: false }))
                       .children(Icon(h, Add01Icon, "ui-icon-sm"), "Move to new group…"),
-                  editing &&
+                  !grouping?.whole &&
+                    editing &&
                     h.button
                       .class("workspace-new")
                       .attr("type", "button")
                       .on("click", join(null))
                       .children(Icon(h, Unlink02Icon, "ui-icon-sm"), "Remove tab from group"),
-                  editing &&
+                  !grouping?.whole &&
+                    editing &&
                     h.button
                       .class("workspace-new")
                       .attr("type", "button")
@@ -1129,112 +1226,163 @@ const tabsView = (h: Html.H<AppMessage>, model: AppModel) => {
   const latest = model.recent[0];
   const free = Workspace.defaults.maxPanes - Workspace.paneCount(set);
   const pick = (group: string) => AppMessage.PickedFromTabList({ group });
+  const collection = model.tabMenu?.whole && menuGroup?.collection;
   const tabMenu =
     menuGroup === undefined
       ? []
-      : [
-          {
-            value: "rename",
-            label: "Rename",
-            icon: PencilEdit01Icon,
-            disabled: false,
-            message: AppMessage.ClickedRename({
-              group: menuGroup.id,
-              label: labelOfGroup(menuGroup),
-            }),
-          },
-          {
-            value: "duplicate",
-            label: "Duplicate",
-            icon: Copy01Icon,
-            disabled: Workspace.duplicate(set, menuGroup.id) === set,
-            message: AppMessage.ClickedDuplicate({ group: menuGroup.id }),
-          },
-          {
-            value: "pin",
-            label: menuGroup.pinned ? "Unpin tab" : "Pin tab",
-            icon: menuGroup.pinned ? PinOffIcon : PinIcon,
-            disabled: false,
-            message: AppMessage.ClickedPin({ group: menuGroup.id, pinned: !menuGroup.pinned }),
-          },
-          ...(menuGroup.pinned
-            ? []
-            : [
-                {
-                  value: "group",
-                  label: menuGroup.collection ? "Edit group…" : "Add to group…",
-                  icon: Layers01Icon,
-                  disabled: false,
-                  message: AppMessage.OpenedGrouping({
-                    group: menuGroup.id,
-                    edit: Boolean(menuGroup.collection),
-                  }),
-                },
-              ]),
-          {
-            value: "move",
-            label: "Move to workspace…",
-            icon: FolderMoveToIcon,
-            disabled: false,
-            message: AppMessage.ClickedMoveTab({ group: menuGroup.id }),
-          },
-          ...(space.phone
-            ? []
-            : (["right", "bottom"] as const).map((side) => ({
-                value: `split-${side}`,
-                label: side === "right" ? "Split right" : "Split below",
-                icon: side === "right" ? Layout2ColumnIcon : Layout2RowIcon,
-                separatorBefore: side === "right",
-                disabled: typeof splitOf(set, space, menuGroup.focus, side) === "string",
-                message: AppMessage.ClickedSplit({ pane: menuGroup.focus, side }),
-              }))),
-          ...(Workspace.isSplit(menuGroup)
-            ? [
-                {
-                  value: "unsplit",
-                  label: "Separate into tabs",
-                  icon: Unlink02Icon,
-                  separatorBefore: space.phone,
-                  disabled: false,
-                  message: AppMessage.ClickedUnsplit({ group: menuGroup.id }),
-                },
-              ]
-            : []),
-          {
-            value: "close",
-            label: `${closeTitle} tab`,
-            icon: closeIcon,
-            disabled: false,
-            separatorBefore: true,
-            message: closeOf(menuGroup),
-          },
-          {
-            value: "close-others",
-            label: "Close others",
-            icon: Layers01Icon,
-            disabled: Workspace.closeGroup(set, menuGroup.id, "others") === set,
-            message: AppMessage.ClickedCloseGroup({ group: menuGroup.id, scope: "others" }),
-          },
-          {
-            value: "close-right",
-            label: "Close to right",
-            icon: ArrowRightFromLineIcon,
-            disabled: Workspace.closeGroup(set, menuGroup.id, "right") === set,
-            message: AppMessage.ClickedCloseGroup({ group: menuGroup.id, scope: "right" }),
-          },
-          ...(latest
-            ? [
-                {
-                  value: "reopen",
-                  label: "Reopen closed tab",
-                  icon: HistoryIcon,
-                  disabled: Workspace.panesOf(latest.group).length > free,
-                  separatorBefore: true,
-                  message: pick(latest.group.id),
-                },
-              ]
-            : []),
-        ];
+      : collection
+        ? [
+            {
+              value: "edit",
+              label: "Name and color…",
+              icon: PaintBoardIcon,
+              disabled: false,
+              message: AppMessage.OpenedGrouping({ group: menuGroup.id, edit: true, whole: true }),
+            },
+            {
+              value: "fold",
+              label: collection.collapsed ? "Expand group" : "Collapse group",
+              icon: collection.collapsed ? ArrowRight01Icon : ArrowDown01Icon,
+              disabled: false,
+              message: AppMessage.ChangedCollection({
+                name: collection.name,
+                next: { ...collection, collapsed: !collection.collapsed },
+              }),
+            },
+            {
+              value: "add",
+              label: "New tab in group",
+              icon: Add01Icon,
+              separatorBefore: true,
+              disabled: free <= 0,
+              message: AppMessage.AddedToCollection({ name: collection.name }),
+            },
+            {
+              value: "move",
+              label: "Move to workspace…",
+              icon: FolderMoveToIcon,
+              disabled: false,
+              message: AppMessage.ClickedMoveTab({ group: menuGroup.id, whole: true }),
+            },
+            {
+              value: "dissolve",
+              label: "Dissolve group",
+              icon: Unlink02Icon,
+              separatorBefore: true,
+              disabled: false,
+              message: AppMessage.ChangedCollection({ name: collection.name, next: null }),
+            },
+            {
+              value: "close",
+              label: "Close group",
+              icon: Cancel01Icon,
+              disabled: false,
+              message: AppMessage.ClosedCollection({ name: collection.name }),
+            },
+          ]
+        : [
+            {
+              value: "rename",
+              label: "Rename",
+              icon: PencilEdit01Icon,
+              disabled: false,
+              message: AppMessage.ClickedRename({
+                group: menuGroup.id,
+                label: labelOfGroup(menuGroup),
+              }),
+            },
+            {
+              value: "duplicate",
+              label: "Duplicate",
+              icon: Copy01Icon,
+              disabled: Workspace.duplicate(set, menuGroup.id) === set,
+              message: AppMessage.ClickedDuplicate({ group: menuGroup.id }),
+            },
+            {
+              value: "pin",
+              label: menuGroup.pinned ? "Unpin tab" : "Pin tab",
+              icon: menuGroup.pinned ? PinOffIcon : PinIcon,
+              disabled: false,
+              message: AppMessage.ClickedPin({ group: menuGroup.id, pinned: !menuGroup.pinned }),
+            },
+            ...(menuGroup.pinned
+              ? []
+              : [
+                  {
+                    value: "group",
+                    label: menuGroup.collection ? "Edit group…" : "Add to group…",
+                    icon: Layers01Icon,
+                    disabled: false,
+                    message: AppMessage.OpenedGrouping({
+                      group: menuGroup.id,
+                      edit: Boolean(menuGroup.collection),
+                    }),
+                  },
+                ]),
+            {
+              value: "move",
+              label: "Move to workspace…",
+              icon: FolderMoveToIcon,
+              disabled: false,
+              message: AppMessage.ClickedMoveTab({ group: menuGroup.id }),
+            },
+            ...(space.phone
+              ? []
+              : (["right", "bottom"] as const).map((side) => ({
+                  value: `split-${side}`,
+                  label: side === "right" ? "Split right" : "Split below",
+                  icon: side === "right" ? Layout2ColumnIcon : Layout2RowIcon,
+                  separatorBefore: side === "right",
+                  disabled: typeof splitOf(set, space, menuGroup.focus, side) === "string",
+                  message: AppMessage.ClickedSplit({ pane: menuGroup.focus, side }),
+                }))),
+            ...(Workspace.isSplit(menuGroup)
+              ? [
+                  {
+                    value: "unsplit",
+                    label: "Separate into tabs",
+                    icon: Unlink02Icon,
+                    separatorBefore: space.phone,
+                    disabled: false,
+                    message: AppMessage.ClickedUnsplit({ group: menuGroup.id }),
+                  },
+                ]
+              : []),
+            {
+              value: "close",
+              label: `${closeTitle} tab`,
+              icon: closeIcon,
+              disabled: false,
+              separatorBefore: true,
+              message: closeOf(menuGroup),
+            },
+            {
+              value: "close-others",
+              label: "Close others",
+              icon: Layers01Icon,
+              disabled: Workspace.closeGroup(set, menuGroup.id, "others") === set,
+              message: AppMessage.ClickedCloseGroup({ group: menuGroup.id, scope: "others" }),
+            },
+            {
+              value: "close-right",
+              label: "Close to right",
+              icon: ArrowRightFromLineIcon,
+              disabled: Workspace.closeGroup(set, menuGroup.id, "right") === set,
+              message: AppMessage.ClickedCloseGroup({ group: menuGroup.id, scope: "right" }),
+            },
+            ...(latest
+              ? [
+                  {
+                    value: "reopen",
+                    label: latest.batch ? "Reopen closed group" : "Reopen closed tab",
+                    icon: HistoryIcon,
+                    disabled: panesNeeded(set, latest) > free,
+                    separatorBefore: true,
+                    message: pick(latest.group.id),
+                  },
+                ]
+              : []),
+          ];
   const allTabs = `All tabs (${set.groups.length})`;
   const tabInfo = (group: Workspace.Group<SitePane>) => ({
     id: group.id,
@@ -1302,6 +1450,8 @@ const tabsView = (h: Html.H<AppMessage>, model: AppModel) => {
       items: tabMenu,
       showKeys: false,
       onOpen: (group, fromKeyboard) => AppMessage.OpenedTabMenu({ group, fromKeyboard }),
+      onOpenCollection: (group) =>
+        AppMessage.OpenedTabMenu({ group, whole: true, fromKeyboard: false }),
       onClose: AppMessage.ClosedTabMenu(),
     },
     rename: {
@@ -1315,6 +1465,13 @@ const tabsView = (h: Html.H<AppMessage>, model: AppModel) => {
     drag: {
       types: dragTypes,
       dragging,
+      collection: {
+        type: dragTypes.collection,
+        description: "Drag the group to reorder or move to a workspace. Alt+Shift+←/→ to reorder.",
+        onStart: (group) =>
+          AppMessage.StartedDrag({ dragging: { group, whole: true, tab: null, section: null } }),
+        onPlace: (name, beside, after) => AppMessage.PlacedCollection({ name, beside, after }),
+      },
       sectionDrop: typeof dragging?.section === "string" && !space.phone,
       hint: boundary ? { group: boundary.id, after: true } : hint,
       onStart: (group, tab) => AppMessage.StartedDrag({ dragging: { group, tab, section: null } }),
@@ -1339,11 +1496,18 @@ const tabsView = (h: Html.H<AppMessage>, model: AppModel) => {
         entries:
           model.tabQuery === null
             ? []
-            : model.recent.map(({ group }) => {
-                const info = tabInfo(group);
-                const needed = info.pages.length - free;
+            : model.recent.map((entry) => {
+                const { group, batch } = entry;
+                const members = closedTabs(entry);
+                const needed = panesNeeded(set, entry) - free;
                 return {
-                  ...info,
+                  ...tabInfo(group),
+                  ...(batch && {
+                    name: `${group.collection?.name} · ${members.length} ${members.length === 1 ? "tab" : "tabs"}`,
+                    detail: members.map((g) => g.name ?? labelOfGroup(g)).join(" · "),
+                    mark: Icon(h, Layers01Icon, "ui-icon-sm"),
+                    pages: [],
+                  }),
                   unavailable:
                     needed > 0
                       ? `Close ${needed} ${needed === 1 ? "pane" : "panes"} to reopen`
@@ -1407,8 +1571,10 @@ const update = AppDef.update({
   PickedTheme: ($, { mode }) => $.evolve({ theme: mode }).run(SaveTheme.make({ mode })),
   ChangedSystemTheme: ($) =>
     $.model.theme === "system" ? $.run(RepaintSystemTheme.make({})) : $.model,
-  RequestedOpenPalette: ($) => $.evolve({ isPaletteOpen: true }),
+  RequestedOpenPalette: ($) => $.evolve({ isPaletteOpen: true, paletteQuery: "" }),
   RequestedClosePalette: ($) => $.evolve({ isPaletteOpen: false }),
+  SearchedHeader: ($, { query }) => $.evolve({ headerQuery: query }),
+  SearchedPalette: ($, { query }) => $.evolve({ paletteQuery: query }),
   RequestedOpenSettings: ($) => $.evolve({ settings: $.model.settings ?? "appearance" }),
   RequestedCloseSettings: ($) => $.evolve({ settings: null }),
   SelectedSettings: ($, { section: picked }) => $.evolve({ settings: picked }),
@@ -1473,6 +1639,35 @@ const update = AppDef.update({
   // section in the focused pane, or in a new tab when asked.
   Navigated: ($, { href, isNewTab }) => {
     const closed = $.evolve({ isPaletteOpen: false, isDrawerOpen: false });
+    if (href.startsWith("workspace:")) {
+      const all = inRecentOrder($.model);
+      const target =
+        href === "workspace:previous"
+          ? all[1]
+          : all.find(
+              ({ name, set }) =>
+                workspaceHref(name) === href ||
+                set.groups.some((tab) => workspaceHref(name, tab.id) === href),
+            );
+      if (!target || $.model.settings || $.model.dragging) {
+        return $.model;
+      }
+      const tab = target.set.groups.find(({ id }) => workspaceHref(target.name, id) === href);
+      const set = tab ? Workspace.select(target.set, tab.id) : target.set;
+      const switching = target.name !== $.model.name;
+      return closed
+        .evolve({
+          ...idleTabs,
+          ...target,
+          set,
+          others: switching ? all.filter((entry) => entry !== target) : $.model.others,
+          workspaceRevision: $.model.workspaceRevision + Number(switching),
+        })
+        .run(
+          ...follow($.model.set, set),
+          HtmlCommand.focus(StripTab.at(set.active), () => Component.noop),
+        );
+    }
     if (href === actions.theme) {
       const mode = nextThemeMode($.model.theme);
       return closed.evolve({ theme: mode }).run(SaveTheme.make({ mode }));
@@ -1597,7 +1792,25 @@ const update = AppDef.update({
       ? next
       : next.run(HtmlCommand.focus(TabListPick.at(group), () => Component.noop));
   },
-  OpenedGrouping: ($, { group, edit }) => {
+  ClosedCollection: ($, { name }) => {
+    const layout = closeCollection($.model, name);
+    return $.evolve({ ...layout, tabMenu: null }).run(
+      ...follow($.model.set, layout.set),
+      HtmlCommand.focus(StripTab.at(layout.set.active), () => Component.noop),
+    );
+  },
+  AddedToCollection: ($, { name }) => {
+    const opened = openTab($.model.set, null);
+    if (opened === $.model.set) {
+      return $.model;
+    }
+    const set = Workspace.setCollection(opened, opened.active, name);
+    return $.evolve({ set, tabMenu: null }).run(
+      ...follow($.model.set, set),
+      HtmlCommand.focus(StripTab.at(set.active), () => Component.noop),
+    );
+  },
+  OpenedGrouping: ($, { group, edit, whole }) => {
     const { groups } = $.model.set;
     const current = edit ? groups.find((entry) => entry.id === group)?.collection : undefined;
     const used = new Set(
@@ -1608,7 +1821,7 @@ const update = AppDef.update({
       : (Workspace.CollectionColor.literals.find((value) => !used.has(value)) ?? "plum");
     const opened = $.evolve({
       tabMenu: null,
-      grouping: { group, editing: current?.name ?? null, draft: current?.name ?? "", color },
+      grouping: { group, whole, editing: current?.name ?? null, draft: current?.name ?? "", color },
     });
     return $.model.grouping
       ? opened.run(
@@ -1646,7 +1859,7 @@ const update = AppDef.update({
       grouping: null,
       set: updated,
       recent: recent.map((entry) =>
-        entry.group.collection?.name === name
+        !entry.batch && entry.group.collection?.name === name
           ? { ...entry, group: { ...entry.group, collection } }
           : entry,
       ),
@@ -1655,7 +1868,13 @@ const update = AppDef.update({
       ? changed.run(HtmlCommand.focus(StripTab.at(set.active), () => Component.noop))
       : changed;
   },
-  ClickedMoveTab: ($, { group }) => $.evolve({ ...dragEnded, movingTab: group, tabMenu: null }),
+  PlacedCollection: ($, { name, beside, after }) =>
+    $.evolve({
+      ...dragEnded,
+      set: Workspace.placeCollection($.model.set, name, { beside, after }),
+    }),
+  ClickedMoveTab: ($, { group, whole }) =>
+    $.evolve({ ...dragEnded, movingTab: { group, whole }, grouping: null, tabMenu: null }),
   CanceledMoveTab: ($) =>
     $.evolve({ movingTab: null }).run(
       HtmlCommand.focus(StripTab.at($.model.set.active), () => Component.noop),
@@ -1709,7 +1928,7 @@ const update = AppDef.update({
   PickedFromTabList: ($, { group }) => {
     const { set, recent } = $.model;
     const closed = recent.find((entry) => entry.group.id === group);
-    const next = closed ? Workspace.reopenGroup(set, closed) : Workspace.select(set, group);
+    const next = closed ? reopenClosed(set, closed) : Workspace.select(set, group);
     return next === set
       ? $.model
       : $.evolve({
@@ -1811,6 +2030,8 @@ export const App = AppDef.make({
       isRailSettling: false,
       isDrawerOpen: false,
       isPaletteOpen: false,
+      headerQuery: "",
+      paletteQuery: "",
       isMenuOpen: false,
       settings: null,
       space: { width: 0, height: 0, phone: false },
@@ -1870,6 +2091,9 @@ export const App = AppDef.make({
       Hotkeys.stream<AppMessage>({
         bindings: [
           { keys: RAIL_SHORTCUT, mapEvent: () => AppMessage.ToggledRail({ fromHeader: false }) },
+          ...Hotkeys.commandBindings("J", () =>
+            AppMessage.Navigated({ href: "workspace:previous", isNewTab: false }),
+          ),
         ],
       }),
     ),
@@ -1896,16 +2120,20 @@ export const App = AppDef.make({
                 others: model.others,
               },
               saving: model.storage === "on",
-              dragType: model.dragging?.group ? dragTypes.group : null,
+              dragType: model.dragging?.group
+                ? model.dragging.whole
+                  ? dragTypes.collection
+                  : dragTypes.group
+                : null,
               moving:
-                model.set.groups.find(
-                  (group) =>
-                    group.id === (model.workspaceHint ? model.dragging?.group : model.movingTab),
-                ) ?? null,
+                model.workspaceHint && model.dragging?.group
+                  ? { group: model.dragging.group, whole: model.dragging.whole }
+                  : model.movingTab,
             },
             onEmit: {
               Hovered: () => AppMessage.HoveredWorkspaces(),
-              Dropped: ({ group }) => AppMessage.ClickedMoveTab({ group }),
+              Dropped: ({ group }) =>
+                AppMessage.ClickedMoveTab({ group, whole: model.dragging?.whole }),
               CanceledMove: () => AppMessage.CanceledMoveTab(),
               Changed: ({ workspaces, switching }) =>
                 AppMessage.ChangedWorkspaces({ workspaces, switching }),
@@ -1913,7 +2141,7 @@ export const App = AppDef.make({
           }),
           menuLabel: "Open sections",
           onOpenNavigation: AppMessage.RequestedOpenDrawer(),
-          search: search(h),
+          search: search(h, model),
           // Pane ids are local to a workspace. Never carry demo state across matching ids.
           content: h.div
             .key(String(model.workspaceRevision))
