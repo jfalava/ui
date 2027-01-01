@@ -52,9 +52,10 @@ Gold marks the main action in both modes. Purple marks selections.
 Use `aria-current="page"` for a selected segment link and `aria-pressed="true"` for a selected
 button.
 
-In light mode, the sidebar, header, tabs and panes share a fine paper grain. The sand colour fills
-the sidebar gutter so the page behind it can't tint the edges. Only the floating rail and phone
-drawer cast a shadow. Dark mode keeps the lit edge and transparent gutter.
+The sidebar, header, tabs and panes share a fine grain: paper in light mode and charcoal in dark
+mode. The collapsed rail sits flush with the header in both modes. The expanded, docked sidebar
+keeps a lit edge and transparent gutter in dark mode. In light mode, sand fills the gutter so the
+page behind it can't tint the edges. Only the floating panel and phone drawer cast a shadow.
 
 With `controls.css` alone the sidebar takes a tint of your `--primary` instead. The docked sidebar
 lets the page background show through, and the rail and phone drawer stay opaque over text.
