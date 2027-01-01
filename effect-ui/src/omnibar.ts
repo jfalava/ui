@@ -54,6 +54,15 @@ export const Result = Schema.Struct({
   meta: Schema.String,
   href: Schema.String,
   thumb: Schema.NullOr(Schema.String),
+  /** Trusted Hugeicons data from the app, used when there is no thumbnail. */
+  icon: Schema.optionalKey(
+    Schema.Array(
+      Schema.Tuple([
+        Schema.String,
+        Schema.Record(Schema.String, Schema.Union([Schema.String, Schema.Finite])),
+      ]),
+    ),
+  ),
   pills: Schema.Array(Pill),
 });
 export type Result = typeof Result.Type;
@@ -343,6 +352,7 @@ export type Item = Readonly<{
   meta: string;
   lead: "condition" | "page" | "action" | "record" | "search";
   thumb?: string | null;
+  icon?: Result["icon"];
   pills?: ReadonlyArray<Pill>;
   selected?: boolean;
   run: Run;
@@ -434,6 +444,7 @@ export const globalItems = (
       meta: result.meta,
       lead: result.kind,
       thumb: result.thumb,
+      icon: result.icon,
       pills: result.pills,
       run: Run.Go({ href: result.href }),
     });
@@ -707,7 +718,10 @@ const LeadIcon = <M>(h: Html.H<M>, item: Item) => {
   }
   const icon =
     item.lead === "condition" ? (item.selected ? Tick02Icon : Add01Icon) : leadIcons[item.lead];
-  return h.span.class("ui-omnibar-lead").attr("data-lead", item.lead).children(Icon(h, icon));
+  return h.span
+    .class("ui-omnibar-lead")
+    .attr("data-lead", item.lead)
+    .children(Icon(h, item.icon ?? icon));
 };
 
 const dropdown = OmnibarDef.fragment(

@@ -33,6 +33,7 @@ export const Toasts = <M, R>(
     children: View.Input<M, R>;
     label: string;
     closeLabel: string;
+    onDismiss?: (id: string) => M | undefined;
     action?: (
       toast: ToastItem,
     ) => { readonly label: string; readonly icon: IconData; readonly message: M } | undefined;
@@ -40,6 +41,7 @@ export const Toasts = <M, R>(
 ) =>
   ToastProvider(h, {
     props: { swipeDirections: ["left", "right"] },
+    onEmit: { Dismissed: ({ id }) => config.onDismiss?.(id) },
     view: (p) =>
       h.div.class("ui-toast-host").children(
         config.children,

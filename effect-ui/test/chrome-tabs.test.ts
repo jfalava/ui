@@ -47,7 +47,7 @@ const Shell = Html.component({
   update: {
     Selected: ($, { id }) => $.evolve({ active: id, open: false }),
     List: ($, { open }) => $.evolve({ open }),
-    Menu: ($, target) => $.evolve({ target }),
+    Menu: ($, target) => $.evolve({ target, open: false }),
     Closed: ($) => $.evolve({ target: null }),
     Rename: ($) => $.evolve({ draft: $.model.name, target: null }),
     Typed: ($, { draft }) => $.evolve({ draft }),
@@ -110,6 +110,7 @@ const Shell = Html.component({
       ...base,
       list: {
         ...base.list,
+        collectionActions: (name) => `Gestionar ${name}`,
         search: {
           label: "Buscar",
           clear: "Borrar",
@@ -235,6 +236,11 @@ it("opens a folded group's menu without selecting its hidden tab", () =>
           const play = yield* HtmlPlay.make(Shell, { editable: true, folded: true });
           const group = HtmlLocator.role("button", { name: "Abrir Diseño" });
           yield* play.keydown(group, "F10", { shift: true });
+          yield* play.expect(HtmlLocator.role("menu", { name: "Diseño" })).toExist();
+          yield* play.keydown(HtmlLocator.role("menu", { name: "Diseño" }), "Escape");
+          yield* play.expect(HtmlLocator.role("menu")).toBeAbsent();
+          yield* play.click(HtmlLocator.role("button", { name: "Todas" }));
+          yield* play.click(HtmlLocator.role("button", { name: "Gestionar Diseño" }));
           yield* play.expect(HtmlLocator.role("menu", { name: "Diseño" })).toExist();
           yield* play.expect(group).toHaveAttribute("aria-expanded", "false");
           yield* play.expect(home).toHaveAttribute("aria-selected", "true");

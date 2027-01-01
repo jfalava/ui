@@ -3,6 +3,7 @@ import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
 import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon";
 import HistoryIcon from "@hugeicons/core-free-icons/HistoryIcon";
 import LayoutTwoColumnIcon from "@hugeicons/core-free-icons/LayoutTwoColumnIcon";
+import MoreHorizontalIcon from "@hugeicons/core-free-icons/MoreHorizontalIcon";
 import PinIcon from "@hugeicons/core-free-icons/PinIcon";
 import Search01Icon from "@hugeicons/core-free-icons/Search01Icon";
 import SquareLock01Icon from "@hugeicons/core-free-icons/SquareLock01Icon";
@@ -103,6 +104,15 @@ const TabStrip = Mount.make("TabStrip", {}, (strip: HTMLElement) =>
           observer.observe(pins);
         }
       }
+      if (pins && !strip.hasAttribute("data-dragging")) {
+        // Always measure with labels. A compact dock can remove the very overflow that
+        // triggered it, which would otherwise cause a resize loop.
+        pins.removeAttribute("data-compact");
+        pins.toggleAttribute(
+          "data-compact",
+          strip.scrollWidth > strip.clientWidth + 1 || pins.scrollWidth > pins.clientWidth + 1,
+        );
+      }
       const width = pins?.offsetWidth ?? 0;
       strip.style.setProperty("--pin-width", `${width}px`);
       edges(strip);
@@ -171,14 +181,25 @@ const TabStrip = Mount.make("TabStrip", {}, (strip: HTMLElement) =>
         reveal();
       }
     };
+    // Moving between a label and its SVG can fire enter/leave without a dragover.
+    const leave = (event: DragEvent) => {
+      if (!(event.relatedTarget instanceof Node) || !strip.contains(event.relatedTarget)) {
+        stop();
+      }
+    };
     strip.addEventListener("focusin", focus);
     strip.addEventListener("scroll", scrolled, true);
+    window.addEventListener("dragenter", drag, true);
     window.addEventListener("dragover", drag, true);
     window.addEventListener("dragend", stop, true);
     window.addEventListener("drop", stop, true);
-    strip.addEventListener("dragleave", stop);
+    strip.addEventListener("dragleave", leave);
     const observer = new ResizeObserver(reveal);
     observer.observe(strip);
+    const bar = strip.closest(".ui-strip-bar");
+    if (bar) {
+      observer.observe(bar);
+    }
     const selection = new MutationObserver(reveal);
     selection.observe(strip, {
       subtree: true,
@@ -189,10 +210,11 @@ const TabStrip = Mount.make("TabStrip", {}, (strip: HTMLElement) =>
       stop();
       strip.removeEventListener("focusin", focus);
       strip.removeEventListener("scroll", scrolled, true);
+      window.removeEventListener("dragenter", drag, true);
       window.removeEventListener("dragover", drag, true);
       window.removeEventListener("dragend", stop, true);
       window.removeEventListener("drop", stop, true);
-      strip.removeEventListener("dragleave", stop);
+      strip.removeEventListener("dragleave", leave);
       observer.disconnect();
       selection.disconnect();
       stopHolding();
@@ -250,6 +272,10 @@ export type ChromeTabsConfig<M, R = never> = Readonly<{
     onOpen: M;
     onClose: M;
     onPick: (group: string) => M;
+    initialFocus?: boolean;
+    /** Direct group actions and an optional shortcut below the list on small screens. */
+    collectionActions?: (name: string) => string;
+    footer?: View.Content<M> | undefined;
     /** Visible rows are open tabs in strip order, then recently closed tabs. */
     onMove: (from: number, key: string) => M;
     /** Closed IDs must be distinct from open IDs. Search and onPick cover both. */
@@ -333,7 +359,10 @@ export type ChromeTabsConfig<M, R = never> = Readonly<{
 const tabName = (entry: Pick<ChromeTab<never>, "name" | "pages">) =>
   entry.name ?? entry.pages.map((page) => page.label).join(" · ");
 
-const tabList = <M, R>(h: Html.H<M>, { entries, active, list, labels }: ChromeTabsConfig<M, R>) => {
+const tabList = <M, R>(
+  h: Html.H<M>,
+  { entries, active, list, labels, menu }: ChromeTabsConfig<M, R>,
+) => {
   const { search, recent } = list;
   const matches = ({ id }: { id: string }) => !search || search.matches.has(id);
   const open = entries.filter(matches);
@@ -351,6 +380,8 @@ const tabList = <M, R>(h: Html.H<M>, { entries, active, list, labels }: ChromeTa
         .join(" · ") ||
         undefined);
     const selected = entry.id === active;
+    const firstMember =
+      tab?.collection && entries.find((item) => item.collection?.name === tab.collection?.name);
     return h.li
       .key(entry.id)
       .class("ui-tab-list-item")
@@ -396,6 +427,18 @@ const tabList = <M, R>(h: Html.H<M>, { entries, active, list, labels }: ChromeTa
             selected && Icon(h, Tick02Icon, "ui-icon-sm"),
             !tab && Icon(h, HistoryIcon, "ui-icon-sm"),
           ),
+        firstMember?.collection &&
+          list.collectionActions &&
+          menu?.onOpenCollection &&
+          h.button
+            .class("ui-tab-list-close ui-tab-list-actions")
+            .attrs({
+              type: "button",
+              "aria-haspopup": "menu",
+              "aria-label": list.collectionActions(firstMember.collection.name),
+            })
+            .on("click", menu.onOpenCollection(firstMember.id))
+            .children(Icon(h, MoreHorizontalIcon, "ui-icon-sm")),
         tab &&
           h.button
             .attrs({
@@ -413,7 +456,14 @@ const tabList = <M, R>(h: Html.H<M>, { entries, active, list, labels }: ChromeTa
   };
   return Popover(h, {
     key: "tab-list",
-    props: { open: list.open, side: "bottom", align: "end", sideOffset: 6, collisionPadding: 8 },
+    props: {
+      open: list.open,
+      initialFocus: list.initialFocus ?? true,
+      side: "bottom",
+      align: "end",
+      sideOffset: 6,
+      collisionPadding: 8,
+    },
     onEmit: {
       RequestedOpen: () => list.onOpen,
       RequestedClose: () => list.onClose,
@@ -517,6 +567,7 @@ const tabList = <M, R>(h: Html.H<M>, { entries, active, list, labels }: ChromeTa
                           .attr("aria-label", recent.label)
                           .children(closed.map((entry, index) => row(entry, open.length + index))),
                     ),
+                  list.footer,
                 ),
             ),
         ),
@@ -624,6 +675,7 @@ export const ChromeTabs = <M, R = never>(h: Html.H<M>, config: ChromeTabsConfig<
             let toggle = h.button
               .key(`collection:${collection.name}`)
               .class("ui-tab-collection")
+              .style({ viewTransitionName: `collection-${id}` })
               .attrs({
                 type: "button",
                 "aria-expanded": collection.collapsed ? "false" : "true",

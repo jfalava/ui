@@ -22,6 +22,7 @@ import RefreshCcwIcon from "@hugeicons/core-free-icons/RefreshCcwIcon";
 import Settings01Icon from "@hugeicons/core-free-icons/Settings01Icon";
 import Sun03Icon from "@hugeicons/core-free-icons/Sun03Icon";
 import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
+import Undo02Icon from "@hugeicons/core-free-icons/Undo02Icon";
 import Unlink02Icon from "@hugeicons/core-free-icons/Unlink02Icon";
 import LayoutLeftIcon from "@hugeicons/core-free-icons/LayoutLeftIcon";
 import {
@@ -74,10 +75,10 @@ import { Toasts } from "@jfalava/ui-effect-ui/toast";
 import * as Workspace from "@jfalava/ui-effect-ui/workspace";
 import { Divider } from "@jfalava/ui-effect-ui/workspace";
 import type { Side } from "@jfalava/ui-effect-ui/workspace";
-import { Effect, Option, Schema, Stream } from "effect";
+import { Effect, Layer, Option, Schema, Stream } from "effect";
 import { Command, Component, Mount, Subscription, UiSchema } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
-import { ListNavigation, Popover } from "effect/ui/kit";
+import { ListNavigation, Popover, Toaster, ToasterRelay } from "effect/ui/kit";
 
 import { cardsSection, packagesSection, terminalSection } from "./beyond.ts";
 import { colorsSection, layoutSection, typographySection } from "./brand.ts";
@@ -175,6 +176,8 @@ export const AppMessage = UiSchema.TaggedEnum({
   ChangedStorage: { storage: StorageMode },
   ChangedWorkspaces: { workspaces: Workspaces, switching: Schema.Boolean },
   ReceivedWorkspaces: { text: Schema.String },
+  UndidGroupChange: {},
+  DismissedUndo: {},
   Navigated: { href: Schema.String, isNewTab: Schema.Boolean },
   ChangedAddress: { section: Schema.NullOr(Schema.String) },
   ClickedHeading: { pane: Schema.String, section: Schema.String },
@@ -265,6 +268,7 @@ const AppModel = Schema.Struct({
   isMenuOpen: Schema.Boolean,
   settings: Schema.NullOr(SettingsSection),
   ...Workspaces.fields,
+  undo: Schema.NullOr(Workspaces),
   workspaceRevision: Schema.Int,
   storage: StorageMode,
   /** The panels' size, which decides whether a split fits. */
@@ -308,6 +312,21 @@ const idleTabs = {
 } as const;
 
 // COMMANDS: browser state outside the Model.
+
+const undoId = "workspace-undo";
+class UndoToast extends Command.Service<UndoToast>()("UndoToast", {
+  args: { title: Schema.NullOr(Schema.String) },
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const toaster = yield* Toaster;
+      return ({ title }) =>
+        title === null
+          ? toaster.close(undoId)
+          : toaster.add({ id: undoId, title, type: "info", timeout: 7000 });
+    }),
+  );
+}
 
 const SaveWorkspace = Command.make(
   "SaveWorkspace",
@@ -541,6 +560,7 @@ const searchProps = (model: AppModel, query: string) => {
       href,
       kind: "action",
       title: name,
+      icon: Layers01Icon,
       meta: `${count} ${count === 1 ? "tab" : "tabs"}`,
       thumb: null,
       pills: [],
@@ -560,6 +580,9 @@ const searchProps = (model: AppModel, query: string) => {
             href,
             title,
             kind: "record",
+            icon: Workspace.isSplit(group)
+              ? Layout2ColumnIcon
+              : iconOf(group.columns[0][0].section),
             thumb: null,
             meta: collection || (group.name ? panes : ""),
             pills: [{ text: name, tone: "plain" }],
@@ -569,7 +592,8 @@ const searchProps = (model: AppModel, query: string) => {
     }
   }
   return {
-    index: searchIndex,
+    // The built-in index always comes first. Rank sections after live tab matches here.
+    index: [],
     searching: false,
     live: true,
     suggestions: [
@@ -584,6 +608,14 @@ const searchProps = (model: AppModel, query: string) => {
         items: spaces.filter(({ title }) => matchesQuery(query, title)),
       },
       { source: "tabs", label: "Open tabs", query, items: tabs },
+      {
+        source: "sections",
+        label: "Sections and actions",
+        query,
+        items: searchIndex
+          .filter(({ title, meta }) => matchesQuery(query, title, meta))
+          .slice(0, 6),
+      },
     ],
   };
 };
@@ -1490,6 +1522,19 @@ const tabsView = (h: Html.H<AppMessage>, model: AppModel) => {
       label: allTabs,
       title: allTabs,
       open: model.tabQuery !== null,
+      initialFocus: !space.phone,
+      collectionActions: (name) => `Manage ${name} group`,
+      footer:
+        space.phone && model.others[0]
+          ? h.button
+              .class("workspace-new min-h-11 order-2")
+              .attr("type", "button")
+              .on("click", AppMessage.Navigated({ href: "workspace:previous", isNewTab: false }))
+              .children(
+                Icon(h, Layers01Icon, "ui-icon-sm"),
+                h.span.class("truncate").children(`Switch to ${model.others[0].name}`),
+              )
+          : undefined,
       recent: {
         label: "Recently closed",
         reopen: (name) => `Reopen ${name}`,
@@ -1580,6 +1625,20 @@ const update = AppDef.update({
   SelectedSettings: ($, { section: picked }) => $.evolve({ settings: picked }),
   ToggledRestore: ($) => $.evolve({ storage: $.model.storage === "on" ? "off" : "on" }),
   ChangedStorage: ($, { storage }) => $.evolve({ storage }),
+  DismissedUndo: ($) => $.evolve({ undo: null }),
+  UndidGroupChange: ($) => {
+    const { undo, name, workspaceRevision, set } = $.model;
+    return undo
+      ? $.evolve({
+          ...undo,
+          ...idleTabs,
+          workspaceRevision: workspaceRevision + Number(name !== undo.name),
+        }).run(
+          ...follow(set, undo.set),
+          HtmlCommand.focus(StripTab.at(undo.set.active), () => Component.noop),
+        )
+      : $.model;
+  },
   ChangedWorkspaces: ($, { workspaces, switching }) =>
     switching
       ? $.evolve({
@@ -1653,6 +1712,10 @@ const update = AppDef.update({
         return $.model;
       }
       const tab = target.set.groups.find(({ id }) => workspaceHref(target.name, id) === href);
+      if (tab && isNewTab) {
+        const next = openTab($.model.set, Workspace.focusedOf(tab).section);
+        return closed.evolve({ set: next }).run(...follow($.model.set, next));
+      }
       const set = tab ? Workspace.select(target.set, tab.id) : target.set;
       const switching = target.name !== $.model.name;
       return closed
@@ -1879,7 +1942,7 @@ const update = AppDef.update({
     $.evolve({ movingTab: null }).run(
       HtmlCommand.focus(StripTab.at($.model.set.active), () => Component.noop),
     ),
-  OpenedTabMenu: ($, tabMenu) => $.evolve({ tabMenu }),
+  OpenedTabMenu: ($, tabMenu) => $.evolve({ tabMenu, tabQuery: null }),
   // Opened from the keyboard, the menu can't put the focus back itself: it goes to the tab on
   // screen, unless a Rename put it in the name field.
   ClosedTabMenu: ($) => {
@@ -2022,10 +2085,11 @@ const update = AppDef.update({
     }),
 });
 
-export const App = AppDef.make({
+const Branding = AppDef.make({
   init: ($) => {
     const initial = $.set({
       ...$.props,
+      undo: null,
       workspaceRevision: 0,
       isRailSettling: false,
       isDrawerOpen: false,
@@ -2044,9 +2108,6 @@ export const App = AppDef.make({
   },
   update: ($, message) => {
     const step = $.combine(update);
-    if (message._tag === "ReceivedWorkspaces") {
-      return step;
-    }
     const { name, set, recent, others, storage, resizing } = step.model;
     const toggled = message._tag === "ToggledRestore";
     // Save a drag once, when the divider is released, not on every pointer move.
@@ -2055,9 +2116,38 @@ export const App = AppDef.make({
       set !== $.model.set ||
       recent !== $.model.recent ||
       $.model.resizing !== null;
-    return toggled || (storage === "on" && !resizing && changed)
-      ? step.run(SaveWorkspace.make({ name, set, recent, others, storage, toggled }))
-      : step;
+    const before = $.model;
+    const move = before.movingTab ?? (before.workspaceHint ? before.dragging : null);
+    const moved =
+      message._tag === "ChangedWorkspaces" && message.switching && move?.whole
+        ? before.set.groups.find(({ id }) => id === move.group)?.collection?.name
+        : undefined;
+    const title = moved
+      ? `Moved ${moved} to ${name}`
+      : message._tag === "ClosedCollection" && set !== before.set
+        ? `Closed ${message.name}`
+        : null;
+    // One inverse for both layouts, valid only until the next local or external edit.
+    const undo = title
+      ? { name: before.name, set: before.set, others: before.others, recent: before.recent }
+      : null;
+    const updated =
+      undo || (before.undo && (changed || message._tag === "ReceivedWorkspaces"))
+        ? step.evolve({ undo }).run(UndoToast.make({ title }))
+        : step;
+    if (message._tag === "ReceivedWorkspaces") {
+      return updated;
+    }
+    const animate =
+      set !== before.set &&
+      (message._tag === "PlacedCollection" ||
+        message._tag === "ChangedCollection" ||
+        (message._tag === "DroppedOnStrip" && message.group !== null));
+    const saved =
+      toggled || (storage === "on" && !resizing && changed)
+        ? updated.run(SaveWorkspace.make({ name, set, recent, others, storage, toggled }))
+        : updated;
+    return animate ? saved.viewTransition(["tab-strip"]) : saved;
   },
   subscriptions: ({ model }) => [
     // The pointer leaves the trigger before it reaches the popup. Keep the picker open
@@ -2108,7 +2198,13 @@ export const App = AppDef.make({
     Toasts(h, {
       label: "Notifications",
       closeLabel: "Close",
+      action: ({ id }) =>
+        id === undoId && model.undo
+          ? { label: "Undo", icon: Undo02Icon, message: AppMessage.UndidGroupChange() }
+          : undefined,
+      onDismiss: (id) => (id === undoId ? AppMessage.DismissedUndo() : undefined),
       children: h.div.class("min-h-dvh md:grid md:grid-cols-[auto_minmax(0,1fr)]").children(
+        ToasterRelay(h, {}),
         sidebarView(h, model),
         Frame(h, {
           title: WorkspaceSwitcher(h, {
@@ -2146,6 +2242,7 @@ export const App = AppDef.make({
           content: h.div
             .key(String(model.workspaceRevision))
             .class("ui-contents")
+            .attr("data-switched", model.workspaceRevision ? "" : undefined)
             .children(tabsView(h, model)),
         }),
         groupingView(h, model),
@@ -2154,3 +2251,5 @@ export const App = AppDef.make({
       ),
     }),
 });
+
+export const App = Component.provide(Branding, Layer.provideMerge(UndoToast.layer, Toaster.layer));

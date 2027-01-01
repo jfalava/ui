@@ -199,6 +199,7 @@ export const searchIndex: ReadonlyArray<Result> = [
       key: item.id,
       kind: "page",
       title: item.label,
+      icon: item.icon,
       meta: group.label,
       href: pathOf(item.id),
       thumb: null,
