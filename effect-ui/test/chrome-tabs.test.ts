@@ -4,7 +4,7 @@ import { Effect, Schema } from "effect";
 import { UiSchema } from "effect/ui";
 import { BrowserHost, Html } from "effect/ui/html";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
-import { TestHost } from "effect/ui/testing";
+import { Locator, TestHost } from "effect/ui/testing";
 import { afterEach, expect, it, vi } from "vitest";
 
 import type { ChromeTabsConfig } from "../src/chrome-tabs.ts";
@@ -15,10 +15,15 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
+const Target = Schema.Struct({
+  group: Schema.String,
+  fromKeyboard: Schema.Boolean,
+  whole: Schema.optional(Schema.Boolean),
+});
 const Message = UiSchema.TaggedEnum({
   Selected: { id: Schema.String },
   List: { open: Schema.Boolean },
-  Menu: { group: Schema.String, fromKeyboard: Schema.Boolean },
+  Menu: Target.fields,
   Closed: {},
   Rename: {},
   Typed: { draft: Schema.String },
@@ -28,11 +33,11 @@ const Message = UiSchema.TaggedEnum({
 });
 const Shell = Html.component({
   name: "Shell",
-  props: Schema.Struct({ editable: Schema.Boolean }),
+  props: Schema.Struct({ editable: Schema.Boolean, folded: Schema.optionalKey(Schema.Boolean) }),
   model: Schema.Struct({
     active: Schema.String,
     open: Schema.Boolean,
-    target: Schema.NullOr(Schema.Struct({ group: Schema.String, fromKeyboard: Schema.Boolean })),
+    target: Schema.NullOr(Target),
     name: Schema.String,
     draft: Schema.NullOr(Schema.String),
   }),
@@ -42,7 +47,7 @@ const Shell = Html.component({
   update: {
     Selected: ($, { id }) => $.evolve({ active: id, open: false }),
     List: ($, { open }) => $.evolve({ open }),
-    Menu: ($, target) => $.evolve({ target }),
+    Menu: ($, target) => $.evolve({ target, open: false }),
     Closed: ($) => $.evolve({ target: null }),
     Rename: ($) => $.evolve({ draft: $.model.name, target: null }),
     Typed: ($, { draft }) => $.evolve({ draft }),
@@ -65,6 +70,9 @@ const Shell = Html.component({
         {
           id: "b",
           focus: "3",
+          collection: h.props.folded
+            ? { name: "Diseño", label: "Abrir Diseño", collapsed: true, onToggle: Message.Closed() }
+            : undefined,
           pages: [
             { id: "2", label: "Dos" },
             { id: "3", label: "Tres" },
@@ -100,6 +108,18 @@ const Shell = Html.component({
     }
     return ChromeTabs(h, {
       ...base,
+      list: {
+        ...base.list,
+        collectionActions: (name) => `Gestionar ${name}`,
+        search: {
+          label: "Buscar",
+          clear: "Borrar",
+          empty: "Sin resultados",
+          query: "Tres",
+          matches: new Set(["b"]),
+          onInput: () => Message.Closed(),
+        },
+      },
       drag: {
         types: { tab: "text/tab", group: "text/group", section: "text/section" },
         dragging: { group: null },
@@ -116,9 +136,11 @@ const Shell = Html.component({
         target: model.target,
         items: [
           { value: "rename", label: "Renombrar", disabled: false, message: Message.Rename() },
+          { value: "close", label: "Cerrar", disabled: false, message: Message.Closed() },
         ],
         showKeys: false,
         onOpen: (group, fromKeyboard) => Message.Menu({ group, fromKeyboard }),
+        onOpenCollection: (group) => Message.Menu({ group, whole: true, fromKeyboard: false }),
         onClose: Message.Closed(),
       },
       rename: {
@@ -186,6 +208,7 @@ it("opens the menu with either keyboard command, cancels with Escape and saves w
           const rename = HtmlLocator.role("menuitem", { name: "Renombrar" });
           const input = HtmlLocator.role("textbox", { name: "Nombre" });
           yield* play.keydown(home, "ContextMenu");
+          yield* play.expect(HtmlLocator.role("menu", { name: "Inicio" })).toExist();
           yield* play.click(rename);
           yield* play.expect(input).toHaveValue("Inicio");
           yield* play.type(input, "Otro");
@@ -198,6 +221,67 @@ it("opens the menu with either keyboard command, cancels with Escape and saves w
           yield* play
             .expect(HtmlLocator.role("tab", { name: "Casa" }))
             .toHaveAttribute("title", "Casa\nUno");
+          yield* play.keydown(Locator.attr("title", "Dos · Tres"), "ContextMenu");
+          yield* play.expect(HtmlLocator.role("menu", { name: "Dos · Tres" })).toExist();
+        }).pipe(Effect.provide(TestHost.layer())),
+      ),
+    ),
+  ).resolves.toBeUndefined());
+
+it("opens a folded group's menu without selecting its hidden tab", () =>
+  expect(
+    Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const play = yield* HtmlPlay.make(Shell, { editable: true, folded: true });
+          const group = HtmlLocator.role("button", { name: "Abrir Diseño" });
+          yield* play.keydown(group, "F10", { shift: true });
+          yield* play.expect(HtmlLocator.role("menu", { name: "Diseño" })).toExist();
+          yield* play.keydown(HtmlLocator.role("menu", { name: "Diseño" }), "Escape");
+          yield* play.expect(HtmlLocator.role("menu")).toBeAbsent();
+          yield* play.click(HtmlLocator.role("button", { name: "Todas" }));
+          yield* play.click(HtmlLocator.role("button", { name: "Gestionar Diseño" }));
+          yield* play.expect(HtmlLocator.role("menu", { name: "Diseño" })).toExist();
+          yield* play.expect(group).toHaveAttribute("aria-expanded", "false");
+          yield* play.expect(home).toHaveAttribute("aria-selected", "true");
+        }).pipe(Effect.provide(TestHost.layer())),
+      ),
+    ),
+  ).resolves.toBeUndefined());
+
+it("starts a fresh search on each keyboard opening of the tab menu", () =>
+  expect(
+    Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const play = yield* HtmlPlay.make(Shell, { editable: true });
+          const menu = HtmlLocator.role("menu", { name: "Inicio" });
+          const rename = HtmlLocator.role("menuitem", { name: "Renombrar" });
+          const close = HtmlLocator.role("menuitem", { name: "Cerrar" });
+          yield* play.keydown(home, "ContextMenu");
+          yield* play.keydown(menu, "r");
+          yield* play.expect(rename).toHaveAttribute("data-highlighted", "");
+          yield* play.keydown(rename, "Escape");
+          yield* play.keydown(home, "F10", { shift: true });
+          yield* play.keydown(menu, "c");
+          yield* play.expect(close).toHaveAttribute("data-highlighted", "");
+        }).pipe(Effect.provide(TestHost.layer())),
+      ),
+    ),
+  ).resolves.toBeUndefined());
+
+it("picks the first matching tab with Enter without filtering the strip", () =>
+  expect(
+    Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const play = yield* HtmlPlay.make(Shell, { editable: true });
+          yield* play.click(HtmlLocator.role("button", { name: "Todas" }));
+          yield* play.expect(home).toHaveAttribute("aria-selected", "true");
+          yield* play.keydown(HtmlLocator.role("searchbox", { name: "Buscar" }), "Enter");
+          yield* play
+            .expect(Locator.attr("title", "Dos · Tres"))
+            .toHaveAttribute("aria-selected", "true");
         }).pipe(Effect.provide(TestHost.layer())),
       ),
     ),

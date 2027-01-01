@@ -1,10 +1,11 @@
-import { Array as Arr, Schema } from "effect";
+import { Array as Arr, Order, Schema } from "effect";
 
 /** Panes are plain records. The workspace owns the id, the app owns every other field. */
 export type Pane = { readonly id: string };
 export const Side = Schema.Literals(["left", "right", "top", "bottom"]);
 export type Side = typeof Side.Type;
-export type Place = { readonly beside: string; readonly after: boolean };
+/** A drop on empty strip space goes to the end, outside any collection. */
+export type Place = { readonly beside: string | null; readonly after: boolean };
 export const Divider = Schema.Struct({
   axis: Schema.Literals(["column", "row"]),
   column: Schema.Int,
@@ -23,7 +24,21 @@ const layout = <S extends Schema.Top>(pane: S) => ({
   rowsFirst: Schema.optional(Schema.Boolean),
   columns: Schema.NonEmptyArray(Schema.NonEmptyArray(pane)),
 });
-const metadata = { sizes: Schema.optional(Sizes), name: Schema.optional(Schema.String) };
+// A Group is one strip tab (possibly split). A collection joins several tabs by name.
+export const CollectionColor = Schema.Literals(["plum", "sky", "sage", "amber", "coral", "slate"]);
+export type CollectionColor = typeof CollectionColor.Type;
+export const Collection = Schema.Struct({
+  name: Schema.String,
+  collapsed: Schema.Boolean,
+  color: Schema.optional(CollectionColor),
+});
+export type Collection = typeof Collection.Type;
+const metadata = {
+  sizes: Schema.optional(Sizes),
+  name: Schema.optional(Schema.String),
+  pinned: Schema.optional(Schema.Boolean),
+  collection: Schema.optional(Collection),
+};
 
 /** The full state schema includes ids and the allocation counter. */
 export const schema = <S extends Schema.Schema<Pane>>(pane: S) => {
@@ -60,6 +75,8 @@ type Layout<T> = {
   readonly rowsFirst?: boolean | undefined;
   readonly sizes?: Sizes | undefined;
   readonly name?: string | undefined;
+  readonly pinned?: boolean | undefined;
+  readonly collection?: Collection | undefined;
 };
 export type Group<T extends Pane = Pane> = Layout<T> & {
   readonly id: string;
@@ -133,6 +150,55 @@ export const updatePane = <T extends Pane>(
 const insertAt = <A>(items: ReadonlyArray<A>, index: number, item: A): Arr.NonEmptyArray<A> =>
   Arr.appendAll(Arr.append(items.slice(0, index), item), items.slice(index));
 
+// Keep pins first and each named run together, without changing order inside a run.
+const stripOrder = <T extends Pane>(groups: Workspace<T>["groups"]) => {
+  const starts = new Map<string | Group, number>();
+  for (const [i, group] of groups.entries()) {
+    const key = group.collection?.name ?? group;
+    if (!starts.has(key)) {
+      starts.set(key, i);
+    }
+  }
+  return Arr.sortWith(
+    groups,
+    (group: Group) => (group.pinned ? -1 : (starts.get(group.collection?.name ?? group) ?? 0)),
+    Order.Number,
+  );
+};
+
+// A transferred or reopened tab adopts the destination's color and fold state.
+const insertGroup = <T extends Pane>(
+  groups: ReadonlyArray<Group<T>>,
+  at: number,
+  group: Group<T>,
+) => {
+  const name = group.collection?.name;
+  if (name) {
+    const first = groups.findIndex((g) => g.collection?.name === name);
+    if (first !== -1) {
+      const end = groups.findLastIndex((g) => g.collection?.name === name) + 1;
+      return insertAt(groups, Math.max(first, Math.min(at, end)), {
+        ...group,
+        collection: groups[first]?.collection,
+      });
+    }
+  }
+  return stripOrder(insertAt(groups, at, group));
+};
+
+export const setPinned = <T extends Pane>(
+  set: Workspace<T>,
+  id: string,
+  pinned: boolean,
+): Workspace<T> => {
+  const group = set.groups.find((g) => g.id === id);
+  if (!group || Boolean(group.pinned) === pinned) {
+    return set;
+  }
+  const next = replace(set, { ...group, pinned, collection: undefined });
+  return { ...next, groups: stripOrder(next.groups) };
+};
+
 export const single = <T extends Pane>(id: string, pane: T): Group<T> => ({
   id,
   columns: [[pane]],
@@ -166,7 +232,7 @@ export const open = <T extends Pane>(
   const after = set.groups.findIndex((g) => g.id === set.active) + 1;
   return {
     ...set,
-    groups: insertAt(set.groups, after, group),
+    groups: insertGroup(set.groups, after, group),
     active: activate ? group.id : set.active,
     next: set.next + 1,
   };
@@ -178,9 +244,27 @@ export const duplicate = <T extends Pane>(
   limits = defaults,
   copyPane: (pane: T) => T = (pane) => pane,
 ): Workspace<T> => {
-  const index = set.groups.findIndex((g) => g.id === id);
-  const group = set.groups[index];
-  if (!group || paneCount(set) + panesOf(group).length > limits.maxPanes) {
+  const group = set.groups.find((g) => g.id === id);
+  return group ? copyGroup(set, { ...group, pinned: undefined }, id, limits, copyPane) : set;
+};
+
+/** Copy a complete tab from any workspace, allocating all IDs in the destination. */
+export const copyGroup = <T extends Pane>(
+  set: Workspace<T>,
+  group: Group<T>,
+  after = set.active,
+  limits = defaults,
+  copyPane: (pane: T) => T = (pane) => pane,
+): Workspace<T> => {
+  const index = set.groups.findIndex((g) => g.id === after);
+  if (
+    index === -1 ||
+    paneCount(set) + panesOf(group).length > limits.maxPanes ||
+    group.columns.length > (group.rowsFirst ? limits.maxRows : limits.maxColumns) ||
+    group.columns.some(
+      (band) => band.length > (group.rowsFirst ? limits.maxColumns : limits.maxRows),
+    )
+  ) {
     return set;
   }
   let next = set.next;
@@ -195,7 +279,12 @@ export const duplicate = <T extends Pane>(
     }),
   );
   const copy = { ...group, columns, id: `g${next}`, focus: focused };
-  return { ...set, groups: insertAt(set.groups, index + 1, copy), active: copy.id, next: next + 1 };
+  return {
+    ...set,
+    groups: insertGroup(set.groups, index + 1, copy),
+    active: copy.id,
+    next: next + 1,
+  };
 };
 
 export const cleanName = (name: string | undefined, limits = defaults): string | undefined =>
@@ -203,6 +292,45 @@ export const cleanName = (name: string | undefined, limits = defaults): string |
     .slice(0, limits.maxName)
     .join("")
     .trim() || undefined;
+
+/** Join an existing run at its end, start a new run in place, or leave it. */
+export const setCollection = <T extends Pane>(
+  set: Workspace<T>,
+  id: string,
+  name: string | undefined,
+  color?: CollectionColor,
+): Workspace<T> => {
+  const index = set.groups.findIndex((g) => g.id === id);
+  const tab = set.groups[index];
+  const clean = cleanName(name);
+  if (!tab || tab.pinned || tab.collection?.name === clean) {
+    return set;
+  }
+  const rest = set.groups.filter((g) => g !== tab);
+  const last = clean ? rest.findLastIndex((g) => g.collection?.name === clean) : -1;
+  const collection = clean ? { name: clean, collapsed: false, color } : undefined;
+  return { ...set, groups: insertGroup(rest, last < 0 ? index : last + 1, { ...tab, collection }) };
+};
+
+export const updateCollection = <T extends Pane>(
+  set: Workspace<T>,
+  name: string,
+  collection: Collection | undefined,
+): Workspace<T> => {
+  if (
+    collection &&
+    (cleanName(collection.name) !== collection.name ||
+      (name !== collection.name && set.groups.some((g) => g.collection?.name === collection.name)))
+  ) {
+    return set;
+  }
+  return {
+    ...set,
+    groups: Arr.map(set.groups, (tab) =>
+      tab.collection?.name === name ? { ...tab, collection } : tab,
+    ),
+  };
+};
 
 export const rename = <T extends Pane>(
   set: Workspace<T>,
@@ -215,15 +343,58 @@ export const rename = <T extends Pane>(
   return !group || group.name === clean ? set : replace(set, { ...group, name: clean });
 };
 
-/** The last group stays open. Otherwise its neighbor inherits selection. */
-export const closeGroup = <T extends Pane>(set: Workspace<T>, id: string): Workspace<T> => {
+/** Close whole groups in strip order. Keep the active group when it survives. */
+export const closeGroup = <T extends Pane>(
+  set: Workspace<T>,
+  id: string,
+  scope: "single" | "others" | "right" = "single",
+): Workspace<T> => {
   const index = set.groups.findIndex((g) => g.id === id);
-  const groups = set.groups.filter((g) => g.id !== id);
-  if (index === -1 || !Arr.isReadonlyArrayNonEmpty(groups)) {
+  if (index === -1) {
+    return set;
+  }
+  const groups = set.groups.filter((group, i) =>
+    scope === "single"
+      ? i !== index
+      : group.pinned || (scope === "others" ? i === index : i <= index),
+  );
+  if (!Arr.isReadonlyArrayNonEmpty(groups) || groups.length === set.groups.length) {
     return set;
   }
   const neighbor = groups[index] ?? Arr.lastNonEmpty(groups);
-  return { ...set, groups, active: set.active === id ? neighbor.id : set.active };
+  return {
+    ...set,
+    groups,
+    active: groups.some((g) => g.id === set.active)
+      ? set.active
+      : scope === "single"
+        ? neighbor.id
+        : id,
+  };
+};
+
+/** Reopen a group from this workspace. Its former neighbors may themselves have been closed. */
+export const reopenGroup = <T extends Pane>(
+  set: Workspace<T>,
+  { group, order }: { readonly group: Group<T>; readonly order: ReadonlyArray<string> },
+  limits = defaults,
+): Workspace<T> => {
+  const panes = panesOf(group);
+  if (
+    paneCount(set) + panes.length > limits.maxPanes ||
+    set.groups.some((g) => g.id === group.id) ||
+    panes.some(({ id }) => groupOf(set, id))
+  ) {
+    return set;
+  }
+  // Use the original strip order so a bulk close can be undone in any order.
+  const index = order.indexOf(group.id);
+  const positions = new Map(set.groups.map((g, i) => [g.id, i]));
+  const slots = order.map((id) => positions.get(id));
+  const right = slots.slice(index + 1).find((slot) => slot !== undefined);
+  const left = slots.slice(0, index).findLast((slot) => slot !== undefined);
+  const at = right ?? (left === undefined ? set.groups.length : left + 1);
+  return { ...set, groups: insertGroup(set.groups, at, group), active: group.id };
 };
 
 /** Focus follows the slot, falling back to the previous pane at an edge. */
@@ -255,11 +426,43 @@ export const placeGroup = <T extends Pane>(
 ): Workspace<T> => {
   const moving = set.groups.find((g) => g.id === id);
   const rest = set.groups.filter((g) => g.id !== id);
-  const at = rest.findIndex((g) => g.id === place.beside);
+  const at = place.beside === null ? rest.length : rest.findIndex((g) => g.id === place.beside);
   if (!moving || at === -1) {
     return set;
   }
-  return { ...set, groups: insertAt(rest, place.after ? at + 1 : at, moving) };
+  const collection = moving.pinned ? undefined : rest[at]?.collection;
+  return {
+    ...set,
+    groups: insertGroup(rest, place.after ? at + 1 : at, { ...moving, collection }),
+  };
+};
+
+/** Move a named run as a unit. Unlike a single tab, it never joins the drop target. */
+export const placeCollection = <T extends Pane>(
+  set: Workspace<T>,
+  name: string,
+  { beside, after }: Place,
+): Workspace<T> => {
+  const members = set.groups.filter((g) => g.collection?.name === name);
+  const rest = set.groups.filter((g) => g.collection?.name !== name);
+  const target = rest.find((g) => g.id === beside);
+  if (!Arr.isReadonlyArrayNonEmpty(members) || (beside !== null && !target)) {
+    return set;
+  }
+  const neighbor = target?.collection?.name;
+  const matches = (g: Group) => (neighbor ? g.collection?.name === neighbor : g === target);
+  const at = !target
+    ? rest.length
+    : target.pinned
+      ? rest.findLastIndex((g) => g.pinned) + 1
+      : after
+        ? rest.findLastIndex(matches) + 1
+        : rest.findIndex(matches);
+  if (set.groups[at] === members[0]) {
+    return set;
+  }
+  const groups = Arr.appendAll(Arr.appendAll(rest.slice(0, at), members), rest.slice(at));
+  return { ...set, groups };
 };
 
 /** Nearest edge in relative coordinates, so even a wide pane has a top and bottom. */
@@ -310,7 +513,7 @@ export const dock = <T extends Pane>(
 ): Workspace<T> => {
   const source = groupOf(set, id);
   const moving = source && panesOf(source).find((pane) => pane.id === id);
-  if (!moving || id === target) {
+  if (!moving || id === target || (source.pinned && !isSplit(source))) {
     return set;
   }
   const rest = close(set, id);
@@ -373,14 +576,20 @@ export const separate = <T extends Pane>(
     return set;
   }
   const rest = close(set, id);
-  const beside = rest.groups.findIndex((g) => g.id === place?.beside);
+  const beside =
+    place?.beside === null
+      ? rest.groups.length
+      : rest.groups.findIndex((g) => g.id === place?.beside);
   const at =
     beside === -1
       ? rest.groups.findIndex((g) => g.id === group.id) + 1
       : beside + (place?.after ? 1 : 0);
   return {
     ...rest,
-    groups: insertAt(rest.groups, at, single(`g${set.next}`, pane)),
+    groups: insertGroup(rest.groups, at, {
+      ...single(`g${set.next}`, pane),
+      collection: beside === -1 ? group.collection : rest.groups[beside]?.collection,
+    }),
     next: set.next + 1,
   };
 };
@@ -391,12 +600,14 @@ export const unsplit = <T extends Pane>(set: Workspace<T>, id: string): Workspac
   if (!group || !isSplit(group)) {
     return set;
   }
-  const singles = Arr.map(Arr.flatten(group.columns), (pane, i) =>
-    single(pane.id === group.focus ? group.id : `g${set.next + i}`, pane),
-  );
+  const singles = Arr.map(Arr.flatten(group.columns), (pane, i) => ({
+    ...single(pane.id === group.focus ? group.id : `g${set.next + i}`, pane),
+    pinned: pane.id === group.focus ? group.pinned : undefined,
+    collection: group.collection,
+  }));
   return {
     ...set,
-    groups: Arr.flatMap(set.groups, (g) => (g.id === id ? singles : Arr.of(g))),
+    groups: stripOrder(Arr.flatMap(set.groups, (g) => (g.id === id ? singles : Arr.of(g)))),
     next: set.next + singles.length,
   };
 };
@@ -536,6 +747,8 @@ export const snapshot = <T extends Pane, A>(
     focus: positionIn(group, group.focus) ?? { column: 0, row: 0 },
     sizes: fits(group) ? group.sizes : undefined,
     name: group.name,
+    pinned: group.pinned,
+    collection: group.collection,
   })),
   active: Math.max(
     0,
@@ -604,6 +817,8 @@ export const restore = <T extends Pane, A>(
       rowsFirst: group.rowsFirst,
       sizes: group.sizes,
       name: cleanName(group.name, limits),
+      pinned: group.pinned,
+      collection: group.collection,
     });
     if (!selected) {
       continue;
@@ -618,6 +833,6 @@ export const restore = <T extends Pane, A>(
     active = home;
   }
   return Arr.isReadonlyArrayNonEmpty(groups)
-    ? { ...set, groups, active: active ?? groups[0].id, next }
+    ? { ...set, groups: stripOrder(groups), active: active ?? groups[0].id, next }
     : set;
 };

@@ -29,7 +29,7 @@
     flex: 1;
     min-height: 0;
   }
-  :where(.ui-strip-bar, .ui-strip, .ui-strip-item) {
+  :where(.ui-strip-bar, .ui-strip, .ui-strip-pins, .ui-strip-item) {
     display: flex;
   }
   :where(.ui-strip) {

@@ -31,6 +31,107 @@
   .ui-tabs-root {
     @apply p-2 pt-0 md:pt-1;
   }
+  @media (prefers-reduced-motion: no-preference) {
+    [data-switched] > .ui-tabs-root {
+      animation: workspace-switch 150ms ease-out;
+    }
+  }
+  @keyframes workspace-switch {
+    from {
+      opacity: 0.65;
+      translate: 0 3px;
+    }
+  }
+
+  .workspace-trigger {
+    @apply flex min-h-9 max-w-full items-center gap-1.5 rounded-md px-2 hover:bg-raised focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring md:max-w-52;
+  }
+  .workspace-trigger[data-dragging],
+  .workspace-trigger[data-popup-open],
+  .workspace-new[data-active] {
+    @apply bg-accent text-accent-foreground shadow-(--press-sunk);
+  }
+  .workspace-new {
+    @apply flex min-h-9 shrink-0 items-center gap-2 rounded-sm px-2 font-medium text-heading hover:bg-nested focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring;
+  }
+  /* The popover inherits the frame title's tightly tracked, single-line heading. */
+  .workspace-list {
+    @apply font-normal tracking-normal whitespace-normal data-closed:invisible;
+  }
+  .workspace-list form,
+  .workspace-list .workspace-confirm {
+    @apply overflow-y-auto;
+  }
+  .group-picker {
+    @apply overflow-y-auto overscroll-contain;
+  }
+  @media (width >= 48rem) {
+    .group-picker {
+      max-height: min(30rem, var(--available-height, 70vh));
+    }
+  }
+  .group-picker .ui-tab-list-items {
+    @apply min-h-20;
+  }
+  .group-colors {
+    @apply grid grid-cols-6;
+  }
+  .group-colors label {
+    @apply relative grid min-h-8 place-items-center rounded-md hover:bg-nested;
+  }
+  .group-colors input {
+    @apply absolute inset-0 size-full cursor-pointer opacity-0;
+  }
+  .group-colors span {
+    @apply pointer-events-none grid size-5 place-items-center rounded-full bg-(--group-ink) text-card;
+  }
+  .group-colors input:checked + span {
+    @apply outline-1 outline-offset-2 outline-(--group-ink);
+  }
+  .group-colors label:has(:focus-visible) {
+    @apply outline-2 -outline-offset-2 outline-ring;
+  }
+  @media (forced-colors: active) {
+    .group-colors input {
+      @apply static size-5 opacity-100;
+    }
+    .group-colors span {
+      @apply hidden;
+    }
+  }
+  /* The sheet's shadow only dims the page. Block drops on tabs and panes behind it. */
+  @media (width < 48rem) {
+    .workspace-list[data-dragging]::before {
+      content: "";
+      @apply absolute inset-x-0 bottom-full h-dvh;
+    }
+  }
+  @media (pointer: coarse), (width < 48rem) {
+    .workspace-trigger,
+    .workspace-new,
+    .workspace-list :is(.ui-button, .ui-icon-button, label, .ui-field input) {
+      @apply min-h-11;
+    }
+    .workspace-list .ui-field input {
+      @apply text-base;
+    }
+    .workspace-list .ui-icon-button {
+      @apply w-11;
+    }
+  }
+
+  @media (forced-colors: none) {
+    .restore-switch {
+      @apply h-5 w-9 shrink-0 cursor-pointer appearance-none rounded-full bg-nested p-0.5 text-muted-foreground inset-shadow-sunk checked:bg-accent checked:text-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50;
+    }
+    .restore-switch::before {
+      content: "";
+      @apply block size-4 rounded-full bg-current motion-safe:transition-transform;
+    }
+    .restore-switch:checked::before {
+      @apply translate-x-4;
+    }
+  }
 
   /* A window around a block that fills the screen in an app, such as Folio: its fixed and sticky
    * parts stay inside it. */

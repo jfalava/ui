@@ -29,7 +29,7 @@ here yet.
 
 ## Use it
 
-Take it from git at a commit, with Blood 0.0.27. All three lines and their permissions are needed:
+Take it from git at a commit, with Blood 0.0.30. All three lines and their permissions are needed:
 
 ```text
 Dep { name: "ui", source: .Blood, allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] },

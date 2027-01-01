@@ -47,7 +47,7 @@ jobs:
           # Never cache in a job that holds a publish credential.
           package-manager-cache: false
       # Trusted publishing needs npm 11.5.1 or later.
-      - run: npm install --global npm@11.15.0
+      - run: npm install --global npm@11.21.3
       # Each package's build:npm writes a tarball in its folder. `bun pm pack` replaces the
       # workspace's `catalog:` versions with exact ones, and `workspace:^` on a sibling package
       # with a caret range on its version, so a site that uses two of these packages installs

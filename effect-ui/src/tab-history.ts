@@ -344,7 +344,17 @@ export const make = <R>({ href, resolve, home, isHome }: TabHistoryConfig<R>) =>
           : { id: loaded.id, history: Arr.append(history.slice(0, at + 1), route), at: at + 1 };
       }
       const name = Workspace.cleanName(saved.groups[0].name);
-      return { ...set, groups: [{ ...Workspace.single(set.active, tab), name }] };
+      return {
+        ...set,
+        groups: [
+          {
+            ...Workspace.single(set.active, tab),
+            name,
+            pinned: saved.groups[0].pinned,
+            collection: saved.groups[0].collection,
+          },
+        ],
+      };
     }
     const restored = Workspace.restore(set, saved, readTab, Workspace.defaults, (a, b) =>
       same(current(a), current(b)),
