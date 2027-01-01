@@ -25,6 +25,7 @@ import {
   StripTab,
   TabListPick,
   TabListSearch,
+  tabMenuAnchor,
 } from "@jfalava/ui-effect-ui/chrome-tabs";
 import { Segmented } from "@jfalava/ui-effect-ui/folio";
 import { Frame } from "@jfalava/ui-effect-ui/frame";
@@ -67,10 +68,10 @@ import { Toasts } from "@jfalava/ui-effect-ui/toast";
 import * as Workspace from "@jfalava/ui-effect-ui/workspace";
 import { Divider } from "@jfalava/ui-effect-ui/workspace";
 import type { Side } from "@jfalava/ui-effect-ui/workspace";
-import { Array as Arr, Effect, Option, Schema, Stream } from "effect";
+import { Effect, Option, Schema, Stream } from "effect";
 import { Command, Component, Mount, Subscription, UiSchema } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
-import { ListNavigation } from "effect/ui/kit";
+import { ListNavigation, Popover } from "effect/ui/kit";
 
 import { cardsSection, packagesSection, terminalSection } from "./beyond.ts";
 import { colorsSection, layoutSection, typographySection } from "./brand.ts";
@@ -175,6 +176,15 @@ export const AppMessage = UiSchema.TaggedEnum({
   ClickedUnsplit: { group: Schema.String },
   ClickedDuplicate: { group: Schema.String },
   ClickedPin: { group: Schema.String, pinned: Schema.Boolean },
+  OpenedGrouping: { group: Schema.String, rename: Schema.NullOr(Schema.String) },
+  TypedCollection: { draft: Schema.String },
+  ClosedGrouping: {},
+  JoinedCollection: { name: Schema.NullOr(Schema.String) },
+  ChangedCollection: {
+    name: Schema.String,
+    next: Schema.NullOr(Schema.String),
+    collapsed: Schema.Boolean,
+  },
   ClickedMoveTab: { group: Schema.String },
   CanceledMoveTab: {},
   OpenedTabMenu: { group: Schema.String, fromKeyboard: Schema.Boolean },
@@ -237,6 +247,13 @@ const AppModel = Schema.Struct({
   stripHint: Schema.NullOr(Schema.Struct({ group: Schema.String, after: Schema.Boolean })),
   resizing: Schema.NullOr(Resizing),
   tabMenu: Schema.NullOr(Schema.Struct({ group: Schema.String, fromKeyboard: Schema.Boolean })),
+  grouping: Schema.NullOr(
+    Schema.Struct({
+      group: Schema.String,
+      rename: Schema.NullOr(Schema.String),
+      draft: Schema.String,
+    }),
+  ),
   movingTab: Schema.NullOr(Schema.String),
   renaming: Schema.NullOr(
     Schema.Struct({ group: Schema.String, label: Schema.String, draft: Schema.String }),
@@ -256,6 +273,7 @@ const idleTabs = {
   resizing: null,
   renaming: null,
   tabMenu: null,
+  grouping: null,
   movingTab: null,
   tabQuery: null,
 } as const;
@@ -338,7 +356,9 @@ const listedTabs = (set: Tabs, query: string, recent: AppModel["recent"] = []) =
   return term === ""
     ? groups
     : groups.filter((group) =>
-        `${group.name ?? ""} ${labelOfGroup(group)}`.toLowerCase().includes(term),
+        `${group.collection?.name ?? ""} ${group.name ?? ""} ${labelOfGroup(group)}`
+          .toLowerCase()
+          .includes(term),
       );
 };
 
@@ -846,6 +866,170 @@ const splitLabels = {
   close: (label: string) => `Close ${label}`,
 };
 
+const CollectionName = Html.ref("CollectionName", "input");
+const groupingView = (h: Html.H<AppMessage>, { set, grouping }: AppModel) => {
+  const tab = set.groups.find((group) => group.id === grouping?.group);
+  const current = tab?.collection;
+  const names = new Map<string, number>();
+  for (const { collection } of set.groups) {
+    if (collection) {
+      names.set(collection.name, (names.get(collection.name) ?? 0) + 1);
+    }
+  }
+  const rename = grouping?.rename;
+  const draft = Workspace.cleanName(grouping?.draft);
+  const taken = draft && draft !== rename && names.has(draft);
+  const join = (name: string | null) => AppMessage.JoinedCollection({ name });
+  const submit =
+    rename && current
+      ? AppMessage.ChangedCollection({
+          name: rename,
+          next: draft ?? rename,
+          collapsed: current.collapsed,
+        })
+      : join(draft ?? "");
+  return Popover(h, {
+    key: "tab-groups",
+    props: {
+      open: Boolean(tab),
+      anchor: tab && tabMenuAnchor(tab.id),
+      side: "bottom",
+      align: "start",
+      sideOffset: 5,
+      collisionPadding: 8,
+      finalFocus: false,
+    },
+    onEmit: {
+      RequestedOpen: () => undefined,
+      RequestedClose: () => AppMessage.ClosedGrouping(),
+      Settled: () => undefined,
+    },
+    view: (popover) =>
+      h.div.class("ui-contents").children(
+        popover.portal(h.div)?.children(
+          popover
+            .positioner(h.div)
+            .class("ui-tab-list-positioner")
+            .children(
+              popover
+                .popup(h.div)
+                .class("ui-tab-list workspace-list")
+                .children(
+                  popover
+                    .title(h.h2)
+                    .class("ui-tab-list-recent truncate shrink-0")
+                    .children(
+                      rename
+                        ? "Rename group"
+                        : tab
+                          ? `Tab group · ${tab.name ?? labelOfGroup(tab)}`
+                          : "Tab group",
+                    ),
+                  h.form
+                    .class("space-y-2 p-2 shrink-0")
+                    .on("submit", submit, { preventDefault: true })
+                    .children(
+                      h.div.class("flex items-center gap-2").children(
+                        h.label.class("ui-field min-w-0 flex-1").children(
+                          popover
+                            .initialFocus(h.input)
+                            .ref(CollectionName)
+                            .attrs({
+                              type: "text",
+                              "aria-label": "Group name",
+                              placeholder: rename ? "Group name" : "New group name",
+                              autocomplete: "off",
+                              maxlength: String(Workspace.defaults.maxName),
+                              "aria-invalid": taken ? "true" : undefined,
+                            })
+                            .value(grouping?.draft ?? "")
+                            .on("input", ({ value }) =>
+                              AppMessage.TypedCollection({ draft: value }),
+                            ),
+                        ),
+                        h.button
+                          .class("ui-button")
+                          .attrs({ type: "submit", "data-variant": "primary" })
+                          .disabled(!draft || draft === rename || Boolean(taken))
+                          .children(rename ? "Save" : "Create"),
+                      ),
+                      taken &&
+                        h.p
+                          .class("text-sm text-destructive")
+                          .attr("role", "alert")
+                          .children("That group already exists."),
+                    ),
+                  !rename &&
+                    names.size > 0 &&
+                    h.div.class("ui-tab-list-items").children(
+                      h.ul.children(
+                        [...names].map(([name, count]) => {
+                          const selected = current?.name === name;
+                          return h.li
+                            .key(name)
+                            .class("ui-tab-list-item")
+                            .attr("data-active", selected ? "" : undefined)
+                            .children(
+                              h.button
+                                .class("ui-tab-list-pick")
+                                .attrs({
+                                  type: "button",
+                                  "aria-current": selected ? "true" : undefined,
+                                  title: name,
+                                })
+                                .on("click", join(name))
+                                .children(
+                                  Icon(h, Layers01Icon, "ui-icon-sm"),
+                                  h.span.class("truncate flex-1").children(name),
+                                  `${count} ${count === 1 ? "tab" : "tabs"}`,
+                                ),
+                              selected &&
+                                tab &&
+                                h.button
+                                  .class("ui-tab-list-close")
+                                  .attrs({
+                                    type: "button",
+                                    title: "Rename group",
+                                    "aria-label": "Rename group",
+                                  })
+                                  .on(
+                                    "click",
+                                    AppMessage.OpenedGrouping({ group: tab.id, rename: name }),
+                                  )
+                                  .children(Icon(h, PencilEdit01Icon, "ui-icon-xs")),
+                            );
+                        }),
+                      ),
+                    ),
+                  !rename && current && h.div.class("ui-menu-separator shrink-0"),
+                  !rename &&
+                    current &&
+                    h.button
+                      .class("workspace-new")
+                      .attr("type", "button")
+                      .on("click", join(null))
+                      .children(Icon(h, Unlink02Icon, "ui-icon-sm"), "Remove tab from group"),
+                  !rename &&
+                    current &&
+                    h.button
+                      .class("workspace-new")
+                      .attr("type", "button")
+                      .on(
+                        "click",
+                        AppMessage.ChangedCollection({
+                          name: current.name,
+                          next: null,
+                          collapsed: false,
+                        }),
+                      )
+                      .children(Icon(h, Layers01Icon, "ui-icon-sm"), "Dissolve group"),
+                ),
+            ),
+        ),
+      ),
+  });
+};
+
 const tabsView = (h: Html.H<AppMessage>, model: AppModel) => {
   const { set, dragging, paneHint, space } = model;
   // While a pane or a sidebar entry is dragged over a pane, the tab on screen shows where it
@@ -955,6 +1139,17 @@ const tabsView = (h: Html.H<AppMessage>, model: AppModel) => {
             disabled: false,
             message: AppMessage.ClickedPin({ group: menuGroup.id, pinned: !menuGroup.pinned }),
           },
+          ...(menuGroup.pinned
+            ? []
+            : [
+                {
+                  value: "group",
+                  label: menuGroup.collection ? "Change group…" : "Add to group…",
+                  icon: Layers01Icon,
+                  disabled: false,
+                  message: AppMessage.OpenedGrouping({ group: menuGroup.id, rename: null }),
+                },
+              ]),
           {
             value: "move",
             label: "Move to workspace…",
@@ -1023,6 +1218,7 @@ const tabsView = (h: Html.H<AppMessage>, model: AppModel) => {
   const tabInfo = (group: Workspace.Group<SitePane>) => ({
     id: group.id,
     name: group.name,
+    collection: group.collection,
     mark: !Workspace.isSplit(group) && mark(group.columns[0][0]),
     pages: Workspace.panesOf(group).map((pane) => ({ id: pane.id, label: labelOf(pane.section) })),
   });
@@ -1044,6 +1240,15 @@ const tabsView = (h: Html.H<AppMessage>, model: AppModel) => {
         : [splitButton(Workspace.activePane(set))],
     entries: set.groups.map((group) => ({
       ...tabInfo(group),
+      collection: group.collection && {
+        ...group.collection,
+        label: `${group.collection.collapsed ? "Expand" : "Collapse"} ${group.collection.name}`,
+        onToggle: AppMessage.ChangedCollection({
+          name: group.collection.name,
+          next: group.collection.name,
+          collapsed: !group.collection.collapsed,
+        }),
+      },
       focus: group.focus,
       panel: () => groupView(group),
       onClose: closeOf(group),
@@ -1225,7 +1430,11 @@ const update = AppDef.update({
     if (
       current.set.groups.length === set.groups.length &&
       current.set.groups.every(
-        (group, i) => group.id === set.groups[i]?.id && group.pinned === set.groups[i]?.pinned,
+        (group, i) =>
+          group.id === set.groups[i]?.id &&
+          group.pinned === set.groups[i]?.pinned &&
+          group.collection?.name === set.groups[i]?.collection?.name &&
+          group.collection?.collapsed === set.groups[i]?.collection?.collapsed,
       )
     ) {
       return $.evolve({ others });
@@ -1363,6 +1572,51 @@ const update = AppDef.update({
       ? next
       : next.run(HtmlCommand.focus(TabListPick.at(group), () => Component.noop));
   },
+  OpenedGrouping: ($, { group, rename }) => {
+    const opened = $.evolve({ tabMenu: null, grouping: { group, rename, draft: rename ?? "" } });
+    return rename
+      ? opened.run(
+          HtmlCommand.focus(CollectionName, () => Component.noop),
+          HtmlCommand.select(CollectionName, () => Component.noop),
+        )
+      : opened;
+  },
+  TypedCollection: ($, { draft }) =>
+    $.model.grouping ? $.evolve({ grouping: { ...$.model.grouping, draft } }) : $.model,
+  ClosedGrouping: ($) =>
+    $.evolve({ grouping: null }).run(
+      HtmlCommand.focus(StripTab.at($.model.set.active), () => Component.noop),
+    ),
+  JoinedCollection: ($, { name }) => {
+    const { grouping, set } = $.model;
+    if (!grouping || name === "") {
+      return $.model;
+    }
+    return $.evolve({
+      grouping: null,
+      set: Workspace.setCollection(set, grouping.group, name ?? undefined),
+    }).run(HtmlCommand.focus(StripTab.at(set.active), () => Component.noop));
+  },
+  ChangedCollection: ($, { name, next, collapsed }) => {
+    const { set, recent, grouping } = $.model;
+    const collection = next ? { name: next, collapsed } : undefined;
+    const updated = Workspace.updateCollection(set, name, collection);
+    if (updated === set) {
+      return $.model;
+    }
+    const changed = $.evolve({
+      grouping: null,
+      set: updated,
+      recent: recent.map((entry) =>
+        entry.group.collection?.name === name
+          ? { ...entry, group: { ...entry.group, collection } }
+          : entry,
+      ),
+    });
+    return grouping
+      ? changed.run(HtmlCommand.focus(StripTab.at(set.active), () => Component.noop))
+      : changed;
+  },
   ClickedMoveTab: ($, { group }) => $.evolve({ ...dragEnded, movingTab: group, tabMenu: null }),
   CanceledMoveTab: ($) =>
     $.evolve({ movingTab: null }).run(
@@ -1464,7 +1718,7 @@ const update = AppDef.update({
   // entry opens in a new tab there; dropped on the strip itself or on +, at its end.
   DroppedOnStrip: ($, { beside, after, tab, group, section }) => {
     const { set } = $.model;
-    const place = { beside: beside ?? Arr.lastNonEmpty(set.groups).id, after };
+    const place = { beside, after };
     let next = set;
     if (group !== null) {
       next = Workspace.placeGroup(set, group, place);
@@ -1472,7 +1726,7 @@ const update = AppDef.update({
       next = Workspace.focus(Workspace.separate(set, tab, place), tab);
     } else if (section !== null) {
       const opened = openTab(set, sectionOf(section));
-      next = Workspace.placeGroup(opened, opened.active, place);
+      next = opened === set ? set : Workspace.placeGroup(opened, opened.active, place);
     }
     return $.evolve({ ...dragEnded, set: next }).run(...follow(set, next));
   },
@@ -1628,6 +1882,7 @@ export const App = AppDef.make({
             .class("ui-contents")
             .children(tabsView(h, model)),
         }),
+        groupingView(h, model),
         palette(h, model),
         settingsWindow(h, model),
       ),

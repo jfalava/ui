@@ -30,6 +30,20 @@ const validLayout = Schema.makeFilter(({ set, recent }: Layout) => {
   ) {
     return false;
   }
+  // A collection has one disclosure in the strip, even when all its tabs are hidden.
+  const collections = new Set<string>();
+  for (const [index, { collection }] of set.groups.entries()) {
+    if (collection) {
+      const previous = set.groups[index - 1]?.collection;
+      if (
+        collections.has(collection.name) &&
+        (previous?.name !== collection.name || previous.collapsed !== collection.collapsed)
+      ) {
+        return false;
+      }
+      collections.add(collection.name);
+    }
+  }
   const ids = new Set<string>();
   const claim = (id: string, prefix: string) => {
     if (
@@ -47,6 +61,8 @@ const validLayout = Schema.makeFilter(({ set, recent }: Layout) => {
     const panes = Workspace.panesOf(group);
     return (
       claim(group.id, "g") &&
+      (!group.collection ||
+        (!group.pinned && Workspace.cleanName(group.collection.name) === group.collection.name)) &&
       group.columns.length <= (group.rowsFirst ? maxRows : maxColumns) &&
       group.columns.every((column) => column.length <= (group.rowsFirst ? maxColumns : maxRows)) &&
       panes.some((pane) => pane.id === group.focus) &&

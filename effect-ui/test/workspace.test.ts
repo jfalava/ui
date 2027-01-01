@@ -111,6 +111,58 @@ describe("workspace", () => {
     expect(reopened).toEqual(moved);
   });
 
+  it("keeps a collection together through drops, pinning and detaching a pane", () => {
+    const middle = W.open(split, document("middle"));
+    const set = W.open(middle, document("last"));
+    const first = W.setCollection(set, split.active, " Drafts ");
+    const joined = W.setCollection(first, set.active, "Drafts");
+    expect(joined.groups.map((group) => group.id)).toEqual([
+      split.active,
+      set.active,
+      middle.active,
+    ]);
+    const folded = W.updateCollection(joined, "Drafts", { name: "Review", collapsed: true });
+    const dropped = W.placeGroup(folded, middle.active, { beside: set.active, after: false });
+    expect(dropped.groups.map((group) => group.id)).toEqual([
+      split.active,
+      middle.active,
+      set.active,
+    ]);
+    const singles = W.unsplit(dropped, split.active);
+    expect(singles.groups).toHaveLength(4);
+    for (const group of singles.groups) {
+      expect(group.collection).toEqual({ name: "Review", collapsed: true });
+    }
+    const pinned = W.setPinned(singles, middle.active, true);
+    expect(pinned.groups[0].collection).toBeUndefined();
+    expect(W.setCollection(pinned, middle.active, "Review")).toBe(pinned);
+    const outside = W.placeGroup(pinned, set.active, { beside: null, after: true });
+    expect(W.activeGroup(outside).collection).toBeUndefined();
+    expect(W.activePane(outside)).toBe(W.activePane(set));
+  });
+
+  it("uses the destination's fold state when restoring or transferring a tab", () => {
+    const foreign = W.activeGroup(W.setCollection(split, split.active, "Review"));
+    const created = W.setCollection(initial, initial.active, "Review");
+    const collection = { name: "Review", collapsed: true };
+    const target = W.open(W.updateCollection(created, "Review", collection), document("outside"));
+    const copied = W.copyGroup(target, foreign);
+    expect(copied.groups.map((g) => g.collection)).toEqual([collection, collection, undefined]);
+    const restored = W.restore(
+      initial,
+      W.snapshot(copied, (pane) => pane.title),
+      read,
+    );
+    expect(W.activeGroup(restored).collection).toEqual(collection);
+    const removed = W.closeGroup(copied, copied.active);
+    const expanded = W.updateCollection(removed, "Review", { ...collection, collapsed: false });
+    const reopened = W.reopenGroup(expanded, { group: W.activeGroup(copied), order: [] });
+    expect(W.activeGroup(reopened).collection?.collapsed).toBe(false);
+    expect(
+      W.updateCollection(reopened, "Review", undefined).groups.map((g) => g.collection),
+    ).toEqual([undefined, undefined, undefined]);
+  });
+
   it("reopens bulk-closed tabs out of order without losing split state or replacing live tabs", () => {
     const named = W.rename(
       W.resize(split, "g0", { axis: "column", column: 0, index: 0 }, 0.3),

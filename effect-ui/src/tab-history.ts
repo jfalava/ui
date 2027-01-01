@@ -346,7 +346,14 @@ export const make = <R>({ href, resolve, home, isHome }: TabHistoryConfig<R>) =>
       const name = Workspace.cleanName(saved.groups[0].name);
       return {
         ...set,
-        groups: [{ ...Workspace.single(set.active, tab), name, pinned: saved.groups[0].pinned }],
+        groups: [
+          {
+            ...Workspace.single(set.active, tab),
+            name,
+            pinned: saved.groups[0].pinned,
+            collection: saved.groups[0].collection,
+          },
+        ],
       };
     }
     const restored = Workspace.restore(set, saved, readTab, Workspace.defaults, (a, b) =>

@@ -22,6 +22,7 @@ export const TabListPick = Html.ref("TabListPick", "button");
 export const TabListSearch = Html.ref("TabListSearch", "input");
 const menuPrefix = "tab-menu-";
 const keyboardPrefix = "tab-key-";
+export const tabMenuAnchor = (id: string) => `${menuPrefix}${id}`;
 
 const SelectOnMount = Mount.make("SelectOnMount", {}, (input: HTMLInputElement) =>
   Effect.callback<never>(() => {
@@ -117,6 +118,10 @@ export type ChromeTab<M, R = never> = Readonly<{
   onListClose?: M;
   /** Pinned entries replace both quick-close actions with Unpin. */
   pin?: Readonly<{ label: string; unpin: string; onUnpin: M }> | undefined;
+  /** Adjacent tabs with the same collection share one disclosure button. */
+  collection?:
+    | Readonly<{ name: string; collapsed: boolean; onToggle: M; label: string }>
+    | undefined;
 }>;
 
 export type ChromeTabsConfig<M, R = never> = Readonly<{
@@ -161,7 +166,10 @@ export type ChromeTabsConfig<M, R = never> = Readonly<{
       reopen: (name: string) => string;
       entries: ReadonlyArray<
         Pick<ChromeTab<M, R>, "id" | "name" | "pages" | "mark"> &
-          Readonly<{ unavailable?: string | undefined }>
+          Readonly<{
+            unavailable?: string | undefined;
+            collection?: { readonly name: string } | undefined;
+          }>
       >;
     }>;
     search?:
@@ -235,7 +243,11 @@ const tabList = <M, R>(h: Html.H<M>, { entries, active, list, labels }: ChromeTa
     const name = tabName(entry);
     const label = !tab && recent ? recent.reopen(name) : name;
     const detail =
-      entry.unavailable ?? (entry.name && entry.pages.map((page) => page.label).join(" · "));
+      entry.unavailable ??
+      ([entry.collection?.name, entry.name && entry.pages.map((page) => page.label).join(" · ")]
+        .filter(Boolean)
+        .join(" · ") ||
+        undefined);
     const selected = entry.id === active;
     return h.li
       .key(entry.id)
@@ -430,14 +442,23 @@ export const ChromeTabs = <M, R = never>(h: Html.H<M>, config: ChromeTabsConfig<
     "aria-keyshortcuts": newTab.shortcut,
     "data-section-drop": flag(drag?.sectionDrop === true),
   });
+  const visible = (entry: ChromeTab<M, R>) => !entry.collection?.collapsed || entry.id === active;
   return Tabs(h, {
-    props: { value: active, tabs: entries.map(({ id }) => ({ value: id })), keepMounted: true },
+    props: {
+      value: active,
+      tabs: entries.filter(visible).map(({ id }) => ({ value: id })),
+      keepMounted: true,
+    },
     onEmit: { Selected: ({ value }) => config.onSelect(value) },
     view: (tabs) => {
-      const panels = entries.map((entry) => ({
-        entry,
-        panel: tabs.panel({ element: h.section.class("ui-group"), value: entry.id }),
-      }));
+      // Folded tabs leave the arrow-key order, but keep their live panel and scroll position.
+      const panels = entries.map((entry) => {
+        const element = h.section.key(entry.id).class("ui-group");
+        const panel = visible(entry)
+          ? tabs.panel({ element, value: entry.id })
+          : element.attr("hidden", "");
+        return { entry, panel };
+      });
       // The kit points each tab at its panel, but can't reach the tabs inside the ContextMenu.
       const panelIds = new Map(
         panels.map(({ entry, panel }) => [entry.id, panel && View.build(panel, []).attrs["id"]]),
@@ -455,8 +476,40 @@ export const ChromeTabs = <M, R = never>(h: Html.H<M>, config: ChromeTabsConfig<
                 .on("drop", ({ data }) => drop(null, true, data))
             : list
         ).children(
-          entries.map((entry) => {
-            const { id, pages, name, pin } = entry;
+          entries.flatMap((entry, index) => {
+            const { id, pages, name, pin, collection } = entry;
+            let heading;
+            if (collection && collection.name !== entries[index - 1]?.collection?.name) {
+              const members = entries.filter((other) => other.collection?.name === collection.name);
+              const last = members.at(-1) ?? entry;
+              const toggle = h.button
+                .key(`collection:${collection.name}`)
+                .class("ui-tab-collection")
+                .attrs({
+                  type: "button",
+                  "aria-expanded": collection.collapsed ? "false" : "true",
+                  "aria-label": collection.label,
+                  title: collection.label,
+                  "data-drop": flag(drag?.hint?.group === last.id && drag.hint.after),
+                })
+                .on("click", collection.onToggle);
+              heading = (
+                drag
+                  ? toggle
+                      .dropTarget({ accepts, dropEffect: "move" })
+                      .on("dragover", drag.onHover(last.id, true))
+                      .on("dragleave", drag.onLeave(last.id))
+                      .on("drop", ({ data }) => drop(last.id, true, data))
+                  : toggle
+              ).children(
+                Icon(h, ArrowDown01Icon, "ui-icon-xs"),
+                h.span.children(collection.name),
+                h.small.children(String(members.length)),
+              );
+            }
+            if (!visible(entry)) {
+              return [heading];
+            }
             const split = pages.length > 1;
             const tab = split || pin ? null : (pages[0]?.id ?? null);
             const label = pages.map((page) => page.label).join(" · ");
@@ -465,7 +518,7 @@ export const ChromeTabs = <M, R = never>(h: Html.H<M>, config: ChromeTabsConfig<
               drag?.hint?.group === id ? (drag.hint.after ? "after" : "before") : undefined;
             const item = h.div.key(id).class("ui-strip-item");
             const base = (
-              trigger ? trigger(item.attrs({ id: `${menuPrefix}${id}`, tabindex: "-1" })) : item
+              trigger ? trigger(item.attrs({ id: tabMenuAnchor(id), tabindex: "-1" })) : item
             )
               .style({
                 "--pages": String(pages.length),
@@ -477,6 +530,7 @@ export const ChromeTabs = <M, R = never>(h: Html.H<M>, config: ChromeTabsConfig<
                 "data-drop-position": hint,
                 "data-moving": flag(drag?.dragging?.group === id),
                 "data-menu-target": flag(entry === target),
+                "data-collection": collection?.name,
               })
               .on(
                 "mousedown",
@@ -484,7 +538,7 @@ export const ChromeTabs = <M, R = never>(h: Html.H<M>, config: ChromeTabsConfig<
                   button === 1 && !pin && draft === undefined ? entry.onClose : undefined,
                 { preventDefault: true },
               );
-            return (
+            const content = (
               drag
                 ? base
                     .draggable(
@@ -542,7 +596,7 @@ export const ChromeTabs = <M, R = never>(h: Html.H<M>, config: ChromeTabsConfig<
                     .attrs({
                       title: name === undefined ? label : `${name}\n${label}`,
                       "aria-controls": panelIds.get(id),
-                      "aria-description": pin?.label,
+                      "aria-description": pin?.label ?? collection?.name,
                     })
                     .forward((node) => {
                       // Effect dispatches keydown only to the innermost handler. Share the
@@ -607,6 +661,7 @@ export const ChromeTabs = <M, R = never>(h: Html.H<M>, config: ChromeTabsConfig<
                     entry.onClose,
                   ),
             );
+            return [heading, content];
           }),
         );
       };
@@ -621,7 +676,7 @@ export const ChromeTabs = <M, R = never>(h: Html.H<M>, config: ChromeTabsConfig<
                   open: target !== undefined,
                   disabled: Boolean(rename?.editing),
                   finalFocus: !rename?.editing,
-                  anchor: target && `${menuPrefix}${target.id}`,
+                  anchor: target && tabMenuAnchor(target.id),
                   sideOffset: 5,
                   alignOffset: 0,
                   collisionPadding: 8,
