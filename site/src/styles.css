@@ -32,6 +32,37 @@
     @apply p-2 pt-0 md:pt-1;
   }
 
+  .workspace-trigger {
+    @apply flex min-h-9 max-w-full items-center gap-1.5 rounded-md px-2 hover:bg-raised focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring md:max-w-52;
+  }
+  .workspace-trigger[data-popup-open] {
+    @apply bg-accent text-accent-foreground shadow-(--press-sunk);
+  }
+  .workspace-new {
+    @apply flex min-h-9 shrink-0 items-center gap-2 rounded-sm px-2 font-medium text-heading hover:bg-nested focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring;
+  }
+  /* The popover inherits the frame title's tightly tracked, single-line heading. */
+  .workspace-list {
+    @apply font-normal tracking-normal whitespace-normal data-closed:invisible;
+  }
+  .workspace-list form,
+  .workspace-list .workspace-confirm {
+    @apply overflow-y-auto;
+  }
+  @media (pointer: coarse), (width < 48rem) {
+    .workspace-trigger,
+    .workspace-new,
+    .workspace-list :is(.ui-button, .ui-icon-button, label, .ui-field input) {
+      @apply min-h-11;
+    }
+    .workspace-list .ui-field input {
+      @apply text-base;
+    }
+    .workspace-list .ui-icon-button {
+      @apply w-11;
+    }
+  }
+
   @media (forced-colors: none) {
     .restore-switch {
       @apply h-5 w-9 shrink-0 cursor-pointer appearance-none rounded-full bg-nested p-0.5 text-muted-foreground inset-shadow-sunk checked:bg-accent checked:text-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50;

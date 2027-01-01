@@ -64,7 +64,7 @@ import { Toasts } from "@jfalava/ui-effect-ui/toast";
 import * as Workspace from "@jfalava/ui-effect-ui/workspace";
 import { Divider } from "@jfalava/ui-effect-ui/workspace";
 import type { Side } from "@jfalava/ui-effect-ui/workspace";
-import { Array as Arr, Effect, Schema, Stream } from "effect";
+import { Array as Arr, Effect, Option, Schema, Stream } from "effect";
 import { Command, Component, Mount, Subscription, UiSchema } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
 import { ListNavigation } from "effect/ui/kit";
@@ -90,8 +90,17 @@ import {
   sectionOf,
   sectionOfAddress,
 } from "./sections.ts";
-import { afterClose, Layout, paneOf, StorageMode, workspaceKey } from "./workspace.ts";
+import {
+  afterClose,
+  decodeWorkspaces,
+  inRecentOrder,
+  paneOf,
+  StorageMode,
+  workspaceKey,
+  Workspaces,
+} from "./workspace.ts";
 import type { SitePane, Tabs } from "./workspace.ts";
+import { WorkspaceSwitcher } from "./WorkspaceSwitcher.ts";
 
 /**
  * The page's root: the chrome (colour mode, the Sidebar's rail and drawer, the palette and the
@@ -145,6 +154,8 @@ export const AppMessage = UiSchema.TaggedEnum({
   SelectedSettings: { section: SettingsSection },
   ToggledRestore: {},
   ChangedStorage: { storage: StorageMode },
+  ChangedWorkspaces: { workspaces: Workspaces, switching: Schema.Boolean },
+  ReceivedWorkspaces: { text: Schema.String },
   Navigated: { href: Schema.String, isNewTab: Schema.Boolean },
   ChangedAddress: { section: Schema.NullOr(Schema.String) },
   ClickedHeading: { pane: Schema.String, section: Schema.String },
@@ -207,7 +218,8 @@ const AppModel = Schema.Struct({
   /** The Sidebar footer's Appearance menu. */
   isMenuOpen: Schema.Boolean,
   settings: Schema.NullOr(SettingsSection),
-  ...Layout.fields,
+  ...Workspaces.fields,
+  workspaceRevision: Schema.Int,
   storage: StorageMode,
   /** The panels' size, which decides whether a split fits. */
   space: StageSize,
@@ -224,13 +236,20 @@ const AppModel = Schema.Struct({
 type AppModel = typeof AppModel.Type;
 
 const dragEnded = { dragging: null, paneHint: null, stripHint: null } as const;
+const idleTabs = {
+  ...dragEnded,
+  resizing: null,
+  renaming: null,
+  tabMenu: null,
+  tabQuery: null,
+} as const;
 
 // COMMANDS: browser state outside the Model.
 
 const SaveWorkspace = Command.make(
   "SaveWorkspace",
-  { args: { ...Layout.fields, storage: StorageMode, toggled: Schema.Boolean } },
-  ({ set, recent, storage, toggled }) =>
+  { args: { ...Workspaces.fields, storage: StorageMode, toggled: Schema.Boolean } },
+  ({ name, set, recent, others, storage, toggled }) =>
     Effect.sync(() => {
       try {
         // A second window must not undo an opt-out by saving its own layout.
@@ -239,7 +258,7 @@ const SaveWorkspace = Command.make(
         }
         localStorage.setItem(
           workspaceKey,
-          storage === "off" ? "off" : JSON.stringify({ set, recent }),
+          storage === "off" ? "off" : JSON.stringify({ name, set, recent, others }),
         );
         return Component.noop;
       } catch {
@@ -512,8 +531,8 @@ const settingsWindow = (h: Html.H<AppMessage>, model: AppModel) =>
                 model.storage === "unavailable"
                   ? "This browser can’t save the layout. Changes last for this visit only."
                   : model.storage === "on"
-                    ? "Keep tabs, splits and history in this browser. Turn off to clear the saved copy."
-                    : "Start with one tab next time. Your current tabs stay open.",
+                    ? "Keep all workspaces in this browser. Turn off to clear every saved workspace."
+                    : "Start with one tab next time. Your workspaces stay open for this visit.",
               control: h.input
                 .class("restore-switch")
                 .attrs({ type: "checkbox", role: "switch", "aria-label": "Restore workspace" })
@@ -634,7 +653,7 @@ const sectionView = (
         open,
         title: "Tabs and panes",
         description:
-          "Right-click a tab or press Shift+F10 to rename, duplicate or split it. On a phone, hold a tab for its menu. Open All tabs to search open and recently closed tabs. Drag a sidebar link to the tab strip to open a tab, or to a pane edge to split it. Drag a pane by its title to move it. Drag the divider to resize, or double-click to balance the panes.",
+          "Use the workspace name beside search to switch layouts or create one from your open tabs. Right-click a tab or press Shift+F10 to rename, duplicate or split it. On a phone, hold a tab for its menu. Open All tabs to search open and recently closed tabs. Drag a sidebar link to the tab strip to open a tab, or to a pane edge to split it. Drag a pane by its title to move it. Drag the divider to resize, or double-click to balance the panes.",
         content: [
           specimen(
             h,
@@ -1086,7 +1105,7 @@ const AppDef = Html.component({
   props: Schema.Struct({
     theme: ThemeMode,
     isRailCollapsed: Schema.Boolean,
-    ...Layout.fields,
+    ...Workspaces.fields,
     storage: StorageMode,
   }),
   model: AppModel,
@@ -1120,6 +1139,34 @@ const update = AppDef.update({
   SelectedSettings: ($, { section: picked }) => $.evolve({ settings: picked }),
   ToggledRestore: ($) => $.evolve({ storage: $.model.storage === "on" ? "off" : "on" }),
   ChangedStorage: ($, { storage }) => $.evolve({ storage }),
+  ChangedWorkspaces: ($, { workspaces, switching }) =>
+    switching
+      ? $.evolve({
+          ...workspaces,
+          ...idleTabs,
+          workspaceRevision: $.model.workspaceRevision + 1,
+        }).run(...follow($.model.set, workspaces.set))
+      : $.evolve(workspaces),
+  // Refresh inactive layouts without forcing two browser windows onto the same workspace.
+  ReceivedWorkspaces: ($, { text }) => {
+    if ($.model.storage !== "on") {
+      return $.model;
+    }
+    if (text === "off") {
+      return $.evolve({ storage: "off" });
+    }
+    const saved = Option.getOrUndefined(decodeWorkspaces(text));
+    if (!saved) {
+      return $.model;
+    }
+    const all = inRecentOrder(saved);
+    const others = all.filter((entry) => entry.name !== $.model.name);
+    return others.length < all.length
+      ? $.evolve({ others })
+      : $.evolve({ ...saved, ...idleTabs, workspaceRevision: $.model.workspaceRevision + 1 }).run(
+          ...follow($.model.set, saved.set),
+        );
+  },
   // A pick closes the palette and the drawer, then runs its action or goes to its href: a
   // section in the focused pane, or in a new tab when asked.
   Navigated: ($, { href, isNewTab }) => {
@@ -1387,36 +1434,46 @@ export const App = AppDef.make({
   init: ($) => {
     const initial = $.set({
       ...$.props,
+      workspaceRevision: 0,
       isRailSettling: false,
       isDrawerOpen: false,
       isPaletteOpen: false,
       isMenuOpen: false,
       settings: null,
       space: { width: 0, height: 0, phone: false },
-      dragging: null,
-      paneHint: null,
-      stripHint: null,
-      resizing: null,
-      tabMenu: null,
-      renaming: null,
-      tabQuery: null,
+      ...idleTabs,
     });
-    const { set, recent, storage } = $.props;
+    const { name, set, recent, others, storage } = $.props;
     return storage === "on"
-      ? initial.run(SaveWorkspace.make({ set, recent, storage, toggled: false }))
+      ? initial.run(SaveWorkspace.make({ name, set, recent, others, storage, toggled: false }))
       : initial;
   },
   update: ($, message) => {
     const step = $.combine(update);
-    const { set, recent, storage, resizing } = step.model;
+    if (message._tag === "ReceivedWorkspaces") {
+      return step;
+    }
+    const { name, set, recent, others, storage, resizing } = step.model;
     const toggled = message._tag === "ToggledRestore";
     // Save a drag once, when the divider is released, not on every pointer move.
-    const changed = set !== $.model.set || recent !== $.model.recent || $.model.resizing !== null;
+    const changed =
+      message._tag === "ChangedWorkspaces" ||
+      set !== $.model.set ||
+      recent !== $.model.recent ||
+      $.model.resizing !== null;
     return toggled || (storage === "on" && !resizing && changed)
-      ? step.run(SaveWorkspace.make({ set, recent, storage, toggled }))
+      ? step.run(SaveWorkspace.make({ name, set, recent, others, storage, toggled }))
       : step;
   },
   subscriptions: ({ model }) => [
+    model.storage === "on" &&
+      Subscription.make(
+        "workspaces",
+        Stream.suspend(() => Stream.fromEventListener<StorageEvent>(window, "storage")).pipe(
+          Stream.filter((event) => event.key === workspaceKey),
+          Stream.map((event) => AppMessage.ReceivedWorkspaces({ text: event.newValue ?? "off" })),
+        ),
+      ),
     model.theme === "system" &&
       Subscription.make("system-theme", model.theme, () =>
         systemThemeChanges.pipe(Stream.map(() => AppMessage.ChangedSystemTheme())),
@@ -1443,11 +1500,29 @@ export const App = AppDef.make({
       children: h.div.class("min-h-dvh md:grid md:grid-cols-[auto_minmax(0,1fr)]").children(
         sidebarView(h, model),
         Frame(h, {
-          title: "Branding",
+          title: WorkspaceSwitcher(h, {
+            props: {
+              spaces: {
+                name: model.name,
+                set: model.set,
+                recent: model.recent,
+                others: model.others,
+              },
+              saving: model.storage === "on",
+            },
+            onEmit: {
+              Changed: ({ workspaces, switching }) =>
+                AppMessage.ChangedWorkspaces({ workspaces, switching }),
+            },
+          }),
           menuLabel: "Open sections",
           onOpenNavigation: AppMessage.RequestedOpenDrawer(),
           search: search(h),
-          content: tabsView(h, model),
+          // Pane ids are local to a workspace. Never carry demo state across matching ids.
+          content: h.div
+            .key(String(model.workspaceRevision))
+            .class("ui-contents")
+            .children(tabsView(h, model)),
         }),
         palette(h, model),
         settingsWindow(h, model),
