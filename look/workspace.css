@@ -145,20 +145,28 @@
   color: var(--foreground);
 }
 
-/* ---- The strip of tabs, as in Arc: a lone tab or a split view per entry ---- */
+/* ---- Workspace tabs: one page or a split view per entry ---- */
 
 .ui-tabs-root {
+  --workspace-line: color-mix(in oklab, var(--background), var(--foreground) 13%);
   padding: --spacing(2) --spacing(2) --spacing(2) 0;
+  background: var(--sidebar, var(--background));
 }
 
-/*
- * The strip and the page read as a binder: a line runs along the strip's foot, the tab on
- * screen opens into the page below it, and its sides curve out into that line.
- */
 .ui-strip-bar {
-  --tab-curve: --spacing(2);
+  --tab-curve: --spacing(1.5);
   align-items: center;
-  gap: --spacing(1);
+  gap: --spacing(0.5);
+  -webkit-user-select: none;
+  user-select: none;
+}
+.ui-strip-bar .ui-icon-button {
+  width: --spacing(7);
+  height: --spacing(7);
+}
+.ui-strip-bar button:disabled,
+.ui-pane-button:disabled {
+  opacity: 0.45;
 }
 /* During a sidebar drag, the space after the last tab belongs to the + button. */
 .ui-strip-new[data-section-drop] {
@@ -187,58 +195,55 @@
   flex: 0 1 auto;
   align-self: stretch;
   align-items: flex-end;
-  gap: --spacing(1);
-  min-height: --spacing(10);
-  /* Room on each side for the open tab's curves, which the scrolling strip would clip. */
-  padding: --spacing(1) calc(var(--tab-curve) + 1px) 0;
+  gap: --spacing(0.5);
+  min-height: --spacing(9);
+  padding: --spacing(0.5) calc(var(--tab-curve) + 1px) 0;
+  scroll-padding-inline: calc(var(--tab-curve) + 1px);
   scrollbar-width: none;
 }
-/*
- * With nothing before it in the bar, the strip starts over the page's rounded corner: the first
- * tab clears that corner too, so its curve meets the page's top edge where it runs straight.
- */
+/* Without leading tools the first tab shares the page's left edge. */
 .ui-strip-bar > .ui-strip:first-child,
 .ui-strip-bar > .ui-contents:first-child > .ui-strip:first-child {
-  padding-left: calc(var(--radius-panel, var(--radius-xl)) + var(--tab-curve) + 1px);
+  padding-left: 0;
+  & > .ui-strip-item:first-child .ui-strip-tab::before {
+    content: none;
+  }
 }
 
 .ui-strip-item {
   position: relative;
   align-items: center;
-  /* A width, not a flex-basis: the strip sizes itself to its tabs' widths. */
-  width: min(12rem + (var(--pages, 1) - 1) * 7rem, 30rem);
-  min-width: 6.5rem;
-  flex-shrink: 1;
-  height: --spacing(8);
+  max-width: min(14rem + (var(--pages, 1) - 1) * 7rem, 30rem);
+  min-width: min(6.5rem + (var(--pages, 1) - 1) * 4rem, 24rem);
+  height: --spacing(7.5);
   margin-bottom: --spacing(1);
   padding-right: --spacing(1);
-  border-radius: var(--radius-md);
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: var(--radius-lg);
   color: var(--muted-foreground);
   cursor: grab;
-  --tab-line: var(--line, var(--border));
+  --tab-line: var(--workspace-line);
 }
 .ui-strip-item:hover {
-  background: var(--raised);
+  background: color-mix(in oklab, var(--foreground) 7%, transparent);
+  color: var(--foreground);
 }
-.ui-strip-item:not(:has([aria-selected="true"]))
-  + .ui-strip-item:not(:has([aria-selected="true"])) {
-  background-image: linear-gradient(var(--line, var(--border)), var(--line, var(--border)));
-  background-position: left center;
-  background-repeat: no-repeat;
-  background-size: 1px 50%;
+.ui-strip-item:not(:hover, :has([aria-selected="true"]))
+  + .ui-strip-item:not(:hover, :has([aria-selected="true"]))::after {
+  content: "";
+  position: absolute;
+  inset: 22% auto 22% -2px;
+  width: 1px;
+  background: var(--workspace-line);
 }
-/*
- * The open tab shares its outline with the page. The page fades the same solid
- * color into the grain, including on detail pages without a title ribbon.
- */
 .ui-strip-item:has(.ui-strip-tab[aria-selected="true"]) {
-  min-width: 10rem;
-  height: --spacing(9);
+  height: --spacing(8.5);
   margin-bottom: 0;
   padding-bottom: --spacing(1);
-  border: 1px solid var(--tab-line);
-  border-bottom: 0;
-  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  border-color: var(--tab-line);
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
   background: var(--background);
   color: var(--foreground);
 }
@@ -303,17 +308,12 @@
   background: var(--foreground);
 }
 .ui-strip-item[data-drop-position="before"]::before {
-  left: -3px;
+  left: -2px;
 }
 .ui-strip-item[data-drop-position="after"]::before {
-  right: -3px;
+  right: -2px;
 }
 
-/* The bar is all controls, whose labels are not text to select. */
-.ui-strip-bar {
-  -webkit-user-select: none;
-  user-select: none;
-}
 .ui-strip-rename {
   -webkit-user-select: text;
   user-select: text;
@@ -325,19 +325,23 @@
   gap: --spacing(1.5);
   min-width: 0;
   height: 100%;
-  padding: 0 --spacing(2);
+  padding: 0 --spacing(1.5) 0 --spacing(2.5);
   border: 0;
   background: transparent;
   color: inherit;
   font-size: var(--control-text, 0.875rem);
+  font-weight: 500;
   text-align: left;
 }
-/* A split view's pages share its tab's width evenly, each truncated within its share. */
+.ui-strip-tab[aria-selected="true"] .ui-strip-label > svg {
+  color: var(--heading, var(--foreground));
+}
+/* Let shorter pane names give the longer ones room before truncating. */
 .ui-strip-label {
   display: flex;
   align-items: center;
   gap: --spacing(1.5);
-  flex: 1 1 0;
+  flex: 1 1 auto;
   min-width: 0;
 }
 .ui-strip-label > [role="img"] {
@@ -374,7 +378,7 @@
   align-self: stretch;
   width: 1px;
   margin-block: --spacing(2);
-  background: var(--line, var(--border));
+  background: var(--workspace-line);
 }
 .ui-strip-tab:has([data-focused]) .ui-strip-label:not([data-focused]) {
   color: var(--muted-foreground);
@@ -415,10 +419,6 @@
   opacity: 0;
   pointer-events: none;
 }
-.ui-strip-item:not(:hover, :focus-within, :has([aria-selected="true"])) .ui-strip-close {
-  position: absolute;
-  right: --spacing(1);
-}
 .ui-strip-item:hover .ui-strip-close,
 .ui-strip-close:focus-visible,
 .ui-strip-item:has(.ui-strip-tab[aria-selected="true"]) .ui-strip-close {
@@ -432,17 +432,16 @@
 
 /* ---- The page, or a split view's pages ---- */
 
-/*
- * The page under the open tab, a card with all four corners round. Its top edge is the
- * strip's line: pulled up into the strip's last row, where the open tab, positioned, paints
- * over it and its curves run into it.
- */
+/* The selected tab covers the page's top border, joining both surfaces. */
 .ui-group {
   height: calc(100% + 1px);
   margin-top: -1px;
-  border: 1px solid var(--line, var(--border));
+  border: 1px solid var(--workspace-line);
   border-radius: var(--radius-panel, var(--radius-xl));
-  background: linear-gradient(to bottom, var(--background), transparent --spacing(24));
+  background: var(--background);
+}
+.ui-strip-bar:has(> :first-child:is(.ui-strip, .ui-contents)) + .ui-stage > .ui-group:first-child {
+  border-top-left-radius: 0;
 }
 .ui-split-divider::before,
 .ui-split-measure,
@@ -453,18 +452,6 @@
   translate: -50% -50%;
   pointer-events: none;
 }
-.ui-split-divider::before {
-  content: "";
-  width: 3px;
-  height: 30px;
-  border-radius: 3px;
-  background: var(--muted-foreground);
-  opacity: 0.45;
-}
-.ui-split-divider[data-axis="row"]::before {
-  width: 30px;
-  height: 3px;
-}
 .ui-split-divider[data-active]::before {
   content: "↔";
   display: grid;
@@ -474,7 +461,6 @@
   background: var(--primary);
   color: var(--primary-foreground);
   border-radius: var(--radius-control, var(--radius-md));
-  opacity: 1;
   z-index: 5;
 }
 .ui-split-divider[data-active][data-axis="row"]::before {
@@ -500,49 +486,29 @@
   content: "";
   position: absolute;
   pointer-events: none;
-  border-radius: 1px;
-  background: var(--ring);
-  opacity: 0;
-  transition: opacity 120ms;
+  background: var(--workspace-line);
 }
 .ui-split-divider[data-axis="column"]::after {
-  inset: --spacing(3) calc(50% - 1px);
+  inset: -8px auto -8px 50%;
+  width: 1px;
 }
 .ui-split-divider[data-axis="row"]::after {
-  inset: calc(50% - 1px) --spacing(3);
+  inset: 50% -8px auto;
+  height: 1px;
 }
 .ui-split-divider:hover::after,
 .ui-split-divider:focus-visible::after,
 .ui-split-divider[data-active]::after {
-  opacity: 1;
+  background: var(--ring);
+  box-shadow: 0 0 0 1px var(--ring);
 }
-/* Keyboard focus lights the line and the grip; an outline would run over the panes' borders. */
+/* Focus lights the divider or pane label instead of outlining the whole pane. */
+.ui-pane:focus-visible,
 .ui-split-divider:focus-visible {
   outline: none;
 }
-.ui-split-divider:focus-visible::before {
-  background: var(--ring);
-  opacity: 1;
-}
 .ui-strip-new {
   view-transition-name: strip-new;
-}
-/* The page has the focus outline shown by its tab and, in a split view, its border. */
-.ui-pane:focus-visible {
-  outline: none;
-}
-.ui-pane[data-split] .ui-pane-frame {
-  --pane-bar: color-mix(in oklab, var(--foreground) 3%, var(--background));
-  --pane-ink: var(--foreground);
-  background: var(--background);
-  border: 1px solid var(--line, var(--border));
-  border-radius: var(--radius-lg);
-}
-/* In a split view, the focused page owns the URL and the browser's Back and Forward. */
-.ui-pane[data-split][data-focused] .ui-pane-frame {
-  --pane-bar: color-mix(in oklab, var(--primary) 8%, var(--background));
-  --pane-ink: color-mix(in oklab, var(--primary) 65%, var(--foreground));
-  border-color: var(--primary);
 }
 .ui-pane-body {
   scrollbar-width: thin;
@@ -555,25 +521,37 @@
 .ui-pane-handle {
   display: flex;
   align-items: center;
-  height: 2.5rem;
   flex: none;
-  padding-inline: --spacing(1) --spacing(2);
-  background: var(--pane-bar);
-  border-bottom: 1px solid var(--line, var(--border));
+  padding-bottom: --spacing(1.5);
+  border-bottom: 1px solid var(--workspace-line);
 }
 .ui-pane-grip {
   display: flex;
   flex: 1;
+  min-width: 0;
+  cursor: grab;
+  user-select: none;
+}
+.ui-pane-label {
+  display: flex;
   align-items: center;
   gap: --spacing(1.5);
   min-width: 0;
-  height: var(--control-height, 2.25rem);
+  height: --spacing(7);
   padding: 0 --spacing(2);
-  color: var(--pane-ink);
+  border-radius: var(--radius-md);
+  color: var(--muted-foreground);
+  background: color-mix(in oklab, var(--foreground) 6%, var(--background));
   font: 500 var(--type-sm, 0.875rem) var(--font-sans);
-  cursor: grab;
 }
-.ui-pane-grip > span {
+.ui-pane-grip:hover .ui-pane-label {
+  color: var(--foreground);
+}
+.ui-pane[data-focused] .ui-pane-label {
+  background: var(--selection, var(--nested));
+  color: var(--primary);
+}
+.ui-pane-label > span {
   max-width: 12rem;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -583,15 +561,15 @@
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  width: var(--control-height, 2.25rem);
-  height: var(--control-height, 2.25rem);
+  width: --spacing(7);
+  height: --spacing(7);
   padding: 0;
   border: 0;
   border-radius: var(--radius-control, var(--radius-md));
   background: transparent;
   color: var(--muted-foreground);
 }
-.ui-pane-button:hover {
+.ui-pane-button:not(:disabled):hover {
   background: var(--nested);
   color: var(--foreground);
 }
@@ -690,6 +668,8 @@
     gap: 0;
   }
   .ui-strip-bar .ui-icon-button,
+  .ui-strip-unsplit,
+  .ui-pane-button,
   .ui-tab-list-close {
     width: --spacing(11);
     height: --spacing(11);
@@ -730,15 +710,15 @@
     height: --spacing(11);
     margin-bottom: 0;
     padding-right: 0;
-    padding-bottom: --spacing(1);
+    padding-bottom: 0;
   }
   .ui-strip-tab {
     justify-content: center;
     padding-inline: --spacing(3);
+    height: --spacing(11);
   }
-  /* A split tab fits its labels, instead of sharing one width evenly. */
   .ui-strip-label {
-    flex: 0 1 auto;
+    height: 100%;
   }
   .ui-strip-bar > .ui-icon-button:disabled:not(.ui-strip-new),
   .ui-tab-list-trigger svg,

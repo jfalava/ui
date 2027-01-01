@@ -195,6 +195,7 @@ export type SplitPanesConfig<M, T extends Item, R = never> = Readonly<{
   projecting: boolean;
   preview: Readonly<{ group: Group<T>; incoming: T; side: Side }> | string | undefined;
   label: (tab: T) => string;
+  mark?: (tab: T) => View.Content<M>;
   content: (tab: T) => View.Input<M, R>;
   paper?: (tab: T) => string | undefined;
   actions?: (tab: T) => View.Input<M, R>;
@@ -285,7 +286,14 @@ export const SplitPanes = <M, T extends Item, R>(
                   .draggable({ [tabType]: tab.id }, { effectAllowed: "move" })
                   .on("dragstart", config.onDragStart(tab))
                   .on("dragend", config.onDragEnd)
-                  .children(Icon(h, DragDropHorizontalIcon, "ui-icon-xs"), h.span.children(label)),
+                  .children(
+                    h.span
+                      .class("ui-pane-label")
+                      .children(
+                        config.mark?.(tab) ?? Icon(h, DragDropHorizontalIcon, "ui-icon-xs"),
+                        h.span.children(label),
+                      ),
+                  ),
                 config.actions?.(tab),
                 button(labels.separate(label), SquareArrowUpRightIcon, config.onSeparate(tab)),
                 button(labels.close(label), Cancel01Icon, config.onClose(tab)),

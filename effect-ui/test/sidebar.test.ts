@@ -1,7 +1,8 @@
 import { Effect, Schema } from "effect";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
-import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
+import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
+import { TestHost } from "effect/ui/testing";
 import { expect, it } from "vitest";
 
 import { Sidebar, SidebarLabel } from "../src/sidebar.ts";
@@ -45,24 +46,24 @@ const Shell = Html.component({
 });
 
 it("keeps named links and distinguishes linked headings from labels in the rail", () =>
-  Effect.runPromise(
-    Effect.scoped(
-      Effect.gen(function* () {
-        const scene = yield* HtmlScene.make(Shell, {});
-        expect(() =>
-          scene
-            .click(HtmlLocator.role("button", { name: "Collapse" }))
+  expect(
+    Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const play = yield* HtmlPlay.make(Shell, {});
+          yield* play.click(HtmlLocator.role("button", { name: "Collapse" }));
+          yield* play
             .expect(HtmlLocator.role("button", { name: "Expand" }))
-            .toHaveAttribute("aria-expanded", "false")
+            .toHaveAttribute("aria-expanded", "false");
+          yield* play
             .expect(HtmlLocator.role("link", { name: "Home" }))
-            .toHaveAttribute("href", "/")
+            .toHaveAttribute("href", "/");
+          yield* play
             .expect(HtmlLocator.role("link", { name: "Work" }))
-            .toHaveAttribute("aria-current", "page")
-            .expect(HtmlLocator.role("link", { name: "About" }))
-            .toBeAbsent()
-            .expect(HtmlLocator.role("button", { name: "Settings" }))
-            .toExist(),
-        ).not.toThrow();
-      }),
+            .toHaveAttribute("aria-current", "page");
+          yield* play.expect(HtmlLocator.role("link", { name: "About" })).toBeAbsent();
+          yield* play.expect(HtmlLocator.role("button", { name: "Settings" })).toExist();
+        }).pipe(Effect.provide(TestHost.layer())),
+      ),
     ),
-  ));
+  ).resolves.toBeUndefined());
