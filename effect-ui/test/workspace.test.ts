@@ -30,6 +30,21 @@ describe("workspace", () => {
     expect(W.sizesOf(W.activeGroup(split)).columns).toEqual([1, 1]);
   });
 
+  it("copies a foreign split after the active tab even when their ids collide", () => {
+    const source = W.rename(W.dockNew(split, document("top"), "t0", "top", true), "g0", "Work");
+    const group = W.activeGroup(source);
+    const target = W.open(initial, document("last"), false);
+    const limits = { ...W.defaults, maxPanes: 5 };
+    expect(W.copyGroup(target, group, target.active, { ...limits, maxPanes: 4 })).toBe(target);
+    expect(W.copyGroup(target, group, target.active, { ...limits, maxColumns: 1 })).toBe(target);
+    const moved = W.copyGroup(target, group, target.active, limits);
+    expect(moved.groups.map((g) => g.name)).toEqual([undefined, "Work", undefined]);
+    expect(W.activeGroup(moved).rowsFirst).toBe(true);
+    expect(W.activePane(moved).title).toBe("top");
+    expect(new Set(moved.groups.flatMap(W.panesOf).map((p) => p.id)).size).toBe(5);
+    expect(W.closeGroup(moved, moved.active).groups).toEqual(target.groups);
+  });
+
   it("keeps pane identity through movement and hands focus to a neighbor on close", () => {
     const moved = W.moveToward(split, "right");
     expect(moved.groups).toHaveLength(2);

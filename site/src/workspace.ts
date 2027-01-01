@@ -7,7 +7,7 @@ import { sectionOf, sectionOfAddress } from "./sections.ts";
 const SitePane = Schema.Struct({ id: Schema.String, section: Schema.NullOr(Schema.String) });
 export type SitePane = typeof SitePane.Type;
 export type Tabs = Workspace.Workspace<SitePane>;
-const { Workspace: TabsSchema, Group } = Workspace.schema(SitePane);
+export const { Workspace: TabsSchema, Group } = Workspace.schema(SitePane);
 const Tabs: Schema.Codec<Tabs, typeof TabsSchema.Encoded> = TabsSchema;
 
 // Closed tabs refer to their former neighbors by id, so save the allocator with both lists.
@@ -93,6 +93,29 @@ export const inRecentOrder = ({
 export const paneOf =
   (section: string | null) =>
   (id: string): SitePane => ({ id, section });
+
+/** A move is one saved change to both layouts, never a close followed by a reopen. */
+export const moveTab = (spaces: Workspaces, group: typeof Group.Type, name: string): Workspaces => {
+  const [source, ...others] = inRecentOrder(spaces);
+  const target = others.find((entry) => entry.name === name);
+  const set: Tabs = target
+    ? Workspace.copyGroup(target.set, group)
+    : { groups: [group], active: group.id, next: source.set.next };
+  if (set === target?.set) {
+    return spaces;
+  }
+  const remaining =
+    source.set.groups.length === 1 ? Workspace.open(source.set, paneOf(null)) : source.set;
+  return {
+    name,
+    set,
+    recent: target?.recent ?? [],
+    others: [
+      { ...source, set: Workspace.closeGroup(remaining, group.id) },
+      ...others.filter((entry) => entry !== target),
+    ],
+  };
+};
 
 export const afterClose = ({ set, recent }: Layout, next: Tabs): Layout => {
   const order = set.groups.map((entry) => entry.id);

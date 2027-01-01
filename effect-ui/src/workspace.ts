@@ -178,9 +178,27 @@ export const duplicate = <T extends Pane>(
   limits = defaults,
   copyPane: (pane: T) => T = (pane) => pane,
 ): Workspace<T> => {
-  const index = set.groups.findIndex((g) => g.id === id);
-  const group = set.groups[index];
-  if (!group || paneCount(set) + panesOf(group).length > limits.maxPanes) {
+  const group = set.groups.find((g) => g.id === id);
+  return group ? copyGroup(set, group, id, limits, copyPane) : set;
+};
+
+/** Copy a complete tab from any workspace, allocating all IDs in the destination. */
+export const copyGroup = <T extends Pane>(
+  set: Workspace<T>,
+  group: Group<T>,
+  after = set.active,
+  limits = defaults,
+  copyPane: (pane: T) => T = (pane) => pane,
+): Workspace<T> => {
+  const index = set.groups.findIndex((g) => g.id === after);
+  if (
+    index === -1 ||
+    paneCount(set) + panesOf(group).length > limits.maxPanes ||
+    group.columns.length > (group.rowsFirst ? limits.maxRows : limits.maxColumns) ||
+    group.columns.some(
+      (band) => band.length > (group.rowsFirst ? limits.maxColumns : limits.maxRows),
+    )
+  ) {
     return set;
   }
   let next = set.next;

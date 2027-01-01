@@ -12,7 +12,7 @@ import { Html, HtmlCommand } from "effect/ui/html";
 import { ListNavigation, Popover } from "effect/ui/kit";
 
 import { labelOf } from "./sections.ts";
-import { inRecentOrder, paneOf, Workspaces } from "./workspace.ts";
+import { Group, inRecentOrder, moveTab, paneOf, Workspaces } from "./workspace.ts";
 
 const Name = Html.ref("WorkspaceName", "input");
 const Pick = Html.ref("PickWorkspace", "button");
@@ -38,6 +38,7 @@ const Message = UiSchema.TaggedEnum({
 });
 const Events = UiSchema.TaggedEnum({
   Changed: { workspaces: Workspaces, switching: Schema.Boolean },
+  CanceledMove: {},
 });
 const closed = { open: false, editor: null };
 
@@ -48,7 +49,11 @@ const nameTaken = (spaces: Workspaces, { draft, original }: typeof Editor.Type) 
 
 export const WorkspaceSwitcher = Html.component({
   name: "WorkspaceSwitcher",
-  props: Schema.Struct({ spaces: Workspaces, saving: Schema.Boolean }),
+  props: Schema.Struct({
+    spaces: Workspaces,
+    saving: Schema.Boolean,
+    moving: Schema.NullOr(Group),
+  }),
   model: Schema.Struct({ open: Schema.Boolean, editor: Schema.NullOr(Editor) }),
   message: Message,
   events: Events,
@@ -56,24 +61,26 @@ export const WorkspaceSwitcher = Html.component({
   init: () => closed,
   update: {
     Open: ($) => $.evolve({ open: true }),
-    Close: ($) => $.set(closed),
+    Close: ($) => ($.props.moving ? $.set(closed).emit(Events.CanceledMove()) : $.set(closed)),
     Move: ($, { from, key }) => {
-      const to = ListNavigation.target(key, { at: from, last: $.props.spaces.others.length });
+      const last = $.props.spaces.others.length - ($.props.moving ? 1 : 0);
+      const to = ListNavigation.target(key, { at: from, last });
       return to === undefined
         ? $.model
         : $.run(HtmlCommand.focus(Pick.at(String(to)), () => Component.noop));
     },
     Pick: ($, { name }) => {
-      const spaces = inRecentOrder($.props.spaces);
-      const next = spaces.find((entry) => entry.name === name);
-      return !next || next === spaces[0]
-        ? $.set(closed)
-        : $.set(closed).emit(
-            Events.Changed({
-              workspaces: { ...next, others: spaces.filter((entry) => entry !== next) },
-              switching: true,
-            }),
-          );
+      const { spaces, moving } = $.props;
+      const next = spaces.others.find((entry) => entry.name === name);
+      if (!next) {
+        return $.set(closed);
+      }
+      const workspaces = moving
+        ? moveTab(spaces, moving, name)
+        : { ...next, others: inRecentOrder(spaces).filter((entry) => entry !== next) };
+      return workspaces === spaces
+        ? $.model
+        : $.set(closed).emit(Events.Changed({ workspaces, switching: true }));
     },
     Edit: ($, { name }) =>
       $.evolve({ editor: { original: name, draft: name ?? "", copy: false, deleting: false } }).run(
@@ -94,6 +101,11 @@ export const WorkspaceSwitcher = Html.component({
       const name = Workspace.cleanName(editor?.draft);
       if (!editor || !name || nameTaken(spaces, editor)) {
         return $.model;
+      }
+      if ($.props.moving) {
+        return $.set(closed).emit(
+          Events.Changed({ workspaces: moveTab(spaces, $.props.moving, name), switching: true }),
+        );
       }
       if (editor.original === null) {
         const set = editor.copy ? spaces.set : Workspace.initial(paneOf(null));
@@ -134,8 +146,12 @@ export const WorkspaceSwitcher = Html.component({
         : $.model;
     },
   },
-  view: (h, { open, editor }) => {
-    const { spaces, saving } = h.props;
+  view: (h, model) => {
+    const { spaces, saving, moving } = h.props;
+    const { editor } = model;
+    const open = model.open || moving !== null;
+    const entries = moving ? spaces.others : inRecentOrder(spaces);
+    const panes = moving ? Workspace.panesOf(moving) : [];
     const title = `Switch workspace: ${spaces.name}`;
     const creating = editor?.original === null;
     const taken = editor && nameTaken(spaces, editor);
@@ -145,26 +161,33 @@ export const WorkspaceSwitcher = Html.component({
       .attr("type", "button")
       .on("click", Message.Cancel())
       .children("Cancel");
-    const heading = !editor
-      ? "Workspaces"
-      : editor.deleting
-        ? "Delete workspace?"
-        : creating
-          ? "New workspace"
-          : "Rename workspace";
+    const heading = moving
+      ? `Move ${moving.name ?? panes.map((pane) => labelOf(pane.section)).join(" · ")} to${editor ? " a new workspace" : "…"}`
+      : !editor
+        ? "Workspaces"
+        : editor.deleting
+          ? "Delete workspace?"
+          : creating
+            ? "New workspace"
+            : "Rename workspace";
     const body = !open
       ? null
       : !editor
         ? [
             h.div.class("ui-tab-list-items mt-1").children(
               h.ul.children(
-                inRecentOrder(spaces).map(({ name, set }, i) => {
+                entries.map(({ name, set }, i) => {
                   const count = set.groups.length;
-                  const detail = `${count} ${count === 1 ? "tab" : "tabs"} · ${labelOf(Workspace.activePane(set).section)}`;
+                  const current = name === spaces.name;
+                  const free = Workspace.defaults.maxPanes - Workspace.paneCount(set);
+                  const unavailable = panes.length > free;
+                  const detail = unavailable
+                    ? `Needs ${panes.length} ${panes.length === 1 ? "pane" : "panes"} · ${free} available`
+                    : `${count} ${count === 1 ? "tab" : "tabs"} · ${labelOf(Workspace.activePane(set).section)}`;
                   return h.li
                     .key(name)
                     .class("ui-tab-list-item")
-                    .attr("data-active", i === 0 ? "" : undefined)
+                    .attr("data-active", current ? "" : undefined)
                     .children(
                       h.button
                         .ref(Pick.at(String(i)))
@@ -174,7 +197,8 @@ export const WorkspaceSwitcher = Html.component({
                           title: name,
                           "aria-label": name,
                           "aria-description": detail,
-                          "aria-current": i === 0 ? "true" : undefined,
+                          "aria-current": current ? "true" : undefined,
+                          "aria-disabled": unavailable ? "true" : undefined,
                         })
                         .on("click", Message.Pick({ name }))
                         .on(
@@ -190,23 +214,25 @@ export const WorkspaceSwitcher = Html.component({
                           h.span
                             .class("ui-tab-list-label")
                             .children(h.span.children(name), h.small.children(detail)),
-                          i === 0 && Icon(h, Tick02Icon, "ui-icon-sm"),
+                          current && Icon(h, Tick02Icon, "ui-icon-sm"),
                         ),
-                      h.button
-                        .class("ui-tab-list-close")
-                        .attrs({
-                          type: "button",
-                          title: `Edit ${name}`,
-                          "aria-label": `Edit ${name}`,
-                        })
-                        .on("click", Message.Edit({ name }))
-                        .children(Icon(h, PencilEdit01Icon, "ui-icon-xs")),
+                      !moving &&
+                        h.button
+                          .class("ui-tab-list-close")
+                          .attrs({
+                            type: "button",
+                            title: `Edit ${name}`,
+                            "aria-label": `Edit ${name}`,
+                          })
+                          .on("click", Message.Edit({ name }))
+                          .children(Icon(h, PencilEdit01Icon, "ui-icon-xs")),
                     );
                 }),
               ),
             ),
-            h.div.class("ui-menu-separator shrink-0"),
+            entries.length > 0 && h.div.class("ui-menu-separator shrink-0"),
             h.button
+              .ref(Pick.at(String(entries.length)))
               .class("workspace-new")
               .attr("type", "button")
               .on("click", Message.Edit({ name: null }))
@@ -259,6 +285,7 @@ export const WorkspaceSwitcher = Html.component({
                     .attr("role", "alert")
                     .children("That name is already in use."),
                 creating &&
+                  !moving &&
                   h.label
                     .class("flex cursor-pointer items-center justify-between gap-2")
                     .children(
@@ -290,7 +317,7 @@ export const WorkspaceSwitcher = Html.component({
                         Boolean(taken) ||
                         editor.draft.trim() === editor.original,
                     )
-                    .children(creating ? "Create" : "Save"),
+                    .children(moving ? "Create and move" : creating ? "Create" : "Save"),
                 ),
               );
     return Popover(h, {
@@ -322,7 +349,11 @@ export const WorkspaceSwitcher = Html.component({
                   .popup(h.div)
                   .class("ui-tab-list workspace-list")
                   .children(
-                    popover.title(h.h2).class("ui-tab-list-recent").children(heading),
+                    popover
+                      .title(h.h2)
+                      .class("ui-tab-list-recent truncate shrink-0")
+                      .attr("title", heading)
+                      .children(heading),
                     body,
                   ),
               ),

@@ -4,6 +4,7 @@ import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon";
 import ComputerIcon from "@hugeicons/core-free-icons/ComputerIcon";
 import Copy01Icon from "@hugeicons/core-free-icons/Copy01Icon";
 import DashboardSquareAddIcon from "@hugeicons/core-free-icons/DashboardSquareAddIcon";
+import FolderMoveToIcon from "@hugeicons/core-free-icons/FolderMoveToIcon";
 import GithubIcon from "@hugeicons/core-free-icons/GithubIcon";
 import HistoryIcon from "@hugeicons/core-free-icons/HistoryIcon";
 import Layers01Icon from "@hugeicons/core-free-icons/Layers01Icon";
@@ -171,6 +172,8 @@ export const AppMessage = UiSchema.TaggedEnum({
   ClickedSeparate: { pane: Schema.String },
   ClickedUnsplit: { group: Schema.String },
   ClickedDuplicate: { group: Schema.String },
+  ClickedMoveTab: { group: Schema.String },
+  CanceledMoveTab: {},
   OpenedTabMenu: { group: Schema.String, fromKeyboard: Schema.Boolean },
   ClosedTabMenu: {},
   ClickedRename: { group: Schema.String, label: Schema.String },
@@ -228,6 +231,7 @@ const AppModel = Schema.Struct({
   stripHint: Schema.NullOr(Schema.Struct({ group: Schema.String, after: Schema.Boolean })),
   resizing: Schema.NullOr(Resizing),
   tabMenu: Schema.NullOr(Schema.Struct({ group: Schema.String, fromKeyboard: Schema.Boolean })),
+  movingTab: Schema.NullOr(Schema.String),
   renaming: Schema.NullOr(
     Schema.Struct({ group: Schema.String, label: Schema.String, draft: Schema.String }),
   ),
@@ -241,6 +245,7 @@ const idleTabs = {
   resizing: null,
   renaming: null,
   tabMenu: null,
+  movingTab: null,
   tabQuery: null,
 } as const;
 
@@ -932,6 +937,13 @@ const tabsView = (h: Html.H<AppMessage>, model: AppModel) => {
             disabled: Workspace.duplicate(set, menuGroup.id) === set,
             message: AppMessage.ClickedDuplicate({ group: menuGroup.id }),
           },
+          {
+            value: "move",
+            label: "Move to workspace…",
+            icon: FolderMoveToIcon,
+            disabled: false,
+            message: AppMessage.ClickedMoveTab({ group: menuGroup.id }),
+          },
           ...(space.phone
             ? []
             : (["right", "bottom"] as const).map((side) => ({
@@ -1145,9 +1157,15 @@ const update = AppDef.update({
           ...workspaces,
           ...idleTabs,
           workspaceRevision: $.model.workspaceRevision + 1,
-        }).run(...follow($.model.set, workspaces.set))
+        }).run(
+          ...follow($.model.set, workspaces.set),
+          ...($.model.movingTab === null
+            ? []
+            : [HtmlCommand.focus(StripTab.at(workspaces.set.active), () => Component.noop)]),
+        )
       : $.evolve(workspaces),
-  // Refresh inactive layouts without forcing two browser windows onto the same workspace.
+  // A different window may move a tab into or out of this layout. Keep this window's
+  // selection if it survives, but never write the old strip back over the move.
   ReceivedWorkspaces: ($, { text }) => {
     if ($.model.storage !== "on") {
       return $.model;
@@ -1160,12 +1178,26 @@ const update = AppDef.update({
       return $.model;
     }
     const all = inRecentOrder(saved);
-    const others = all.filter((entry) => entry.name !== $.model.name);
-    return others.length < all.length
-      ? $.evolve({ others })
-      : $.evolve({ ...saved, ...idleTabs, workspaceRevision: $.model.workspaceRevision + 1 }).run(
-          ...follow($.model.set, saved.set),
-        );
+    const current = all.find((entry) => entry.name === $.model.name);
+    if (!current) {
+      return $.evolve({
+        ...saved,
+        ...idleTabs,
+        workspaceRevision: $.model.workspaceRevision + 1,
+      }).run(...follow($.model.set, saved.set));
+    }
+    const others = all.filter((entry) => entry !== current);
+    const { set } = $.model;
+    if (
+      current.set.groups.length === set.groups.length &&
+      current.set.groups.every((group, i) => group.id === set.groups[i]?.id)
+    ) {
+      return $.evolve({ others });
+    }
+    const next = Workspace.select(current.set, set.active);
+    return $.evolve({ ...idleTabs, set: next, recent: current.recent, others }).run(
+      ...follow(set, next),
+    );
   },
   // A pick closes the palette and the drawer, then runs its action or goes to its href: a
   // section in the focused pane, or in a new tab when asked.
@@ -1289,6 +1321,11 @@ const update = AppDef.update({
     const next = Workspace.duplicate($.model.set, group);
     return $.evolve({ set: next }).run(...follow($.model.set, next));
   },
+  ClickedMoveTab: ($, { group }) => $.evolve({ movingTab: group, tabMenu: null }),
+  CanceledMoveTab: ($) =>
+    $.evolve({ movingTab: null }).run(
+      HtmlCommand.focus(StripTab.at($.model.set.active), () => Component.noop),
+    ),
   OpenedTabMenu: ($, tabMenu) => $.evolve({ tabMenu }),
   // Opened from the keyboard, the menu can't put the focus back itself: it goes to the tab on
   // screen, unless a Rename put it in the name field.
@@ -1509,8 +1546,10 @@ export const App = AppDef.make({
                 others: model.others,
               },
               saving: model.storage === "on",
+              moving: model.set.groups.find((group) => group.id === model.movingTab) ?? null,
             },
             onEmit: {
+              CanceledMove: () => AppMessage.CanceledMoveTab(),
               Changed: ({ workspaces, switching }) =>
                 AppMessage.ChangedWorkspaces({ workspaces, switching }),
             },
