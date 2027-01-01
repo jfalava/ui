@@ -65,7 +65,7 @@
   --toast-icon-lightness: 46%;
   --line: #493e31;
   --overlay-shadow: rgb(0 0 0 / 0.7);
-  --paper-grain: none;
+  --paper-grain: url("./charcoal.png");
   --side-gutter: transparent;
   /* Rebind the utility token for workspace.css inside a nested dark theme. */
   --inset-shadow-lit: var(--press-lit);
@@ -686,12 +686,14 @@
    * focus. The root flag lets an app collapse it before hydration. */
   :is(.ui-side[data-rail], :root[data-rail] .ui-side) {
     width: 4.625rem;
+    background-color: var(--sidebar);
     & .ui-side-panel {
       position: absolute;
       inset: 0.5rem auto 0.5rem 0.5rem;
       height: auto;
       width: 3.625rem;
       background: var(--sidebar);
+      box-shadow: none;
     }
     &:not(:hover:not([data-rail-settling]), :has(:focus-visible, [data-popup-open])) {
       & .ui-side-head {
