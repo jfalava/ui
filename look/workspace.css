@@ -311,6 +311,41 @@
   }
 }
 
+/* The strip, picker and history share an ink. Keep the active tab connected to the page. */
+[data-group-color] {
+  --group-ink: var(--accent-foreground);
+  --group-wash: color-mix(in oklab, var(--card), var(--group-ink) 14%);
+}
+[data-group-color="plum"] {
+  --group-wash: var(--accent);
+}
+[data-group-color="sky"] {
+  --group-ink: var(--info);
+}
+[data-group-color="sage"] {
+  --group-ink: var(--success);
+}
+[data-group-color="amber"] {
+  --group-ink: var(--warning);
+}
+[data-group-color="coral"] {
+  --group-ink: var(--destructive);
+}
+[data-group-color="slate"] {
+  --group-ink: color-mix(in oklab, var(--muted-foreground) 75%, var(--foreground));
+}
+.ui-tab-list [data-group-color]:is(small, .ui-tab-list-pick)::before {
+  content: "";
+  display: inline-block;
+  flex: none;
+  width: --spacing(2);
+  height: --spacing(2);
+  border-radius: 50%;
+  background: var(--group-ink);
+}
+.ui-tab-list small[data-group-color]::before {
+  margin-right: --spacing(1.5);
+}
 .ui-tab-collection {
   display: flex;
   flex: none;
@@ -321,8 +356,8 @@
   margin: 0 --spacing(1) --spacing(1.75);
   padding: 0 --spacing(2) 0 --spacing(1.5);
   border-radius: var(--radius-md);
-  background: var(--accent);
-  color: var(--accent-foreground);
+  background: var(--group-wash);
+  color: var(--group-ink);
   box-shadow: var(--press-sunk);
   font-size: 0.8125rem;
   font-weight: 500;
@@ -346,7 +381,7 @@
   transform: rotate(-90deg);
 }
 .ui-tab-collection:hover {
-  background: color-mix(in oklab, var(--accent), var(--accent-foreground) 8%);
+  background: color-mix(in oklab, var(--group-wash), var(--group-ink) 6%);
 }
 .ui-tab-collection:focus-visible,
 .ui-tab-collection[data-drop] {
@@ -354,8 +389,8 @@
   outline-offset: -2px;
 }
 .ui-strip-item[data-collection] {
-  background: color-mix(in oklab, var(--accent) 45%, transparent);
-  color: var(--accent-foreground);
+  background: color-mix(in oklab, var(--group-wash) 45%, transparent);
+  color: var(--group-ink);
 }
 .ui-strip-item {
   position: relative;

@@ -1,3 +1,4 @@
+import Add01Icon from "@hugeicons/core-free-icons/Add01Icon";
 import ArrowRightFromLineIcon from "@hugeicons/core-free-icons/ArrowRightFromLineIcon";
 import BrowserIcon from "@hugeicons/core-free-icons/BrowserIcon";
 import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon";
@@ -18,6 +19,7 @@ import PinOffIcon from "@hugeicons/core-free-icons/PinOffIcon";
 import RefreshCcwIcon from "@hugeicons/core-free-icons/RefreshCcwIcon";
 import Settings01Icon from "@hugeicons/core-free-icons/Settings01Icon";
 import Sun03Icon from "@hugeicons/core-free-icons/Sun03Icon";
+import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
 import Unlink02Icon from "@hugeicons/core-free-icons/Unlink02Icon";
 import LayoutLeftIcon from "@hugeicons/core-free-icons/LayoutLeftIcon";
 import {
@@ -176,14 +178,14 @@ export const AppMessage = UiSchema.TaggedEnum({
   ClickedUnsplit: { group: Schema.String },
   ClickedDuplicate: { group: Schema.String },
   ClickedPin: { group: Schema.String, pinned: Schema.Boolean },
-  OpenedGrouping: { group: Schema.String, rename: Schema.NullOr(Schema.String) },
+  OpenedGrouping: { group: Schema.String, edit: Schema.Boolean },
   TypedCollection: { draft: Schema.String },
+  PickedCollectionColor: { color: Workspace.CollectionColor },
   ClosedGrouping: {},
   JoinedCollection: { name: Schema.NullOr(Schema.String) },
   ChangedCollection: {
     name: Schema.String,
-    next: Schema.NullOr(Schema.String),
-    collapsed: Schema.Boolean,
+    next: Schema.NullOr(Workspace.Collection),
   },
   ClickedMoveTab: { group: Schema.String },
   CanceledMoveTab: {},
@@ -250,8 +252,9 @@ const AppModel = Schema.Struct({
   grouping: Schema.NullOr(
     Schema.Struct({
       group: Schema.String,
-      rename: Schema.NullOr(Schema.String),
+      editing: Schema.NullOr(Schema.String),
       draft: Schema.String,
+      color: Workspace.CollectionColor,
     }),
   ),
   movingTab: Schema.NullOr(Schema.String),
@@ -870,22 +873,28 @@ const CollectionName = Html.ref("CollectionName", "input");
 const groupingView = (h: Html.H<AppMessage>, { set, grouping }: AppModel) => {
   const tab = set.groups.find((group) => group.id === grouping?.group);
   const current = tab?.collection;
-  const names = new Map<string, number>();
+  const names = new Map<string, { count: number; color: Workspace.CollectionColor }>();
   for (const { collection } of set.groups) {
     if (collection) {
-      names.set(collection.name, (names.get(collection.name) ?? 0) + 1);
+      names.set(collection.name, {
+        count: (names.get(collection.name)?.count ?? 0) + 1,
+        color: collection.color ?? "plum",
+      });
     }
   }
-  const rename = grouping?.rename;
+  const editing = grouping?.editing;
+  const color = grouping?.color ?? "plum";
   const draft = Workspace.cleanName(grouping?.draft);
-  const taken = draft && draft !== rename && names.has(draft);
+  const taken = draft && draft !== editing && names.has(draft);
+  if (current) {
+    names.delete(current.name);
+  }
   const join = (name: string | null) => AppMessage.JoinedCollection({ name });
   const submit =
-    rename && current
+    editing && current
       ? AppMessage.ChangedCollection({
-          name: rename,
-          next: draft ?? rename,
-          collapsed: current.collapsed,
+          name: editing,
+          next: { ...current, name: draft ?? editing, color },
         })
       : join(draft ?? "");
   return Popover(h, {
@@ -913,14 +922,14 @@ const groupingView = (h: Html.H<AppMessage>, { set, grouping }: AppModel) => {
             .children(
               popover
                 .popup(h.div)
-                .class("ui-tab-list workspace-list")
+                .class("ui-tab-list workspace-list group-picker")
                 .children(
                   popover
                     .title(h.h2)
                     .class("ui-tab-list-recent truncate shrink-0")
                     .children(
-                      rename
-                        ? "Rename group"
+                      editing
+                        ? "Edit group"
                         : tab
                           ? `Tab group · ${tab.name ?? labelOfGroup(tab)}`
                           : "Tab group",
@@ -937,7 +946,7 @@ const groupingView = (h: Html.H<AppMessage>, { set, grouping }: AppModel) => {
                             .attrs({
                               type: "text",
                               "aria-label": "Group name",
-                              placeholder: rename ? "Group name" : "New group name",
+                              placeholder: editing ? "Group name" : "New group name",
                               autocomplete: "off",
                               maxlength: String(Workspace.defaults.maxName),
                               "aria-invalid": taken ? "true" : undefined,
@@ -950,8 +959,28 @@ const groupingView = (h: Html.H<AppMessage>, { set, grouping }: AppModel) => {
                         h.button
                           .class("ui-button")
                           .attrs({ type: "submit", "data-variant": "primary" })
-                          .disabled(!draft || draft === rename || Boolean(taken))
-                          .children(rename ? "Save" : "Create"),
+                          .disabled(
+                            !draft ||
+                              Boolean(taken) ||
+                              (draft === editing && color === (current?.color ?? "plum")),
+                          )
+                          .children(editing ? "Save" : "Create"),
+                      ),
+                      h.fieldset.class("group-colors").children(
+                        h.legend.class("sr-only").children("Group color"),
+                        Workspace.CollectionColor.literals.map((value) => {
+                          const label = value.charAt(0).toUpperCase() + value.slice(1);
+                          return h.label
+                            .key(value)
+                            .attrs({ title: label, "data-group-color": value })
+                            .children(
+                              h.input
+                                .attrs({ type: "radio", name: "group-color", "aria-label": label })
+                                .checked(color === value)
+                                .on("change", AppMessage.PickedCollectionColor({ color: value })),
+                              h.span.children(color === value && Icon(h, Tick02Icon, "ui-icon-sm")),
+                            );
+                        }),
                       ),
                       taken &&
                         h.p
@@ -959,67 +988,56 @@ const groupingView = (h: Html.H<AppMessage>, { set, grouping }: AppModel) => {
                           .attr("role", "alert")
                           .children("That group already exists."),
                     ),
-                  !rename &&
-                    names.size > 0 &&
+                  names.size > 0 &&
                     h.div.class("ui-tab-list-items").children(
+                      h.p
+                        .class("ui-tab-list-recent")
+                        .children(current ? "Move tab to" : "Add to existing group"),
                       h.ul.children(
-                        [...names].map(([name, count]) => {
-                          const selected = current?.name === name;
+                        [...names].map(([name, entry]) => {
                           return h.li
                             .key(name)
                             .class("ui-tab-list-item")
-                            .attr("data-active", selected ? "" : undefined)
                             .children(
                               h.button
                                 .class("ui-tab-list-pick")
                                 .attrs({
                                   type: "button",
-                                  "aria-current": selected ? "true" : undefined,
+                                  "data-group-color": entry.color,
                                   title: name,
                                 })
                                 .on("click", join(name))
                                 .children(
-                                  Icon(h, Layers01Icon, "ui-icon-sm"),
                                   h.span.class("truncate flex-1").children(name),
-                                  `${count} ${count === 1 ? "tab" : "tabs"}`,
+                                  `${entry.count} ${entry.count === 1 ? "tab" : "tabs"}`,
                                 ),
-                              selected &&
-                                tab &&
-                                h.button
-                                  .class("ui-tab-list-close")
-                                  .attrs({
-                                    type: "button",
-                                    title: "Rename group",
-                                    "aria-label": "Rename group",
-                                  })
-                                  .on(
-                                    "click",
-                                    AppMessage.OpenedGrouping({ group: tab.id, rename: name }),
-                                  )
-                                  .children(Icon(h, PencilEdit01Icon, "ui-icon-xs")),
                             );
                         }),
                       ),
                     ),
-                  !rename && current && h.div.class("ui-menu-separator shrink-0"),
-                  !rename &&
-                    current &&
+                  editing && tab && h.div.class("ui-menu-separator shrink-0"),
+                  editing &&
+                    tab &&
+                    h.button
+                      .class("workspace-new")
+                      .attr("type", "button")
+                      .on("click", AppMessage.OpenedGrouping({ group: tab.id, edit: false }))
+                      .children(Icon(h, Add01Icon, "ui-icon-sm"), "Move to new group…"),
+                  editing &&
                     h.button
                       .class("workspace-new")
                       .attr("type", "button")
                       .on("click", join(null))
                       .children(Icon(h, Unlink02Icon, "ui-icon-sm"), "Remove tab from group"),
-                  !rename &&
-                    current &&
+                  editing &&
                     h.button
                       .class("workspace-new")
                       .attr("type", "button")
                       .on(
                         "click",
                         AppMessage.ChangedCollection({
-                          name: current.name,
+                          name: editing,
                           next: null,
-                          collapsed: false,
                         }),
                       )
                       .children(Icon(h, Layers01Icon, "ui-icon-sm"), "Dissolve group"),
@@ -1144,10 +1162,13 @@ const tabsView = (h: Html.H<AppMessage>, model: AppModel) => {
             : [
                 {
                   value: "group",
-                  label: menuGroup.collection ? "Change group…" : "Add to group…",
+                  label: menuGroup.collection ? "Edit group…" : "Add to group…",
                   icon: Layers01Icon,
                   disabled: false,
-                  message: AppMessage.OpenedGrouping({ group: menuGroup.id, rename: null }),
+                  message: AppMessage.OpenedGrouping({
+                    group: menuGroup.id,
+                    edit: Boolean(menuGroup.collection),
+                  }),
                 },
               ]),
           {
@@ -1242,11 +1263,14 @@ const tabsView = (h: Html.H<AppMessage>, model: AppModel) => {
       ...tabInfo(group),
       collection: group.collection && {
         ...group.collection,
+        color:
+          model.grouping?.editing === group.collection.name
+            ? model.grouping.color
+            : group.collection.color,
         label: `${group.collection.collapsed ? "Expand" : "Collapse"} ${group.collection.name}`,
         onToggle: AppMessage.ChangedCollection({
           name: group.collection.name,
-          next: group.collection.name,
-          collapsed: !group.collection.collapsed,
+          next: { ...group.collection, collapsed: !group.collection.collapsed },
         }),
       },
       focus: group.focus,
@@ -1434,7 +1458,8 @@ const update = AppDef.update({
           group.id === set.groups[i]?.id &&
           group.pinned === set.groups[i]?.pinned &&
           group.collection?.name === set.groups[i]?.collection?.name &&
-          group.collection?.collapsed === set.groups[i]?.collection?.collapsed,
+          group.collection?.collapsed === set.groups[i]?.collection?.collapsed &&
+          group.collection?.color === set.groups[i]?.collection?.color,
       )
     ) {
       return $.evolve({ others });
@@ -1572,9 +1597,20 @@ const update = AppDef.update({
       ? next
       : next.run(HtmlCommand.focus(TabListPick.at(group), () => Component.noop));
   },
-  OpenedGrouping: ($, { group, rename }) => {
-    const opened = $.evolve({ tabMenu: null, grouping: { group, rename, draft: rename ?? "" } });
-    return rename
+  OpenedGrouping: ($, { group, edit }) => {
+    const { groups } = $.model.set;
+    const current = edit ? groups.find((entry) => entry.id === group)?.collection : undefined;
+    const used = new Set(
+      groups.flatMap(({ collection }) => (collection ? [collection.color ?? "plum"] : [])),
+    );
+    const color = current
+      ? (current.color ?? "plum")
+      : (Workspace.CollectionColor.literals.find((value) => !used.has(value)) ?? "plum");
+    const opened = $.evolve({
+      tabMenu: null,
+      grouping: { group, editing: current?.name ?? null, draft: current?.name ?? "", color },
+    });
+    return $.model.grouping
       ? opened.run(
           HtmlCommand.focus(CollectionName, () => Component.noop),
           HtmlCommand.select(CollectionName, () => Component.noop),
@@ -1583,6 +1619,8 @@ const update = AppDef.update({
   },
   TypedCollection: ($, { draft }) =>
     $.model.grouping ? $.evolve({ grouping: { ...$.model.grouping, draft } }) : $.model,
+  PickedCollectionColor: ($, { color }) =>
+    $.model.grouping ? $.evolve({ grouping: { ...$.model.grouping, color } }) : $.model,
   ClosedGrouping: ($) =>
     $.evolve({ grouping: null }).run(
       HtmlCommand.focus(StripTab.at($.model.set.active), () => Component.noop),
@@ -1594,12 +1632,12 @@ const update = AppDef.update({
     }
     return $.evolve({
       grouping: null,
-      set: Workspace.setCollection(set, grouping.group, name ?? undefined),
+      set: Workspace.setCollection(set, grouping.group, name ?? undefined, grouping.color),
     }).run(HtmlCommand.focus(StripTab.at(set.active), () => Component.noop));
   },
-  ChangedCollection: ($, { name, next, collapsed }) => {
+  ChangedCollection: ($, { name, next }) => {
     const { set, recent, grouping } = $.model;
-    const collection = next ? { name: next, collapsed } : undefined;
+    const collection = next ?? undefined;
     const updated = Workspace.updateCollection(set, name, collection);
     if (updated === set) {
       return $.model;

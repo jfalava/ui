@@ -37,7 +37,9 @@ const validLayout = Schema.makeFilter(({ set, recent }: Layout) => {
       const previous = set.groups[index - 1]?.collection;
       if (
         collections.has(collection.name) &&
-        (previous?.name !== collection.name || previous.collapsed !== collection.collapsed)
+        (previous?.name !== collection.name ||
+          previous.collapsed !== collection.collapsed ||
+          previous.color !== collection.color)
       ) {
         return false;
       }

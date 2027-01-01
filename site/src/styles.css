@@ -51,6 +51,43 @@
   .workspace-list .workspace-confirm {
     @apply overflow-y-auto;
   }
+  .group-picker {
+    @apply overflow-y-auto overscroll-contain;
+  }
+  @media (width >= 48rem) {
+    .group-picker {
+      max-height: min(30rem, var(--available-height, 70vh));
+    }
+  }
+  .group-picker .ui-tab-list-items {
+    @apply min-h-20;
+  }
+  .group-colors {
+    @apply grid grid-cols-6;
+  }
+  .group-colors label {
+    @apply relative grid min-h-8 place-items-center rounded-md hover:bg-nested;
+  }
+  .group-colors input {
+    @apply absolute inset-0 size-full cursor-pointer opacity-0;
+  }
+  .group-colors span {
+    @apply pointer-events-none grid size-5 place-items-center rounded-full bg-(--group-ink) text-card;
+  }
+  .group-colors input:checked + span {
+    @apply outline-1 outline-offset-2 outline-(--group-ink);
+  }
+  .group-colors label:has(:focus-visible) {
+    @apply outline-2 -outline-offset-2 outline-ring;
+  }
+  @media (forced-colors: active) {
+    .group-colors input {
+      @apply static size-5 opacity-100;
+    }
+    .group-colors span {
+      @apply hidden;
+    }
+  }
   /* The sheet's shadow only dims the page. Block drops on tabs and panes behind it. */
   @media (width < 48rem) {
     .workspace-list[data-dragging]::before {

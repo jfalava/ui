@@ -25,7 +25,14 @@ const layout = <S extends Schema.Top>(pane: S) => ({
   columns: Schema.NonEmptyArray(Schema.NonEmptyArray(pane)),
 });
 // A Group is one strip tab (possibly split). A collection joins several tabs by name.
-const Collection = Schema.Struct({ name: Schema.String, collapsed: Schema.Boolean });
+export const CollectionColor = Schema.Literals(["plum", "sky", "sage", "amber", "coral", "slate"]);
+export type CollectionColor = typeof CollectionColor.Type;
+export const Collection = Schema.Struct({
+  name: Schema.String,
+  collapsed: Schema.Boolean,
+  color: Schema.optional(CollectionColor),
+});
+export type Collection = typeof Collection.Type;
 const metadata = {
   sizes: Schema.optional(Sizes),
   name: Schema.optional(Schema.String),
@@ -69,7 +76,7 @@ type Layout<T> = {
   readonly sizes?: Sizes | undefined;
   readonly name?: string | undefined;
   readonly pinned?: boolean | undefined;
-  readonly collection?: typeof Collection.Type | undefined;
+  readonly collection?: Collection | undefined;
 };
 export type Group<T extends Pane = Pane> = Layout<T> & {
   readonly id: string;
@@ -159,7 +166,7 @@ const stripOrder = <T extends Pane>(groups: Workspace<T>["groups"]) => {
   );
 };
 
-// A transferred or reopened tab adopts the destination's fold state and stays in its run.
+// A transferred or reopened tab adopts the destination's color and fold state.
 const insertGroup = <T extends Pane>(
   groups: ReadonlyArray<Group<T>>,
   at: number,
@@ -291,6 +298,7 @@ export const setCollection = <T extends Pane>(
   set: Workspace<T>,
   id: string,
   name: string | undefined,
+  color?: CollectionColor,
 ): Workspace<T> => {
   const index = set.groups.findIndex((g) => g.id === id);
   const tab = set.groups[index];
@@ -300,14 +308,14 @@ export const setCollection = <T extends Pane>(
   }
   const rest = set.groups.filter((g) => g !== tab);
   const last = clean ? rest.findLastIndex((g) => g.collection?.name === clean) : -1;
-  const collection = clean ? { name: clean, collapsed: false } : undefined;
+  const collection = clean ? { name: clean, collapsed: false, color } : undefined;
   return { ...set, groups: insertGroup(rest, last < 0 ? index : last + 1, { ...tab, collection }) };
 };
 
 export const updateCollection = <T extends Pane>(
   set: Workspace<T>,
   name: string,
-  collection: typeof Collection.Type | undefined,
+  collection: Collection | undefined,
 ): Workspace<T> => {
   if (
     collection &&

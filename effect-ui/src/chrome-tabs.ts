@@ -15,6 +15,7 @@ import { resolveMod, ShortcutHint } from "./hotkeys.ts";
 import type { HotkeyChord } from "./hotkeys.ts";
 import { flag, Icon, visuallyHidden } from "./parts.ts";
 import type { IconData } from "./parts.ts";
+import type { Collection } from "./workspace.ts";
 
 /** Targets for focus commands after dismissal, rename and list navigation. */
 export const StripTab = Html.ref("StripTab", "button");
@@ -119,9 +120,7 @@ export type ChromeTab<M, R = never> = Readonly<{
   /** Pinned entries replace both quick-close actions with Unpin. */
   pin?: Readonly<{ label: string; unpin: string; onUnpin: M }> | undefined;
   /** Adjacent tabs with the same collection share one disclosure button. */
-  collection?:
-    | Readonly<{ name: string; collapsed: boolean; onToggle: M; label: string }>
-    | undefined;
+  collection?: (Collection & Readonly<{ onToggle: M; label: string }>) | undefined;
 }>;
 
 export type ChromeTabsConfig<M, R = never> = Readonly<{
@@ -168,7 +167,7 @@ export type ChromeTabsConfig<M, R = never> = Readonly<{
         Pick<ChromeTab<M, R>, "id" | "name" | "pages" | "mark"> &
           Readonly<{
             unavailable?: string | undefined;
-            collection?: { readonly name: string } | undefined;
+            collection?: Pick<Collection, "name" | "color"> | undefined;
           }>
       >;
     }>;
@@ -279,7 +278,18 @@ const tabList = <M, R>(h: Html.H<M>, { entries, active, list, labels }: ChromeTa
               : entry.mark,
             h.span
               .class("ui-tab-list-label")
-              .children(h.span.children(name), detail && h.small.children(detail)),
+              .children(
+                h.span.children(name),
+                detail &&
+                  h.small
+                    .attr(
+                      "data-group-color",
+                      entry.collection && !entry.unavailable
+                        ? (entry.collection.color ?? "plum")
+                        : undefined,
+                    )
+                    .children(detail),
+              ),
             selected && Icon(h, Tick02Icon, "ui-icon-sm"),
             !tab && Icon(h, HistoryIcon, "ui-icon-sm"),
           ),
@@ -490,6 +500,7 @@ export const ChromeTabs = <M, R = never>(h: Html.H<M>, config: ChromeTabsConfig<
                   "aria-expanded": collection.collapsed ? "false" : "true",
                   "aria-label": collection.label,
                   title: collection.label,
+                  "data-group-color": collection.color ?? "plum",
                   "data-drop": flag(drag?.hint?.group === last.id && drag.hint.after),
                 })
                 .on("click", collection.onToggle);
@@ -531,6 +542,7 @@ export const ChromeTabs = <M, R = never>(h: Html.H<M>, config: ChromeTabsConfig<
                 "data-moving": flag(drag?.dragging?.group === id),
                 "data-menu-target": flag(entry === target),
                 "data-collection": collection?.name,
+                "data-group-color": collection && (collection.color ?? "plum"),
               })
               .on(
                 "mousedown",

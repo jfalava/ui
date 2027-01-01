@@ -141,10 +141,11 @@ describe("workspace", () => {
     expect(W.activePane(outside)).toBe(W.activePane(set));
   });
 
-  it("uses the destination's fold state when restoring or transferring a tab", () => {
-    const foreign = W.activeGroup(W.setCollection(split, split.active, "Review"));
+  it("uses the destination group's color and fold state on transfer and reopen", () => {
+    const foreign = W.activeGroup(W.setCollection(split, split.active, "Review", "sky"));
+    expect(W.activeGroup(W.copyGroup(initial, foreign)).collection?.color).toBe("sky");
     const created = W.setCollection(initial, initial.active, "Review");
-    const collection = { name: "Review", collapsed: true };
+    const collection = { name: "Review", collapsed: true, color: "sage" } as const;
     const target = W.open(W.updateCollection(created, "Review", collection), document("outside"));
     const copied = W.copyGroup(target, foreign);
     expect(copied.groups.map((g) => g.collection)).toEqual([collection, collection, undefined]);
@@ -155,9 +156,10 @@ describe("workspace", () => {
     );
     expect(W.activeGroup(restored).collection).toEqual(collection);
     const removed = W.closeGroup(copied, copied.active);
-    const expanded = W.updateCollection(removed, "Review", { ...collection, collapsed: false });
+    const changed = { name: "Review", collapsed: false, color: "coral" } as const;
+    const expanded = W.updateCollection(removed, "Review", changed);
     const reopened = W.reopenGroup(expanded, { group: W.activeGroup(copied), order: [] });
-    expect(W.activeGroup(reopened).collection?.collapsed).toBe(false);
+    expect(W.activeGroup(reopened).collection).toEqual(changed);
     expect(
       W.updateCollection(reopened, "Review", undefined).groups.map((g) => g.collection),
     ).toEqual([undefined, undefined, undefined]);
