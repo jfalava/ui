@@ -1,6 +1,6 @@
 {
   "name": "@jfalava/ui-og",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "description": "jfalava's OpenGraph image generator for any site or framework, drawn in WebAssembly by @jfalava/og.",
   "keywords": [
     "og-image",

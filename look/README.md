@@ -52,10 +52,12 @@ Gold marks the main action in both modes. Purple marks selections.
 Use `aria-current="page"` for a selected segment link and `aria-pressed="true"` for a selected
 button.
 
-The sidebar is the brand's solid `--sidebar` with a `--sidebar-border` edge, whether docked, in the
-rail or in the phone drawer. With `controls.css` alone it takes a
-tint of your `--primary` instead: the docked sidebar lets the page background show through, and the
-rail and phone drawer stay opaque because they can cover text.
+In light mode, the sidebar, header, tabs and panes share a fine paper grain. The sand colour fills
+the sidebar gutter so the page behind it can't tint the edges. Only the floating rail and phone
+drawer cast a shadow. Dark mode keeps the lit edge and transparent gutter.
+
+With `controls.css` alone the sidebar takes a tint of your `--primary` instead. The docked sidebar
+lets the page background show through, and the rail and phone drawer stay opaque over text.
 
 ## What it draws
 
