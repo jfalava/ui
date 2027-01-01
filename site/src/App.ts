@@ -1,4 +1,5 @@
 import ArrowRightFromLineIcon from "@hugeicons/core-free-icons/ArrowRightFromLineIcon";
+import BrowserIcon from "@hugeicons/core-free-icons/BrowserIcon";
 import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon";
 import ComputerIcon from "@hugeicons/core-free-icons/ComputerIcon";
 import Copy01Icon from "@hugeicons/core-free-icons/Copy01Icon";
@@ -89,6 +90,8 @@ import {
   sectionOf,
   sectionOfAddress,
 } from "./sections.ts";
+import { afterClose, Layout, paneOf, StorageMode, workspaceKey } from "./workspace.ts";
+import type { SitePane, Tabs } from "./workspace.ts";
 
 /**
  * The page's root: the chrome (colour mode, the Sidebar's rail and drawer, the palette and the
@@ -106,16 +109,8 @@ const themeIcons: Record<ThemeMode, IconData> = {
   system: ComputerIcon,
 };
 
-const SettingsSection = Schema.Literals(["appearance", "sidebar"]);
+const SettingsSection = Schema.Literals(["appearance", "sidebar", "tabs"]);
 type SettingsSection = typeof SettingsSection.Type;
-
-/** A pane shows one section by its id, or the Overview for `null`. */
-const SitePane = Schema.Struct({ id: Schema.String, section: Schema.NullOr(Schema.String) });
-type SitePane = typeof SitePane.Type;
-type Tabs = Workspace.Workspace<SitePane>;
-// Typed as the workspace module's own type, which its operations infer their pane type from.
-const { Workspace: TabsSchema, Group } = Workspace.schema(SitePane);
-const Tabs: Schema.Codec<Tabs, typeof TabsSchema.Encoded> = TabsSchema;
 
 /**
  * What a drag carries: a pane, to dock beside another or take out of its split; a strip entry,
@@ -148,6 +143,8 @@ export const AppMessage = UiSchema.TaggedEnum({
   RequestedOpenSettings: {},
   RequestedCloseSettings: {},
   SelectedSettings: { section: SettingsSection },
+  ToggledRestore: {},
+  ChangedStorage: { storage: StorageMode },
   Navigated: { href: Schema.String, isNewTab: Schema.Boolean },
   ChangedAddress: { section: Schema.NullOr(Schema.String) },
   ClickedHeading: { pane: Schema.String, section: Schema.String },
@@ -210,9 +207,8 @@ const AppModel = Schema.Struct({
   /** The Sidebar footer's Appearance menu. */
   isMenuOpen: Schema.Boolean,
   settings: Schema.NullOr(SettingsSection),
-  /** The tabs, and the panes of each. Kept for the visit only. */
-  set: Tabs,
-  recent: Schema.Array(Schema.Struct({ group: Group, order: Schema.Array(Schema.String) })),
+  ...Layout.fields,
+  storage: StorageMode,
   /** The panels' size, which decides whether a split fits. */
   space: StageSize,
   dragging: Schema.NullOr(Dragging),
@@ -229,7 +225,28 @@ type AppModel = typeof AppModel.Type;
 
 const dragEnded = { dragging: null, paneHint: null, stripHint: null } as const;
 
-// COMMANDS: browser state outside the Model, which none of them report back.
+// COMMANDS: browser state outside the Model.
+
+const SaveWorkspace = Command.make(
+  "SaveWorkspace",
+  { args: { ...Layout.fields, storage: StorageMode, toggled: Schema.Boolean } },
+  ({ set, recent, storage, toggled }) =>
+    Effect.sync(() => {
+      try {
+        // A second window must not undo an opt-out by saving its own layout.
+        if (!toggled && localStorage.getItem(workspaceKey) === "off") {
+          return AppMessage.ChangedStorage({ storage: "off" });
+        }
+        localStorage.setItem(
+          workspaceKey,
+          storage === "off" ? "off" : JSON.stringify({ set, recent }),
+        );
+        return Component.noop;
+      } catch {
+        return AppMessage.ChangedStorage({ storage: "unavailable" });
+      }
+    }),
+);
 
 const SaveTheme = Command.make("SaveTheme", { args: { mode: ThemeMode } }, ({ mode }) =>
   Effect.sync(() => {
@@ -264,10 +281,6 @@ const ScrollPaneTop = Command.make("ScrollPaneTop", { args: { pane: Schema.Strin
 );
 
 // TABS: what each step does to the workspace, kept apart from the Messages that ask for it.
-
-const paneOf =
-  (section: string | null) =>
-  (id: string): SitePane => ({ id, section });
 
 /** The address follows the focused pane: a step that changes its section writes its path. */
 const follow = (before: Tabs, after: Tabs) => {
@@ -483,40 +496,60 @@ const settingsWindow = (h: Html.H<AppMessage>, model: AppModel) =>
       [
         { id: "appearance", label: "Appearance", icon: PaintBoardIcon },
         { id: "sidebar", label: "Sidebar", icon: LayoutLeftIcon },
+        { id: "tabs", label: "Tabs", icon: BrowserIcon },
       ],
     ],
     active: model.settings ?? "appearance",
     onSelect: (section) => AppMessage.SelectedSettings({ section }),
     onClose: () => AppMessage.RequestedCloseSettings(),
     children:
-      model.settings === "sidebar"
+      model.settings === "tabs"
         ? [
             SettingRow(h, {
               as: "label",
-              label: "Collapse to a rail",
-              hint: `Icons only, wider on hover. ${Hotkeys.labelOf(RAIL_SHORTCUT)} switches it anywhere.`,
+              label: "Restore workspace",
+              hint:
+                model.storage === "unavailable"
+                  ? "This browser can’t save the layout. Changes last for this visit only."
+                  : model.storage === "on"
+                    ? "Keep tabs, splits and history in this browser. Turn off to clear the saved copy."
+                    : "Start with one tab next time. Your current tabs stay open.",
               control: h.input
-                .attrs({ type: "checkbox", role: "switch" })
-                .checked(model.isRailCollapsed)
-                .on("change", AppMessage.ToggledRail({ fromHeader: false })),
+                .class("restore-switch")
+                .attrs({ type: "checkbox", role: "switch", "aria-label": "Restore workspace" })
+                .checked(model.storage === "on")
+                .disabled(model.storage === "unavailable")
+                .on("change", AppMessage.ToggledRestore()),
             }),
           ]
-        : [
-            SettingRow(h, {
-              label: "Colour mode",
-              hint: "System follows your device. Saved in this browser.",
-              control: Segmented(h, {
-                label: "Colour mode",
-                options: [
-                  ["system", "System"],
-                  ["light", "Light"],
-                  ["dark", "Dark"],
-                ],
-                current: model.theme,
-                onChange: (mode) => AppMessage.PickedTheme({ mode }),
+        : model.settings === "sidebar"
+          ? [
+              SettingRow(h, {
+                as: "label",
+                label: "Collapse to a rail",
+                hint: `Icons only, wider on hover. ${Hotkeys.labelOf(RAIL_SHORTCUT)} switches it anywhere.`,
+                control: h.input
+                  .attrs({ type: "checkbox", role: "switch" })
+                  .checked(model.isRailCollapsed)
+                  .on("change", AppMessage.ToggledRail({ fromHeader: false })),
               }),
-            }),
-          ],
+            ]
+          : [
+              SettingRow(h, {
+                label: "Colour mode",
+                hint: "System follows your device. Saved in this browser.",
+                control: Segmented(h, {
+                  label: "Colour mode",
+                  options: [
+                    ["system", "System"],
+                    ["light", "Light"],
+                    ["dark", "Dark"],
+                  ],
+                  current: model.theme,
+                  onChange: (mode) => AppMessage.PickedTheme({ mode }),
+                }),
+              }),
+            ],
   });
 
 const intro = (h: Html.H<AppMessage>) =>
@@ -1048,328 +1081,340 @@ const tabsView = (h: Html.H<AppMessage>, model: AppModel) => {
 /** Opens a section in a tab of its own, after the tab on screen, and puts it on screen. */
 const openTab = (set: Tabs, section: string | null) => Workspace.open(set, paneOf(section));
 
-export const App = Html.component({
+const AppDef = Html.component({
   name: "BrandingApp",
   props: Schema.Struct({
     theme: ThemeMode,
     isRailCollapsed: Schema.Boolean,
-    /** The section the address names, which the first tab shows. */
-    section: Schema.NullOr(Schema.String),
+    ...Layout.fields,
+    storage: StorageMode,
   }),
   model: AppModel,
   message: AppMessage,
-}).make({
-  init: ($): AppModel => ({
-    theme: $.props.theme,
-    isRailCollapsed: $.props.isRailCollapsed,
-    isRailSettling: false,
-    isDrawerOpen: false,
-    isPaletteOpen: false,
-    isMenuOpen: false,
-    settings: null,
-    set: Workspace.initial(paneOf($.props.section)),
-    recent: [],
-    space: { width: 0, height: 0, phone: false },
-    dragging: null,
-    paneHint: null,
-    stripHint: null,
-    resizing: null,
-    tabMenu: null,
-    renaming: null,
-    tabQuery: null,
-  }),
-  update: {
-    ToggledRail: ($, { fromHeader }) => {
-      const isCollapsed = !$.model.isRailCollapsed;
-      return $.evolve({
-        isRailCollapsed: isCollapsed,
-        isRailSettling: fromHeader && isCollapsed,
-      }).run(SaveRail.make({ isCollapsed }));
-    },
-    LeftRail: ($) => $.evolve({ isRailSettling: false }),
-    RequestedOpenDrawer: ($) => $.evolve({ isDrawerOpen: true }),
-    RequestedCloseDrawer: ($) => $.evolve({ isDrawerOpen: false }),
-    ClickedTheme: ($) => {
+});
+
+const update = AppDef.update({
+  ToggledRail: ($, { fromHeader }) => {
+    const isCollapsed = !$.model.isRailCollapsed;
+    return $.evolve({
+      isRailCollapsed: isCollapsed,
+      isRailSettling: fromHeader && isCollapsed,
+    }).run(SaveRail.make({ isCollapsed }));
+  },
+  LeftRail: ($) => $.evolve({ isRailSettling: false }),
+  RequestedOpenDrawer: ($) => $.evolve({ isDrawerOpen: true }),
+  RequestedCloseDrawer: ($) => $.evolve({ isDrawerOpen: false }),
+  ClickedTheme: ($) => {
+    const mode = nextThemeMode($.model.theme);
+    return $.evolve({ theme: mode }).run(SaveTheme.make({ mode }));
+  },
+  RequestedOpenMenu: ($) => $.evolve({ isMenuOpen: true }),
+  RequestedCloseMenu: ($) => $.evolve({ isMenuOpen: false }),
+  PickedTheme: ($, { mode }) => $.evolve({ theme: mode }).run(SaveTheme.make({ mode })),
+  ChangedSystemTheme: ($) =>
+    $.model.theme === "system" ? $.run(RepaintSystemTheme.make({})) : $.model,
+  RequestedOpenPalette: ($) => $.evolve({ isPaletteOpen: true }),
+  RequestedClosePalette: ($) => $.evolve({ isPaletteOpen: false }),
+  RequestedOpenSettings: ($) => $.evolve({ settings: $.model.settings ?? "appearance" }),
+  RequestedCloseSettings: ($) => $.evolve({ settings: null }),
+  SelectedSettings: ($, { section: picked }) => $.evolve({ settings: picked }),
+  ToggledRestore: ($) => $.evolve({ storage: $.model.storage === "on" ? "off" : "on" }),
+  ChangedStorage: ($, { storage }) => $.evolve({ storage }),
+  // A pick closes the palette and the drawer, then runs its action or goes to its href: a
+  // section in the focused pane, or in a new tab when asked.
+  Navigated: ($, { href, isNewTab }) => {
+    const closed = $.evolve({ isPaletteOpen: false, isDrawerOpen: false });
+    if (href === actions.theme) {
       const mode = nextThemeMode($.model.theme);
-      return $.evolve({ theme: mode }).run(SaveTheme.make({ mode }));
-    },
-    RequestedOpenMenu: ($) => $.evolve({ isMenuOpen: true }),
-    RequestedCloseMenu: ($) => $.evolve({ isMenuOpen: false }),
-    PickedTheme: ($, { mode }) => $.evolve({ theme: mode }).run(SaveTheme.make({ mode })),
-    ChangedSystemTheme: ($) =>
-      $.model.theme === "system" ? $.run(RepaintSystemTheme.make({})) : $.model,
-    RequestedOpenPalette: ($) => $.evolve({ isPaletteOpen: true }),
-    RequestedClosePalette: ($) => $.evolve({ isPaletteOpen: false }),
-    RequestedOpenSettings: ($) => $.evolve({ settings: $.model.settings ?? "appearance" }),
-    RequestedCloseSettings: ($) => $.evolve({ settings: null }),
-    SelectedSettings: ($, { section: picked }) => $.evolve({ settings: picked }),
-    // A pick closes the palette and the drawer, then runs its action or goes to its href: a
-    // section in the focused pane, or in a new tab when asked.
-    Navigated: ($, { href, isNewTab }) => {
-      const closed = $.evolve({ isPaletteOpen: false, isDrawerOpen: false });
-      if (href === actions.theme) {
-        const mode = nextThemeMode($.model.theme);
-        return closed.evolve({ theme: mode }).run(SaveTheme.make({ mode }));
-      }
-      if (href === actions.settings) {
-        return closed.evolve({ settings: "appearance" });
-      }
-      if (href === actions.rail) {
-        const isCollapsed = !$.model.isRailCollapsed;
-        return closed
-          .evolve({ isRailCollapsed: isCollapsed, isRailSettling: false })
-          .run(SaveRail.make({ isCollapsed }));
-      }
-      if (!href.startsWith("/")) {
-        return closed.run(GoTo.make({ href, isNewTab }));
-      }
-      const { set } = $.model;
-      const section = sectionOf(href.slice(1));
-      if (isNewTab) {
-        const next = openTab(set, section);
-        return closed.evolve({ set: next }).run(...follow(set, next));
-      }
-      const next = showIn(set, section);
-      return next === set || Workspace.activePane(set).section === section
-        ? closed
-        : closed
-            .evolve({ set: next })
-            .run(...follow(set, next), ScrollPaneTop.make({ pane: Workspace.activePane(set).id }));
-    },
-    // Back, Forward or an old `#hash` link: the focused pane shows its section, and the address
-    // becomes the section's path.
-    ChangedAddress: ($, { section }) => {
-      const { set } = $.model;
-      if (Workspace.activePane(set).section === section) {
-        return $.run(ShowSection.make({ section }));
-      }
-      const pane = Workspace.activePane(set).id;
-      return $.evolve({ set: showIn(set, section) }).run(
-        ShowSection.make({ section }),
-        ScrollPaneTop.make({ pane }),
-      );
-    },
-    // A heading opens its section in a new tab, unless its pane shows that section alone.
-    ClickedHeading: ($, { pane, section }) => {
-      const { set } = $.model;
-      const shown = Workspace.panesOf(
-        Workspace.groupOf(set, pane) ?? Workspace.activeGroup(set),
-      ).find((each) => each.id === pane)?.section;
-      if (shown === section) {
-        return $.model;
-      }
+      return closed.evolve({ theme: mode }).run(SaveTheme.make({ mode }));
+    }
+    if (href === actions.settings) {
+      return closed.evolve({ settings: "appearance" });
+    }
+    if (href === actions.rail) {
+      const isCollapsed = !$.model.isRailCollapsed;
+      return closed
+        .evolve({ isRailCollapsed: isCollapsed, isRailSettling: false })
+        .run(SaveRail.make({ isCollapsed }));
+    }
+    if (!href.startsWith("/")) {
+      return closed.run(GoTo.make({ href, isNewTab }));
+    }
+    const { set } = $.model;
+    const section = sectionOf(href.slice(1));
+    if (isNewTab) {
       const next = openTab(set, section);
-      return $.evolve({ set: next }).run(...follow(set, next));
-    },
-    SelectedGroup: ($, { id }) => {
-      const next = Workspace.select($.model.set, id);
-      return $.evolve({ set: next }).run(...follow($.model.set, next));
-    },
-    FocusedPane: ($, { id }) => {
-      const { set } = $.model;
-      if (Workspace.activePane(set).id === id) {
-        return $.model;
-      }
-      const next = Workspace.focus(set, id);
-      return $.evolve({ set: next }).run(...follow(set, next));
-    },
-    ClickedNewTab: ($) => {
-      const next = openTab($.model.set, null);
-      return $.evolve({ set: next }).run(...follow($.model.set, next));
-    },
-    ClickedSplit: ($, { pane, side }) => {
-      const next = splitOf($.model.set, $.model.space, pane, side);
-      return typeof next === "string"
-        ? $.model
-        : $.evolve({ set: next }).run(...follow($.model.set, next));
-    },
-    ClickedClose: ($, { pane }) => {
-      const { set } = $.model;
-      const next = Workspace.close(set, pane);
-      return $.evolve({ set: next }).run(...follow(set, next));
-    },
-    ClickedCloseGroup: ($, { group, scope }) => {
-      const { set, tabQuery } = $.model;
-      // The final tab stays open. Reset its name and scroll each pane back to the top.
-      if (scope === "single" && set.groups.length === 1 && set.groups[0].id === group) {
-        return $.evolve({
-          set: Workspace.rename(set, group, ""),
-          renaming: null,
-          tabQuery: null,
-        }).run(
-          ...Workspace.panesOf(set.groups[0]).map((pane) => ScrollPaneTop.make({ pane: pane.id })),
-        );
-      }
-      const next = Workspace.closeGroup(set, group, scope);
-      const order = set.groups.map((entry) => entry.id);
-      const closed = set.groups
-        .filter((entry) => !next.groups.includes(entry))
-        .sort((a, b) => Number(b.id === set.active) - Number(a.id === set.active))
-        .map((entry) => ({ group: entry, order }));
-      // Keep at least one full strip, even after Close others.
-      const recent = [...closed, ...$.model.recent].slice(0, Workspace.defaults.maxPanes);
-      if (tabQuery !== null) {
-        const at = listedTabs(set, tabQuery).findIndex((entry) => entry.id === group);
-        const remaining = listedTabs(next, tabQuery);
-        const neighbor = remaining[at] ?? remaining.at(-1);
-        const focus = neighbor
-          ? HtmlCommand.focus(TabListPick.at(neighbor.id), () => Component.noop)
-          : HtmlCommand.focus(TabListSearch, () => Component.noop);
-        return $.evolve({ set: next, recent }).run(...follow(set, next), focus);
-      }
-      return $.evolve({ set: next, recent }).run(...follow(set, next));
-    },
-    ClickedSeparate: ($, { pane }) => {
-      const next = Workspace.separate($.model.set, pane);
-      return $.evolve({ set: next }).run(...follow($.model.set, next));
-    },
-    ClickedUnsplit: ($, { group }) => {
-      const next = Workspace.unsplit($.model.set, group);
-      return $.evolve({ set: next }).run(...follow($.model.set, next));
-    },
-    ClickedDuplicate: ($, { group }) => {
-      const next = Workspace.duplicate($.model.set, group);
-      return $.evolve({ set: next }).run(...follow($.model.set, next));
-    },
-    OpenedTabMenu: ($, tabMenu) => $.evolve({ tabMenu }),
-    // Opened from the keyboard, the menu can't put the focus back itself: it goes to the tab on
-    // screen, unless a Rename put it in the name field.
-    ClosedTabMenu: ($) => {
-      const closed = $.evolve({ tabMenu: null });
-      return $.model.tabMenu?.fromKeyboard === true && $.model.renaming === null
-        ? closed.run(HtmlCommand.focus(StripTab.at($.model.set.active), () => Component.noop))
-        : closed;
-    },
-    ClickedRename: ($, { group, label }) => {
-      const found = $.model.set.groups.find((each) => each.id === group);
-      return found === undefined
-        ? $.model
-        : $.evolve({ renaming: { group, label, draft: found.name ?? label } });
-    },
-    TypedName: ($, { text }) =>
-      $.model.renaming === null
-        ? $.model
-        : $.evolve({ renaming: { ...$.model.renaming, draft: text } }),
-    // The panes' own label, left as it was, keeps the tab unnamed, so it follows its sections.
-    SavedName: ($, { refocus }) => {
-      const { renaming } = $.model;
-      if (renaming === null) {
-        return $.model;
-      }
-      const draft = renaming.draft.trim() === renaming.label ? "" : renaming.draft;
-      const saved = $.evolve({
-        set: Workspace.rename($.model.set, renaming.group, draft),
-        renaming: null,
-      });
-      return refocus
-        ? saved.run(HtmlCommand.focus(StripTab.at(renaming.group), () => Component.noop))
-        : saved;
-    },
-    CanceledRename: ($) =>
-      $.model.renaming === null
-        ? $.model
-        : $.evolve({ renaming: null }).run(
-            HtmlCommand.focus(StripTab.at($.model.renaming.group), () => Component.noop),
-          ),
-    OpenedTabList: ($) => $.evolve({ tabQuery: "" }),
-    ClosedTabList: ($) => $.evolve({ tabQuery: null }),
-    FilteredTabs: ($, { query }) =>
-      query === ""
-        ? $.evolve({ tabQuery: query }).run(HtmlCommand.focus(TabListSearch, () => Component.noop))
-        : $.evolve({ tabQuery: query }),
-    PickedFromTabList: ($, { group }) => {
-      const { set, recent } = $.model;
-      const closed = recent.find((entry) => entry.group.id === group);
-      const next = closed ? Workspace.reopenGroup(set, closed) : Workspace.select(set, group);
-      return next === set
-        ? $.model
-        : $.evolve({
-            set: next,
-            recent: closed ? recent.filter((entry) => entry !== closed) : recent,
-            tabQuery: null,
-          }).run(...follow(set, next));
-    },
-    MovedInTabList: ($, { from, key }) => {
-      const groups = listedTabs($.model.set, $.model.tabQuery ?? "", $.model.recent);
-      const to = ListNavigation.target(key, { at: from, last: groups.length - 1 });
-      const group = to === undefined ? undefined : groups[to];
-      return group === undefined
-        ? $.model
-        : $.run(HtmlCommand.focus(TabListPick.at(group.id), () => Component.noop));
-    },
-    StartedDrag: ($, { dragging }) => $.evolve({ dragging }),
-    EndedDrag: ($) => $.evolve(dragEnded),
-    HoveredPane: ($, { target, side, span }) => {
-      const was = $.model.paneHint;
-      return was?.target === target && was.side === side && was.span === span
-        ? $.model
-        : $.evolve({ paneHint: { target, side, span } });
-    },
-    LeftPane: ($, { target }) =>
-      $.model.paneHint?.target === target ? $.evolve({ paneHint: null }) : $.model,
-    DroppedOnPane: ($, drop) => {
-      const next = planDrop($.model.set, $.model.space, drop);
-      return typeof next === "string"
-        ? $.evolve(dragEnded)
-        : $.evolve({ ...dragEnded, set: next }).run(...follow($.model.set, next));
-    },
-    HoveredGroup: ($, { group, after }) => {
-      const was = $.model.stripHint;
-      return was?.group === group && was.after === after
-        ? $.model
-        : $.evolve({ stripHint: { group, after } });
-    },
-    LeftGroup: ($, { group }) =>
-      $.model.stripHint?.group === group ? $.evolve({ stripHint: null }) : $.model,
-    // A tab moves in the strip, a pane out of a split gets a tab of its own there, and a sidebar
-    // entry opens in a new tab there; dropped on the strip itself or on +, at its end.
-    DroppedOnStrip: ($, { beside, after, tab, group, section }) => {
-      const { set } = $.model;
-      const place = { beside: beside ?? Arr.lastNonEmpty(set.groups).id, after };
-      let next = set;
-      if (group !== null) {
-        next = Workspace.placeGroup(set, group, place);
-      } else if (tab !== null) {
-        next = Workspace.focus(Workspace.separate(set, tab, place), tab);
-      } else if (section !== null) {
-        const opened = openTab(set, sectionOf(section));
-        next = Workspace.placeGroup(opened, opened.active, place);
-      }
-      return $.evolve({ ...dragEnded, set: next }).run(...follow(set, next));
-    },
-    // Dragging a divider: measure its two sides once, then split their joint weight by where
-    // the pointer is.
-    MeasuredStage: ($, { space }) => $.evolve({ space, resizing: null }),
-    PressedDivider: ($, { group, divider, at }) =>
-      $.evolve({
-        resizing: {
-          group,
-          divider,
-          start: at,
-          initial: splitSizes(Workspace.activeGroup($.model.set), $.model.space),
-        },
-      }),
-    MovedDivider: ($, { at }) => {
-      const { resizing, set } = $.model;
-      if (resizing === null) {
-        return $.model;
-      }
-      const share = dividerShare(Workspace.activeGroup(set), resizing, at);
+      return closed.evolve({ set: next }).run(...follow(set, next));
+    }
+    const next = showIn(set, section);
+    return next === set || Workspace.activePane(set).section === section
+      ? closed
+      : closed
+          .evolve({ set: next })
+          .run(...follow(set, next), ScrollPaneTop.make({ pane: Workspace.activePane(set).id }));
+  },
+  // Back, Forward or an old `#hash` link: the focused pane shows its section, and the address
+  // becomes the section's path.
+  ChangedAddress: ($, { section }) => {
+    const { set } = $.model;
+    if (Workspace.activePane(set).section === section) {
+      return $.run(ShowSection.make({ section }));
+    }
+    const pane = Workspace.activePane(set).id;
+    return $.evolve({ set: showIn(set, section) }).run(
+      ShowSection.make({ section }),
+      ScrollPaneTop.make({ pane }),
+    );
+  },
+  // A heading opens its section in a new tab, unless its pane shows that section alone.
+  ClickedHeading: ($, { pane, section }) => {
+    const { set } = $.model;
+    const shown = Workspace.panesOf(
+      Workspace.groupOf(set, pane) ?? Workspace.activeGroup(set),
+    ).find((each) => each.id === pane)?.section;
+    if (shown === section) {
+      return $.model;
+    }
+    const next = openTab(set, section);
+    return $.evolve({ set: next }).run(...follow(set, next));
+  },
+  SelectedGroup: ($, { id }) => {
+    const next = Workspace.select($.model.set, id);
+    return $.evolve({ set: next }).run(...follow($.model.set, next));
+  },
+  FocusedPane: ($, { id }) => {
+    const { set } = $.model;
+    if (Workspace.activePane(set).id === id) {
+      return $.model;
+    }
+    const next = Workspace.focus(set, id);
+    return $.evolve({ set: next }).run(...follow(set, next));
+  },
+  ClickedNewTab: ($) => {
+    const next = openTab($.model.set, null);
+    return $.evolve({ set: next }).run(...follow($.model.set, next));
+  },
+  ClickedSplit: ($, { pane, side }) => {
+    const next = splitOf($.model.set, $.model.space, pane, side);
+    return typeof next === "string"
+      ? $.model
+      : $.evolve({ set: next }).run(...follow($.model.set, next));
+  },
+  ClickedClose: ($, { pane }) => {
+    const { set } = $.model;
+    const next = Workspace.close(set, pane);
+    return $.evolve({ set: next }).run(...follow(set, next));
+  },
+  ClickedCloseGroup: ($, { group, scope }) => {
+    const { set, tabQuery } = $.model;
+    // The final tab stays open. Reset its name and scroll each pane back to the top.
+    if (scope === "single" && set.groups.length === 1 && set.groups[0].id === group) {
       return $.evolve({
-        set: Workspace.resize(set, resizing.group, resizing.divider, share, resizing.initial),
-      });
-    },
-    ReleasedDivider: ($) => ($.model.resizing === null ? $.model : $.evolve({ resizing: null })),
-    ResizedPanes: ($, { group, divider, share }) =>
-      $.evolve({
-        set: Workspace.resize(
-          $.model.set,
-          group,
-          divider,
-          share,
-          splitSizes(Workspace.activeGroup($.model.set), $.model.space),
+        set: Workspace.rename(set, group, ""),
+        renaming: null,
+        tabQuery: null,
+      }).run(
+        ...Workspace.panesOf(set.groups[0]).map((pane) => ScrollPaneTop.make({ pane: pane.id })),
+      );
+    }
+    const next = Workspace.closeGroup(set, group, scope);
+    const layout = afterClose($.model, next);
+    if (tabQuery !== null) {
+      const at = listedTabs(set, tabQuery).findIndex((entry) => entry.id === group);
+      const remaining = listedTabs(next, tabQuery);
+      const neighbor = remaining[at] ?? remaining.at(-1);
+      const focus = neighbor
+        ? HtmlCommand.focus(TabListPick.at(neighbor.id), () => Component.noop)
+        : HtmlCommand.focus(TabListSearch, () => Component.noop);
+      return $.evolve(layout).run(...follow(set, next), focus);
+    }
+    return $.evolve(layout).run(...follow(set, next));
+  },
+  ClickedSeparate: ($, { pane }) => {
+    const next = Workspace.separate($.model.set, pane);
+    return $.evolve({ set: next }).run(...follow($.model.set, next));
+  },
+  ClickedUnsplit: ($, { group }) => {
+    const next = Workspace.unsplit($.model.set, group);
+    return $.evolve({ set: next }).run(...follow($.model.set, next));
+  },
+  ClickedDuplicate: ($, { group }) => {
+    const next = Workspace.duplicate($.model.set, group);
+    return $.evolve({ set: next }).run(...follow($.model.set, next));
+  },
+  OpenedTabMenu: ($, tabMenu) => $.evolve({ tabMenu }),
+  // Opened from the keyboard, the menu can't put the focus back itself: it goes to the tab on
+  // screen, unless a Rename put it in the name field.
+  ClosedTabMenu: ($) => {
+    const closed = $.evolve({ tabMenu: null });
+    return $.model.tabMenu?.fromKeyboard === true && $.model.renaming === null
+      ? closed.run(HtmlCommand.focus(StripTab.at($.model.set.active), () => Component.noop))
+      : closed;
+  },
+  ClickedRename: ($, { group, label }) => {
+    const found = $.model.set.groups.find((each) => each.id === group);
+    return found === undefined
+      ? $.model
+      : $.evolve({ renaming: { group, label, draft: found.name ?? label } });
+  },
+  TypedName: ($, { text }) =>
+    $.model.renaming === null
+      ? $.model
+      : $.evolve({ renaming: { ...$.model.renaming, draft: text } }),
+  // The panes' own label, left as it was, keeps the tab unnamed, so it follows its sections.
+  SavedName: ($, { refocus }) => {
+    const { renaming } = $.model;
+    if (renaming === null) {
+      return $.model;
+    }
+    const draft = renaming.draft.trim() === renaming.label ? "" : renaming.draft;
+    const saved = $.evolve({
+      set: Workspace.rename($.model.set, renaming.group, draft),
+      renaming: null,
+    });
+    return refocus
+      ? saved.run(HtmlCommand.focus(StripTab.at(renaming.group), () => Component.noop))
+      : saved;
+  },
+  CanceledRename: ($) =>
+    $.model.renaming === null
+      ? $.model
+      : $.evolve({ renaming: null }).run(
+          HtmlCommand.focus(StripTab.at($.model.renaming.group), () => Component.noop),
         ),
-      }),
+  OpenedTabList: ($) => $.evolve({ tabQuery: "" }),
+  ClosedTabList: ($) => $.evolve({ tabQuery: null }),
+  FilteredTabs: ($, { query }) =>
+    query === ""
+      ? $.evolve({ tabQuery: query }).run(HtmlCommand.focus(TabListSearch, () => Component.noop))
+      : $.evolve({ tabQuery: query }),
+  PickedFromTabList: ($, { group }) => {
+    const { set, recent } = $.model;
+    const closed = recent.find((entry) => entry.group.id === group);
+    const next = closed ? Workspace.reopenGroup(set, closed) : Workspace.select(set, group);
+    return next === set
+      ? $.model
+      : $.evolve({
+          set: next,
+          recent: closed ? recent.filter((entry) => entry !== closed) : recent,
+          tabQuery: null,
+        }).run(...follow(set, next));
+  },
+  MovedInTabList: ($, { from, key }) => {
+    const groups = listedTabs($.model.set, $.model.tabQuery ?? "", $.model.recent);
+    const to = ListNavigation.target(key, { at: from, last: groups.length - 1 });
+    const group = to === undefined ? undefined : groups[to];
+    return group === undefined
+      ? $.model
+      : $.run(HtmlCommand.focus(TabListPick.at(group.id), () => Component.noop));
+  },
+  StartedDrag: ($, { dragging }) => $.evolve({ dragging }),
+  EndedDrag: ($) => $.evolve(dragEnded),
+  HoveredPane: ($, { target, side, span }) => {
+    const was = $.model.paneHint;
+    return was?.target === target && was.side === side && was.span === span
+      ? $.model
+      : $.evolve({ paneHint: { target, side, span } });
+  },
+  LeftPane: ($, { target }) =>
+    $.model.paneHint?.target === target ? $.evolve({ paneHint: null }) : $.model,
+  DroppedOnPane: ($, drop) => {
+    const next = planDrop($.model.set, $.model.space, drop);
+    return typeof next === "string"
+      ? $.evolve(dragEnded)
+      : $.evolve({ ...dragEnded, set: next }).run(...follow($.model.set, next));
+  },
+  HoveredGroup: ($, { group, after }) => {
+    const was = $.model.stripHint;
+    return was?.group === group && was.after === after
+      ? $.model
+      : $.evolve({ stripHint: { group, after } });
+  },
+  LeftGroup: ($, { group }) =>
+    $.model.stripHint?.group === group ? $.evolve({ stripHint: null }) : $.model,
+  // A tab moves in the strip, a pane out of a split gets a tab of its own there, and a sidebar
+  // entry opens in a new tab there; dropped on the strip itself or on +, at its end.
+  DroppedOnStrip: ($, { beside, after, tab, group, section }) => {
+    const { set } = $.model;
+    const place = { beside: beside ?? Arr.lastNonEmpty(set.groups).id, after };
+    let next = set;
+    if (group !== null) {
+      next = Workspace.placeGroup(set, group, place);
+    } else if (tab !== null) {
+      next = Workspace.focus(Workspace.separate(set, tab, place), tab);
+    } else if (section !== null) {
+      const opened = openTab(set, sectionOf(section));
+      next = Workspace.placeGroup(opened, opened.active, place);
+    }
+    return $.evolve({ ...dragEnded, set: next }).run(...follow(set, next));
+  },
+  // Dragging a divider: measure its two sides once, then split their joint weight by where
+  // the pointer is.
+  MeasuredStage: ($, { space }) => $.evolve({ space, resizing: null }),
+  PressedDivider: ($, { group, divider, at }) =>
+    $.evolve({
+      resizing: {
+        group,
+        divider,
+        start: at,
+        initial: splitSizes(Workspace.activeGroup($.model.set), $.model.space),
+      },
+    }),
+  MovedDivider: ($, { at }) => {
+    const { resizing, set } = $.model;
+    if (resizing === null) {
+      return $.model;
+    }
+    const share = dividerShare(Workspace.activeGroup(set), resizing, at);
+    return $.evolve({
+      set: Workspace.resize(set, resizing.group, resizing.divider, share, resizing.initial),
+    });
+  },
+  ReleasedDivider: ($) => ($.model.resizing === null ? $.model : $.evolve({ resizing: null })),
+  ResizedPanes: ($, { group, divider, share }) =>
+    $.evolve({
+      set: Workspace.resize(
+        $.model.set,
+        group,
+        divider,
+        share,
+        splitSizes(Workspace.activeGroup($.model.set), $.model.space),
+      ),
+    }),
+});
+
+export const App = AppDef.make({
+  init: ($) => {
+    const initial = $.set({
+      ...$.props,
+      isRailSettling: false,
+      isDrawerOpen: false,
+      isPaletteOpen: false,
+      isMenuOpen: false,
+      settings: null,
+      space: { width: 0, height: 0, phone: false },
+      dragging: null,
+      paneHint: null,
+      stripHint: null,
+      resizing: null,
+      tabMenu: null,
+      renaming: null,
+      tabQuery: null,
+    });
+    const { set, recent, storage } = $.props;
+    return storage === "on"
+      ? initial.run(SaveWorkspace.make({ set, recent, storage, toggled: false }))
+      : initial;
+  },
+  update: ($, message) => {
+    const step = $.combine(update);
+    const { set, recent, storage, resizing } = step.model;
+    const toggled = message._tag === "ToggledRestore";
+    // Save a drag once, when the divider is released, not on every pointer move.
+    const changed = set !== $.model.set || recent !== $.model.recent || $.model.resizing !== null;
+    return toggled || (storage === "on" && !resizing && changed)
+      ? step.run(SaveWorkspace.make({ set, recent, storage, toggled }))
+      : step;
   },
   subscriptions: ({ model }) => [
     model.theme === "system" &&

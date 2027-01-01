@@ -32,6 +32,19 @@
     @apply p-2 pt-0 md:pt-1;
   }
 
+  @media (forced-colors: none) {
+    .restore-switch {
+      @apply h-5 w-9 shrink-0 cursor-pointer appearance-none rounded-full bg-nested p-0.5 text-muted-foreground inset-shadow-sunk checked:bg-accent checked:text-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50;
+    }
+    .restore-switch::before {
+      content: "";
+      @apply block size-4 rounded-full bg-current motion-safe:transition-transform;
+    }
+    .restore-switch:checked::before {
+      @apply translate-x-4;
+    }
+  }
+
   /* A window around a block that fills the screen in an app, such as Folio: its fixed and sticky
    * parts stay inside it. */
   .demo-window {
