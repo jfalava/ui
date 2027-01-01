@@ -18,7 +18,10 @@ const filesUnder = (path: string): string[] =>
 
 describe("theme.css", () => {
   it("reads only tokens @jfalava/ui-brand declares", () => {
-    const tokens = read(createRequire(import.meta.url).resolve("@jfalava/ui-brand/tokens.css"));
+    const require = createRequire(import.meta.url);
+    const tokens =
+      read(require.resolve("@jfalava/ui-brand/tokens.css")) +
+      read(require.resolve("@jfalava/ui-brand/grain.css"));
     const declared = names(tokens, /^\s*(--jfa-[\w-]+):/gm);
     const missing = [...names(theme, /var\((--jfa-[\w-]+)\)/g)].filter(
       (name) => !declared.has(name),

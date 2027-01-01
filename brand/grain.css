@@ -1,0 +1,9 @@
+/* A transparent tile over the surface's own colour, at the same scale in both themes. */
+:root {
+  --jfa-grain: url("./paper.png");
+  --jfa-grain-size: 160px 160px;
+}
+.dark,
+[data-mode="dark"] {
+  --jfa-grain: url("./charcoal.png");
+}
