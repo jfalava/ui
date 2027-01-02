@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>Atlas · Thumper</title>
+  <circle cx="64" cy="64" r="64" fill="#efe2c9"/>
+  <g fill="none" stroke="#806038" stroke-width="2.5">
+    <ellipse cx="64" cy="84" rx="51" ry="19"/>
+    <ellipse cx="64" cy="84" rx="37" ry="13"/>
+    <ellipse cx="64" cy="84" rx="23" ry="7"/>
+    <path d="M43 28V42M34 24V46M25 30V40M85 28V42M94 24V46M103 30V40"/>
+  </g>
+  <path fill="#211818" stroke="#efe2c9" stroke-width="3" d="M58 12H70V26H78V44L71 54V80L64 98 57 80V54L50 44V26H58Z"/>
+  <path fill="#806038" stroke="#efe2c9" stroke-width="2" d="M53 11H75L72 19H56ZM52 34H76V43H52ZM54 57H74V74H54Z"/>
+  <path stroke="#efe2c9" stroke-width="2" d="M55 63H73M55 68H73M60 35V42M68 35V42"/>
+  <path fill="#211818" d="M64 105l6 8-6 8-6-8Z"/>
+  <circle cx="64" cy="64" r="63" fill="none" stroke="#b09567" stroke-width="2"/>
+</svg>

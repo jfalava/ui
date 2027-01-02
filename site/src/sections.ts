@@ -11,6 +11,7 @@ import PackageIcon from "@hugeicons/core-free-icons/PackageIcon";
 import PaintBoardIcon from "@hugeicons/core-free-icons/PaintBoardIcon";
 import PreferenceHorizontalIcon from "@hugeicons/core-free-icons/PreferenceHorizontalIcon";
 import Search01Icon from "@hugeicons/core-free-icons/Search01Icon";
+import StarIcon from "@hugeicons/core-free-icons/StarIcon";
 import TableIcon from "@hugeicons/core-free-icons/TableIcon";
 import TextFontIcon from "@hugeicons/core-free-icons/TextFontIcon";
 import TextIcon from "@hugeicons/core-free-icons/TextIcon";
@@ -48,6 +49,13 @@ export const sectionGroups: ReadonlyArray<
         label: "Colors",
         icon: PaintBoardIcon,
         description: "The brand's color tokens and their pairings, in light and dark.",
+      },
+      {
+        id: "iconography",
+        label: "Iconography",
+        icon: StarIcon,
+        description:
+          "The Atlas mark and downloadable SVG icons, from stars and moons to black holes and wormholes.",
       },
       {
         id: "layout",

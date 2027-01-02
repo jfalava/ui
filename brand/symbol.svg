@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>jfalava · Atlas</title>
+  <defs>
+    <clipPath id="sky"><circle cx="64" cy="64" r="64"/></clipPath>
+    <linearGradient id="sun" x2="0" y2="1">
+      <stop stop-color="#f5d18e"/>
+      <stop offset="1" stop-color="#c1985f"/>
+    </linearGradient>
+  </defs>
+  <g clip-path="url(#sky)" fill="#1f1f2a">
+    <circle cx="64" cy="64" r="64"/>
+    <g fill="none" stroke="#c1985f" stroke-width="1.5">
+      <circle cx="64" cy="59" r="42"/>
+      <path d="M12 59 64 10 116 59 64 108Z M12 59H116"/>
+    </g>
+    <path fill="#f5d18e" d="M64 3Q65 14 75 15Q65 16 64 27Q63 16 53 15Q63 14 64 3ZM12 55l4 4-4 4-4-4ZM116 55l4 4-4 4-4-4Z"/>
+    <circle cx="64" cy="59" r="28" fill="url(#sun)"/>
+    <path stroke="#1f1f2a" stroke-width="2.5" d="M35 61H93M35 67H93M38 73H90M42 79H86M46 85H82"/>
+    <circle cx="86" cy="39" r="9" stroke="#f5d18e" stroke-width="2"/>
+    <g stroke="#c1985f" stroke-width="2.5">
+      <path d="M0 89C52 109 77 62 132 77V132H0Z"/>
+      <path fill="none" d="M0 96C52 116 77 69 132 84M0 103C52 123 77 76 132 91"/>
+      <path fill="#131217" stroke="#f5d18e" d="M-2 79C45 78 70 118 130 109V132H-2Z"/>
+      <path fill="none" d="M0 86C45 85 70 125 130 116M0 93C45 92 70 132 130 123"/>
+      <path fill="#131217" d="M0 129C49 130 85 83 130 86V132H0Z"/>
+      <path fill="none" d="M0 136C49 137 85 90 130 93M0 143C49 144 85 97 130 100"/>
+    </g>
+  </g>
+</svg>

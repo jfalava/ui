@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>Atlas · Binary</title>
+  <circle cx="64" cy="64" r="64" fill="#1f1f2a"/>
+  <g transform="rotate(-35 64 64)">
+    <g fill="none" stroke="#c1985f" stroke-width="2">
+      <ellipse cx="64" cy="64" rx="54" ry="37"/>
+      <ellipse cx="64" cy="64" rx="54" ry="45" stroke-dasharray="2 5"/>
+      <circle cx="39" cy="64" r="22"/>
+      <circle cx="92" cy="64" r="16"/>
+    </g>
+    <circle cx="39" cy="64" r="16" fill="#f5d18e"/>
+    <circle cx="92" cy="64" r="10" fill="#c1985f"/>
+    <path fill="#f5d18e" d="M64 18l7 9-7 9-7-9ZM64 92l7 9-7 9-7-9Z"/>
+  </g>
+</svg>

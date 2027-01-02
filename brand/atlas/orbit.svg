@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>Atlas · Orbit</title>
+  <circle cx="64" cy="64" r="64" fill="#1f1f2a"/>
+  <g transform="rotate(-27 64 64)">
+    <ellipse cx="64" cy="64" rx="57" ry="14" fill="none" stroke="#c1985f" stroke-width="3"/>
+    <circle cx="64" cy="64" r="33" fill="#f5d18e"/>
+    <path stroke="#1f1f2a" stroke-width="3" d="M30 60H98M30 67H98M32 74H96M34 81H94M39 88H89M47 95H81"/>
+    <path d="M7 64a57 14 0 0 0 114 0" fill="none" stroke="#1f1f2a" stroke-width="9"/>
+    <path d="M7 64a57 14 0 0 0 114 0" fill="none" stroke="#c1985f" stroke-width="3"/>
+  </g>
+  <path fill="#f5d18e" d="M31 15Q32 28 45 29Q32 30 31 43Q30 30 17 29Q30 28 31 15ZM100 84l6 6-6 6-6-6ZM88 102l3 3-3 3-3-3Z"/>
+</svg>

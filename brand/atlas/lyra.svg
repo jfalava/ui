@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>Atlas · Lyra</title>
+  <circle cx="64" cy="64" r="64" fill="#1f1f2a"/>
+  <g fill="none" stroke="#c1985f" stroke-width="2">
+    <circle cx="64" cy="64" r="52"/>
+    <circle cx="64" cy="64" r="43" stroke-dasharray="1 6"/>
+    <path d="M73 28 46 44 34 81 73 98 89 60 46 44M89 60 73 28"/>
+  </g>
+  <path fill="#f5d18e" d="M73 10Q74 27 91 28Q74 29 73 46Q72 29 55 28Q72 27 73 10ZM46 36l8 8-8 8-8-8ZM34 74l7 7-7 7-7-7ZM73 90l8 8-8 8-8-8ZM89 53l7 7-7 7-7-7Z"/>
+  <path fill="#c1985f" d="M60 66l4 4-4 4-4-4ZM31 54l3 3-3 3-3-3ZM94 77l3 3-3 3-3-3Z"/>
+</svg>

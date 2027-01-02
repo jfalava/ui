@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>Atlas · Gamma-Ray Burst</title>
+  <circle cx="64" cy="64" r="64" fill="#efe2c9"/>
+  <g transform="rotate(-34 64 64)">
+    <g stroke="#806038" stroke-width="2.5" fill="none">
+      <path d="M45 64 98 29M45 64 98 99M45 64 106 44M45 64 106 84M17 39Q-1 64 17 89M25 44Q10 64 25 84"/>
+      <path d="M65 51Q76 64 65 77M80 41Q98 64 80 87M95 32Q120 64 95 96"/>
+    </g>
+    <path fill="#211818" d="M44 29Q46 54 53 57L116 53 100 62 122 64 100 66 116 75 53 71Q46 74 44 99Q42 66 16 64Q42 62 44 29Z"/>
+    <circle cx="44" cy="64" r="6" fill="#efe2c9"/>
+  </g>
+  <circle cx="64" cy="64" r="63" fill="none" stroke="#b09567" stroke-width="2"/>
+</svg>

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>Atlas · Star</title>
+  <circle cx="64" cy="64" r="64" fill="#efe2c9"/>
+  <g fill="none" stroke="#806038" stroke-width="2">
+    <circle cx="64" cy="64" r="42"/>
+    <path d="M64 12 116 64 64 116 12 64Z"/>
+  </g>
+  <path fill="#806038" d="M64 6l6 6-6 6-6-6ZM64 110l6 6-6 6-6-6ZM12 58l6 6-6 6-6-6ZM116 58l6 6-6 6-6-6Z"/>
+  <path fill="#211818" d="M64 27Q67 61 101 64Q67 67 64 101Q61 67 27 64Q61 61 64 27Z"/>
+  <circle cx="64" cy="64" r="63" fill="none" stroke="#b09567" stroke-width="2"/>
+</svg>

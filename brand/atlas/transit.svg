@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>Atlas · Transit</title>
+  <circle cx="64" cy="64" r="64" fill="#1f1f2a"/>
+  <g transform="rotate(-36 64 64)">
+    <circle cx="64" cy="64" r="46" stroke="#c1985f" stroke-width="2" fill="none"/>
+    <circle cx="64" cy="64" r="38" fill="#f5d18e"/>
+    <path d="M18 64H110" stroke="#1f1f2a" stroke-width="2" stroke-dasharray="3 4"/>
+    <g fill="#1f1f2a">
+      <circle cx="36" cy="64" r="7"/>
+      <circle cx="64" cy="64" r="9"/>
+      <circle cx="92" cy="64" r="7"/>
+    </g>
+    <path fill="#c1985f" d="M8 64l8-6v12ZM120 64l-8 6V58Z"/>
+  </g>
+  <path fill="#f5d18e" d="M24 17l6 8-6 8-6-8ZM101 93l5 6-5 6-5-6Z"/>
+</svg>

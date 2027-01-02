@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>Atlas · Cosmic Web</title>
+  <circle cx="64" cy="64" r="64" fill="#efe2c9"/>
+  <g stroke="#806038" fill="none" stroke-width="2">
+    <circle cx="64" cy="64" r="52"/>
+    <path d="M13 55 33 38 49 14M33 38 82 15 94 46 115 57M33 38 23 96 55 85 82 113M55 85 49 114M55 85 100 93 94 46 55 85 33 38 94 46M100 93 115 57"/>
+    <path d="M33 38Q59 56 94 46Q63 56 55 85Q57 58 33 38ZM23 96Q40 73 33 38M94 46Q82 77 100 93M33 38Q70 35 82 15"/>
+  </g>
+  <path fill="#211818" d="M33 23Q34 37 48 38Q34 39 33 53Q32 39 18 38Q32 37 33 23ZM55 68Q56 84 72 85Q56 86 55 102Q54 86 38 85Q54 84 55 68ZM94 34l9 12-9 12-9-12ZM100 87l5 6-5 6-5-6ZM82 10l5 5-5 5-5-5ZM23 91l5 5-5 5-5-5Z"/>
+  <circle cx="64" cy="64" r="63" fill="none" stroke="#b09567" stroke-width="2"/>
+</svg>

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>Atlas · Moon</title>
+  <circle cx="64" cy="64" r="64" fill="#efe2c9"/>
+  <circle cx="64" cy="64" r="54" fill="none" stroke="#806038" stroke-width="2" stroke-dasharray="2 5"/>
+  <path fill="#211818" d="M60 20A44 44 0 1 0 108 68A37 37 0 0 1 60 20Z"/>
+  <path fill="none" stroke="#806038" stroke-width="2.5" d="M43 36A38 38 0 0 0 92 85M37 51A32 32 0 0 0 77 91"/>
+  <path fill="#211818" d="M81 27Q83 43 99 45Q83 47 81 63Q79 47 63 45Q79 43 81 27ZM95 26l3 3-3 3-3-3Z"/>
+  <circle cx="64" cy="64" r="63" fill="none" stroke="#b09567" stroke-width="2"/>
+</svg>

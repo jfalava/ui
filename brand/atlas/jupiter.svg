@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>Atlas · Jupiter</title>
+  <circle cx="64" cy="64" r="64" fill="#1f1f2a"/>
+  <g transform="rotate(13 64 64)">
+    <clipPath id="planet"><circle cx="64" cy="64" r="43"/></clipPath>
+    <g clip-path="url(#planet)" fill="#f5d18e">
+      <circle cx="64" cy="64" r="43"/>
+      <path fill="#c1985f" d="M17 39Q64 48 111 39V56Q64 62 17 56ZM17 71Q64 64 111 71V90Q64 82 17 90Z"/>
+      <path fill="none" stroke="#1f1f2a" stroke-width="3" d="M20 30Q64 38 108 30M16 40Q64 49 112 40M18 50Q64 56 110 50M18 61Q64 66 110 61M16 75C49 78 50 64 76 66S96 75 112 75M18 84C47 79 57 91 76 90S101 81 110 83M24 99Q64 93 104 99"/>
+      <ellipse cx="76" cy="78" rx="13" ry="6" stroke="#1f1f2a" stroke-width="3"/>
+    </g>
+  </g>
+  <circle cx="25" cy="28" r="5" fill="#f5d18e"/>
+  <circle cx="105" cy="95" r="4" fill="#c1985f"/>
+  <circle cx="94" cy="108" r="2.5" fill="#f5d18e"/>
+</svg>

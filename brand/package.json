@@ -1,6 +1,6 @@
 {
   "name": "@jfalava/ui-brand",
-  "version": "0.6.4",
+  "version": "0.6.5",
   "description": "jfalava's brand: color, glyphs and fonts.",
   "license": "MIT AND OFL-1.1",
   "repository": {
@@ -15,6 +15,9 @@
     "grain.css",
     "paper.png",
     "charcoal.png",
+    "symbol.svg",
+    "atlas",
+    "day",
     "base.css",
     "classes.css",
     "tailwind.css",
@@ -37,6 +40,9 @@
     "./tokens.css": "./tokens.css",
     "./fonts.css": "./fonts.css",
     "./grain.css": "./grain.css",
+    "./symbol.svg": "./symbol.svg",
+    "./atlas/*": "./atlas/*",
+    "./day/*": "./day/*",
     "./base.css": "./base.css",
     "./classes.css": "./classes.css",
     "./tailwind.css": "./tailwind.css",
@@ -50,8 +56,10 @@
     "access": "public"
   },
   "scripts": {
+    "atlas": "bun scripts/atlas.ts",
+    "atlas:check": "bun scripts/atlas.ts --check",
     "build:npm": "rm -f *.tgz && bun pm pack --ignore-scripts --quiet",
-    "check": "bun run lint && bun run format:check && bun run typecheck && bun run test && bun run tokens:check",
+    "check": "bun run lint && bun run format:check && bun run typecheck && bun run test && bun run tokens:check && bun run atlas:check",
     "fix": "bun run lint:fix && bun run format",
     "format": "oxfmt",
     "format:check": "oxfmt --check",

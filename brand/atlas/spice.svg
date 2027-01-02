@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>Atlas · Spice</title>
+  <circle cx="64" cy="64" r="64" fill="#1f1f2a"/>
+  <path fill="#c1985f" d="M10 67Q64 6 118 67Q64 13 10 67ZM10 71Q64 126 118 71Q64 113 10 71Z"/>
+  <path fill="#f5d18e" d="M10 68Q64 13 118 68Q64 118 10 68ZM19 68Q64 108 109 68Q64 24 19 68Z" fill-rule="evenodd"/>
+  <circle cx="64" cy="67" r="21" fill="#c1985f"/>
+  <circle cx="64" cy="67" r="15" fill="#1f1f2a"/>
+  <path fill="#f5d18e" d="M64 53 71 67 64 81 57 67ZM64 8l6 11-6 11-6-11ZM37 22l4 5-4 5-4-5ZM91 22l4 5-4 5-4-5ZM64 104l5 7-5 7-5-7Z"/>
+  <g fill="#c1985f">
+    <circle cx="49" cy="16" r="2"/><circle cx="78" cy="14" r="2"/>
+    <circle cx="25" cy="39" r="2.5"/><circle cx="101" cy="39" r="2.5"/>
+    <circle cx="39" cy="101" r="2"/><circle cx="50" cy="108" r="3"/>
+    <circle cx="89" cy="101" r="2"/><circle cx="78" cy="108" r="3"/>
+  </g>
+</svg>

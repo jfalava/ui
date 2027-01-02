@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>Atlas · Magnetar</title>
+  <circle cx="64" cy="64" r="64" fill="#1f1f2a"/>
+  <g fill="none" stroke="#c1985f" stroke-width="2.5">
+    <path id="field" d="M51 51C0 40 43 -2 64 14S128 38 77 51M54 48C24 29 51 14 64 24S104 38 74 48M59 46Q48 32 64 34T69 46"/>
+    <use href="#field" transform="rotate(90 64 64)"/>
+    <use href="#field" transform="rotate(180 64 64)"/>
+    <use href="#field" transform="rotate(270 64 64)"/>
+  </g>
+  <circle cx="64" cy="64" r="21" fill="#f5d18e" stroke="#1f1f2a" stroke-width="3"/>
+  <path fill="#1f1f2a" d="M70 47 52 67H62L58 81 76 60H66Z"/>
+</svg>
