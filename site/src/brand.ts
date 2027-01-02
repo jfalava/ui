@@ -5,7 +5,138 @@ import type { Html } from "effect/ui/html";
 import { section, specimen } from "./parts.ts";
 import type { OpenSection } from "./parts.ts";
 
-/** The brand's own sections: its type, colours and layout, all from @jfalava/ui-brand. */
+/** The brand's own sections, all from @jfalava/ui-brand. */
+
+// Keep the SVGs as files so the gallery and downloads use the exact package artwork.
+const artwork = import.meta.glob<string>(
+  ["./symbol.svg", "./atlas/*.svg", "./day/symbol.svg", "./day/atlas/*.svg"],
+  { base: "../../brand", eager: true, import: "default", query: "?no-inline" },
+);
+
+const atlas = Object.entries({
+  symbol: "Atlas",
+  star: "Star",
+  sun: "Sun",
+  eclipse: "Eclipse",
+  moon: "Moon",
+  comet: "Comet",
+  ornithopter: "Ornithopter",
+  orbit: "Orbit",
+  lyra: "Lyra",
+  binary: "Binary Stars",
+  "black-hole": "Black Hole",
+  heighliner: "Heighliner",
+  pulsar: "Pulsar",
+  supernova: "Supernova",
+  galaxy: "Spiral Galaxy",
+  quasar: "Quasar",
+  crysknife: "Crysknife",
+  magnetar: "Magnetar",
+  nebula: "Nebula",
+  lens: "Einstein Ring",
+  spice: "Spice",
+  jupiter: "Jupiter",
+  transit: "Transit",
+  pleiades: "Pleiades",
+  "gom-jabbar": "Gom Jabbar",
+  flare: "Solar Flare",
+  wormhole: "Wormhole",
+  foldspace: "Foldspace",
+  waves: "Gravitational Waves",
+  tidal: "Tidal Disruption",
+  kilonova: "Kilonova",
+  sandworm: "Sandworm",
+  web: "Cosmic Web",
+  gamma: "Gamma-Ray Burst",
+  echo: "Light Echo",
+  thumper: "Thumper",
+  frb: "Fast Radio Burst",
+}).map(([id, name]) => {
+  const path = id === "symbol" ? "symbol.svg" : `atlas/${id}.svg`;
+  const day = artwork[`./day/${path}`];
+  const night = artwork[`./${path}`];
+  if (!day || !night) {
+    throw new Error(`Missing Atlas artwork for ${path}`);
+  }
+  return { id, name, path, day, night };
+});
+
+export const iconographySection = <M>(h: Html.H<M>, open: OpenSection<M>) =>
+  section(h, {
+    open,
+    id: "iconography",
+    title: "Iconography",
+    description:
+      "Atlas Day pairs ink and brass with paper. Atlas Night pairs gold with slate. Select a mark to download the SVG you see, or choose Day or Night below it.",
+    content: h.div.class("@container max-w-4xl").children(
+      h.div.class("grid grid-cols-2 gap-3 @xl:grid-cols-4").children(
+        atlas.map(({ id, name, path, day, night }) =>
+          h.div
+            .key(path)
+            .class(
+              "relative flex flex-col rounded-lg border border-border bg-card p-3 hover:border-action first:col-span-2 @xl:first:row-span-2",
+            )
+            .children(
+              h.div
+                .class("grid grow place-items-center py-4")
+                .children(
+                  h.div
+                    .class(id === "symbol" ? "relative w-3/4 max-w-72" : "relative w-1/2 max-w-24")
+                    .children(
+                      h.img
+                        .attrs({ src: night, alt: "", loading: "lazy" })
+                        .class("aspect-square w-full dark:opacity-0"),
+                      h.img
+                        .attrs({ src: day, alt: "", loading: "lazy" })
+                        .class("absolute inset-0 aspect-square w-full opacity-0 dark:opacity-100"),
+                    ),
+                ),
+              h.span.class("text-sm font-semibold wrap-anywhere").children(name),
+              h.code
+                .class("mt-1 text-xs text-muted-foreground")
+                .children(
+                  path.slice(0, path.lastIndexOf("/") + 1),
+                  h.span
+                    .class("inline-block max-w-full wrap-anywhere")
+                    .children(path.slice(path.lastIndexOf("/") + 1)),
+                ),
+              h.div
+                .class("-mx-1 -mb-2 mt-2 grid grid-cols-2 border-t border-border text-sm")
+                .children(
+                  (["Day", "Night"] as const).map((mode) =>
+                    h.a
+                      .key(mode)
+                      .attrs({
+                        href: mode === "Day" ? day : night,
+                        download: `atlas-${id}-${mode.toLowerCase()}.svg`,
+                        "aria-label": `Download ${name} ${mode} SVG`,
+                      })
+                      .class(
+                        mode === "Night"
+                          ? "font-semibold after:absolute after:inset-0 dark:font-normal dark:after:hidden"
+                          : "dark:font-semibold dark:after:absolute dark:after:inset-0",
+                      )
+                      .children(
+                        h.span
+                          .class("relative z-10 block rounded-md py-2 text-center hover:bg-muted")
+                          .children(`${mode} ↓`),
+                      ),
+                  ),
+                ),
+            ),
+        ),
+      ),
+      h.p
+        .class("mt-4 text-sm text-muted-foreground")
+        .children(
+          "For Day, prefix each path with ",
+          h.code.class("wrap-anywhere").children("@jfalava/ui-brand/day/"),
+          ". For Night, use ",
+          h.code.class("wrap-anywhere").children("@jfalava/ui-brand/"),
+          ". Each SVG works without fonts or stylesheets.",
+        ),
+    ),
+  });
 
 const families = [
   {

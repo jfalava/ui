@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>Atlas · Black Hole</title>
+  <circle cx="64" cy="64" r="64" fill="#efe2c9"/>
+  <g transform="rotate(-12 64 64)">
+    <circle cx="64" cy="64" r="28" fill="#dac6a1" stroke="#806038" stroke-width="2"/>
+    <g fill="none" stroke="#806038" stroke-width="2.5">
+      <path d="M9 57C34 56 22 22 64 22S94 56 119 57M11 78C31 79 36 101 64 101S97 79 117 78"/>
+      <path d="M7 71Q64 88 121 71M12 77Q64 95 116 77"/>
+    </g>
+    <path fill="#211818" d="M5 64C42 60 26 29 64 29S86 60 123 64Q64 82 5 64ZM35 65Q64 69 93 65C83 55 89 35 64 35S45 55 35 65Z" fill-rule="evenodd"/>
+  </g>
+  <path fill="#211818" d="M23 28l4 6 6 4-6 3-4 7-3-7-7-3 7-4ZM99 84l5 5-5 5-5-5ZM84 101l3 3-3 3-3-3Z"/>
+  <circle cx="64" cy="64" r="63" fill="none" stroke="#b09567" stroke-width="2"/>
+</svg>

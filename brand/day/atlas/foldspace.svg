@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>Atlas · Foldspace</title>
+  <circle cx="64" cy="64" r="64" fill="#efe2c9"/>
+  <g fill="none" stroke="#806038" stroke-width="2.5" stroke-linejoin="round">
+    <path id="fold" d="M10 52 48 17 99 34 64 64 10 52ZM21 42 74 55M31 33 85 46M42 23 94 38M25 55 62 22M39 58 76 26M53 61 89 31"/>
+    <use href="#fold" transform="rotate(180 64 64)"/>
+    <path d="M10 52 29 94M99 34 118 76"/>
+  </g>
+  <path d="M29 94 99 34" stroke="#211818" stroke-width="3" stroke-dasharray="4 5"/>
+  <path fill="#211818" stroke="#efe2c9" stroke-width="2" d="M29 77Q30 93 46 94Q30 95 29 111Q28 95 12 94Q28 93 29 77ZM99 17Q100 33 116 34Q100 35 99 51Q98 35 82 34Q98 33 99 17ZM64 46 75 64 64 82 53 64Z"/>
+  <circle cx="64" cy="64" r="63" fill="none" stroke="#b09567" stroke-width="2"/>
+</svg>

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>Atlas · Eclipse</title>
+  <circle cx="64" cy="64" r="64" fill="#efe2c9"/>
+  <circle cx="64" cy="64" r="48" fill="none" stroke="#806038" stroke-width="2"/>
+  <path stroke="#806038" stroke-width="2" d="M24 104 104 24"/>
+  <circle cx="60" cy="68" r="33" fill="#211818"/>
+  <circle cx="78" cy="50" r="26" fill="#efe2c9" stroke="#806038" stroke-width="3"/>
+  <path fill="#211818" d="M78 35Q79 49 93 50Q79 51 78 65Q77 51 63 50Q77 49 78 35ZM24 98l6 6-6 6-6-6ZM104 18l6 6-6 6-6-6Z"/>
+  <circle cx="64" cy="64" r="63" fill="none" stroke="#b09567" stroke-width="2"/>
+</svg>

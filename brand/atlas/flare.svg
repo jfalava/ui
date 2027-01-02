@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>Atlas · Solar Flare</title>
+  <circle cx="64" cy="64" r="64" fill="#1f1f2a"/>
+  <g transform="rotate(-38 64 64)">
+    <path fill="none" stroke="#c1985f" stroke-width="3" d="M30 78C24 13 109 0 97 79M37 75C33 21 99 15 91 72M45 70C41 32 87 22 85 70"/>
+    <path fill="#f5d18e" d="M44 75C66 45 92 19 73 8C109 18 76 51 70 74ZM18 88Q64 44 110 88Q64 61 18 88Z"/>
+    <path fill="none" stroke="#c1985f" stroke-width="3" d="M24 94Q64 69 104 94M30 101Q64 81 98 101M40 108Q64 95 88 108M53 114Q64 109 75 114"/>
+    <path fill="#f5d18e" d="M32 14l4 9 9 4-9 4-4 9-4-9-9-4 9-4ZM15 46l5 6-5 6-5-6ZM111 42l4 5-4 5-4-5Z"/>
+  </g>
+</svg>

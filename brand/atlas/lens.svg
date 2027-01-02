@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>Atlas · Einstein Ring</title>
+  <circle cx="64" cy="64" r="64" fill="#1f1f2a"/>
+  <g fill="none" stroke="#c1985f" stroke-width="2">
+    <circle cx="64" cy="64" r="52" stroke-dasharray="2 6.17"/>
+    <circle cx="64" cy="64" r="40"/>
+    <circle cx="64" cy="64" r="32" stroke-dasharray="32 18.27"/>
+  </g>
+  <g fill="#f5d18e">
+    <path id="arc" d="M28 47A40 40 0 0 1 91 34Q49 17 28 47Z"/>
+    <use href="#arc" transform="rotate(180 64 64)"/>
+    <path d="M64 43Q65 63 85 64Q65 65 64 85Q63 65 43 64Q63 63 64 43ZM24 52l6 12-6 12-6-12ZM104 52l6 12-6 12-6-12Z"/>
+  </g>
+</svg>

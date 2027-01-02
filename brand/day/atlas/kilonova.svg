@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>Atlas · Kilonova</title>
+  <circle cx="64" cy="64" r="64" fill="#efe2c9"/>
+  <g transform="rotate(-26 64 64)">
+    <g fill="none" stroke="#806038" stroke-width="2.5">
+      <path id="shell" d="M12 61C12 18 55 19 64 40S116 92 116 67M20 65C19 33 43 26 57 46M28 69Q26 45 47 47"/>
+      <use href="#shell" transform="rotate(180 64 64)"/>
+      <path d="M37 17 51 35M91 111 77 93M92 20 77 40M36 108 51 88"/>
+    </g>
+    <g fill="#211818">
+      <circle cx="46" cy="64" r="12"/>
+      <circle cx="82" cy="64" r="12"/>
+      <path d="M64 6 70 48 64 64 58 48ZM64 122 70 80 64 64 58 80ZM12 64l8-5 8 5-8 5ZM100 64l8-5 8 5-8 5Z"/>
+    </g>
+  </g>
+  <circle cx="64" cy="64" r="63" fill="none" stroke="#b09567" stroke-width="2"/>
+</svg>

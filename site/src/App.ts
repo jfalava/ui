@@ -81,7 +81,7 @@ import { Html, HtmlCommand } from "effect/ui/html";
 import { ListNavigation, Popover, Toaster, ToasterRelay } from "effect/ui/kit";
 
 import { cardsSection, packagesSection, terminalSection } from "./beyond.ts";
-import { colorsSection, layoutSection, typographySection } from "./brand.ts";
+import { colorsSection, iconographySection, layoutSection, typographySection } from "./brand.ts";
 import { ControlsDemo } from "./demos/ControlsDemo.ts";
 import { FolioDemo } from "./demos/FolioDemo.ts";
 import { LedgerDemo } from "./demos/LedgerDemo.ts";
@@ -763,6 +763,8 @@ const sectionView = (
       return typographySection(h, open);
     case "colors":
       return colorsSection(h, open);
+    case "iconography":
+      return iconographySection(h, open);
     case "layout":
       return layoutSection(h, open);
     case "controls":

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>Atlas · Gravitational Waves</title>
+  <circle cx="64" cy="64" r="64" fill="#1f1f2a"/>
+  <g transform="rotate(-30 64 64)">
+    <g fill="none" stroke="#c1985f" stroke-width="3">
+      <path id="wave" d="M56 11C24 11 6 44 10 68S38 113 67 105C102 95 99 47 77 48M54 22C23 24 12 59 25 79S70 102 78 83M53 33C30 36 24 62 37 76Q50 90 63 78"/>
+      <use href="#wave" transform="rotate(180 64 64)"/>
+    </g>
+    <circle cx="49" cy="64" r="10" fill="#f5d18e" stroke="#1f1f2a" stroke-width="4"/>
+    <circle cx="79" cy="64" r="10" fill="#f5d18e" stroke="#1f1f2a" stroke-width="4"/>
+  </g>
+</svg>

@@ -9,6 +9,22 @@ dark mode. Use `--jfa-heading` for titles, `--jfa-action` for gold actions and `
 for purple selections.
 Use `--jfa-border` for dividers and the stronger `--jfa-input` for field outlines.
 
+## Atlas iconography
+
+`@jfalava/ui-brand/symbol.svg` is the circular brand mark adapted from the Atlas share cards.
+Use it at 32 px or larger so the engraved sun and dunes stay distinct.
+The icons share its 128 × 128 canvas and transparent corners. Each SVG stands alone
+without fonts or CSS. Import `@jfalava/ui-brand/atlas/star.svg` or replace `star` with `sun`,
+`eclipse`, `moon`, `comet`, `ornithopter`, `orbit`, `lyra`, `binary`, `black-hole`, `heighliner`,
+`pulsar`, `supernova`, `galaxy`, `quasar`, `crysknife`, `magnetar`, `nebula`, `lens`, `spice`,
+`jupiter`, `transit`, `pleiades`, `gom-jabbar`, `flare`, `wormhole`, `foldspace`, `waves`, `tidal`, `kilonova`,
+`sandworm`, `web`, `gamma`, `echo`, `thumper` or `frb`.
+
+Those paths serve Atlas Night (gold on slate). For Atlas Day (ink and brass on paper), use
+`@jfalava/ui-brand/day/symbol.svg` or `@jfalava/ui-brand/day/atlas/star.svg` and the same filenames.
+Edit the Night originals, then run `bun run atlas` in `brand/` to regenerate `day/` from the
+artwork and `tokens.json`. `bun run atlas:check` checks that the two sets match.
+
 ## Without Tailwind
 
 ```css

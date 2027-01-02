@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>Atlas · Crysknife</title>
+  <circle cx="64" cy="64" r="64" fill="#efe2c9"/>
+  <circle cx="64" cy="64" r="47" fill="none" stroke="#806038" stroke-width="2" stroke-dasharray="2 5.38"/>
+  <g transform="rotate(45 64 64)">
+    <path fill="#211818" d="M57 38H71C70 66 71 95 64 123C57 100 55 80 57 38Z"/>
+    <path fill="#806038" d="M57 38H71L70 52Q63 55 57 64ZM69 53Q65 92 64 123Q70 97 69 53Z"/>
+    <path fill="none" stroke="#efe2c9" stroke-width="1.5" d="M57 41Q64 44 64 49Q64 44 71 41M57 48Q64 50 70 57M71 47Q64 50 57 58M64 52V62"/>
+    <path fill="#efe2c9" d="M64 58l2 3-2 3-2-3ZM64 66l1.5 2-1.5 2-1.5-2Z"/>
+    <path fill="#dfc9a2" stroke="#806038" stroke-width="2" d="M58 11H70Q68 24 71 37H57Q60 25 58 11Z"/>
+    <path fill="none" stroke="#806038" stroke-width="1.5" d="M59 15 68 21 60 27 69 33"/>
+    <path fill="#211818" stroke="#efe2c9" stroke-width="1.5" d="M56 15Q55 6 64 6Q73 6 72 15Q64 11 56 15ZM55 40 58 32Q64 36 70 32L73 40Q64 37 55 40Z"/>
+  </g>
+  <path fill="#211818" d="M38 24Q39 39 53 40Q39 41 38 56Q37 41 23 40Q37 39 38 24ZM88 76l6 8-6 8-6-8ZM75 94l3 4-3 4-3-4Z"/>
+  <circle cx="64" cy="64" r="63" fill="none" stroke="#b09567" stroke-width="2"/>
+</svg>

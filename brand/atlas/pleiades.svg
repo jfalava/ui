@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>Atlas · Pleiades</title>
+  <circle cx="64" cy="64" r="64" fill="#1f1f2a"/>
+  <g fill="none" stroke="#c1985f" stroke-width="2">
+    <circle cx="64" cy="64" r="53" stroke-dasharray="1 5"/>
+    <path d="M21 72 44 52 61 73 95 83 101 54 75 34 44 52M61 73 47 96"/>
+  </g>
+  <g fill="#f5d18e">
+    <path id="spark" d="M0-15Q1-1 14 0Q1 1 0 15Q-1 1-14 0Q-1-1 0-15Z" transform="translate(61 73)"/>
+    <use href="#spark" x="-17" y="-21"/>
+    <use href="#spark" x="14" y="-39"/>
+    <use href="#spark" x="34" y="10"/>
+    <path d="M21 63l7 9-7 9-7-9ZM47 88l6 8-6 8-6-8ZM101 46l6 8-6 8-6-8Z"/>
+  </g>
+  <path fill="#c1985f" d="M32 30l3 3-3 3-3-3ZM74 94l4 4-4 4-4-4ZM78 52l4 4-4 4-4-4ZM54 21l3 3-3 3-3-3Z"/>
+</svg>

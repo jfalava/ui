@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>Atlas · Heighliner</title>
+  <circle cx="64" cy="64" r="64" fill="#efe2c9"/>
+  <g transform="rotate(-26 64 64)">
+    <path d="M38 32 105 42C126 45 126 83 105 86L38 96Z" fill="#806038"/>
+    <path stroke="#efe2c9" stroke-width="3" fill="none" d="M38 40 113 48M38 51 119 55M38 64H122M38 77 119 73M38 88 113 80M63 35C88 40 88 88 63 93M88 39C111 42 111 86 88 89"/>
+    <ellipse cx="38" cy="64" rx="23" ry="32" fill="#dfc9a2" stroke="#211818" stroke-width="4"/>
+    <ellipse cx="40" cy="64" rx="16" ry="25" fill="none" stroke="#806038" stroke-width="2"/>
+    <path fill="#211818" d="M49 58 33 64 49 70 45 64ZM29 73l-14 4 14 4-3-4ZM20 60l-13 4 13 4-3-4Z"/>
+  </g>
+  <path fill="#211818" d="M32 15Q33 26 44 27Q33 28 32 39Q31 28 20 27Q31 26 32 15ZM98 85l5 6-5 6-5-6ZM81 100l3 4-3 4-3-4Z"/>
+  <circle cx="64" cy="64" r="63" fill="none" stroke="#b09567" stroke-width="2"/>
+</svg>

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>Atlas · Fast Radio Burst</title>
+  <circle cx="64" cy="64" r="64" fill="#1f1f2a"/>
+  <g stroke="#c1985f" stroke-width="2.5" fill="none">
+    <path id="signal" d="M14 55Q17 29 44 18M23 55Q26 35 45 27M32 55Q35 42 46 36M86 20Q110 31 114 55M85 29Q101 37 105 55M84 38Q94 43 96 55"/>
+    <use href="#signal" transform="rotate(180 64 64)"/>
+  </g>
+  <path fill="none" stroke="#f5d18e" stroke-width="3.5" stroke-linejoin="round" d="M9 64H31L36 57 41 75 48 42 55 96 64 10 72 115 80 48 86 76 92 60 97 64H119"/>
+</svg>

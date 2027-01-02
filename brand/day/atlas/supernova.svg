@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>Atlas · Supernova</title>
+  <circle cx="64" cy="64" r="64" fill="#efe2c9"/>
+  <g fill="none" stroke="#806038" stroke-width="2">
+    <circle cx="64" cy="64" r="47" stroke-dasharray="2 5.38"/>
+    <circle cx="64" cy="64" r="32"/>
+    <path d="M45 18 83 110M18 45 110 83M18 83 110 45M45 110 83 18"/>
+  </g>
+  <path fill="#806038" d="M26 26 64 48 102 26 80 64 102 102 64 80 26 102 48 64Z"/>
+  <path fill="#211818" d="M64 6Q69 59 122 64Q69 69 64 122Q59 69 6 64Q59 59 64 6Z"/>
+  <path fill="#efe2c9" d="M64 52 73 64 64 76 55 64Z"/>
+  <circle cx="64" cy="64" r="63" fill="none" stroke="#b09567" stroke-width="2"/>
+</svg>

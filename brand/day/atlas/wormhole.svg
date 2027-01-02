@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>Atlas · Wormhole</title>
+  <circle cx="64" cy="64" r="64" fill="#efe2c9"/>
+  <g fill="none" stroke="#806038" stroke-width="2.5">
+    <path d="M23 30Q83 64 23 98M39 30Q77 64 39 98M55 30Q68 64 55 98M73 30Q60 64 73 98M89 30Q51 64 89 98M105 30Q45 64 105 98"/>
+    <ellipse cx="64" cy="44" rx="22" ry="7"/>
+    <ellipse cx="64" cy="84" rx="22" ry="7"/>
+    <ellipse cx="64" cy="55" rx="13" ry="4"/>
+    <ellipse cx="64" cy="73" rx="13" ry="4"/>
+    <g stroke="#211818" stroke-width="3.5" fill="#dfc9a2">
+      <ellipse cx="64" cy="29" rx="42" ry="12"/>
+      <ellipse cx="64" cy="99" rx="42" ry="12"/>
+    </g>
+    <path d="M38 30Q64 19 90 30M38 100Q64 89 90 100"/>
+  </g>
+  <path fill="#211818" d="M23 49Q24 63 37 64Q24 65 23 79Q22 65 9 64Q22 63 23 49ZM105 49Q106 63 119 64Q106 65 105 79Q104 65 91 64Q104 63 105 49Z"/>
+  <circle cx="64" cy="64" r="63" fill="none" stroke="#b09567" stroke-width="2"/>
+</svg>

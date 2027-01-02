@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>Atlas · Gom Jabbar</title>
+  <circle cx="64" cy="64" r="64" fill="#efe2c9"/>
+  <g stroke="#806038" fill="#dfc9a2" stroke-width="2.5" stroke-linejoin="round">
+    <path d="M20 66 52 52 84 66V98L52 114 20 98Z"/>
+    <path d="M20 66 52 81 84 66M52 81V114M27 76 45 85V104L27 95Z"/>
+    <path fill="#dac6a1" d="M59 85 77 76V95L59 104Z"/>
+  </g>
+  <g transform="rotate(45 64 64)">
+    <path fill="#211818" stroke="#efe2c9" stroke-width="2" d="M60 36H68L65 77 64 86 63 77Z"/>
+    <path fill="#806038" d="M50 12Q64 5 78 12L75 32 64 45 53 32Z"/>
+    <path fill="#efe2c9" d="M54 15Q64 11 74 15L71 30 64 38 57 30Z"/>
+    <path fill="#211818" d="M64 16 69 24 64 32 59 24ZM50 11Q64 4 78 11V15Q64 9 50 15Z"/>
+  </g>
+  <path fill="#211818" d="M34 19Q35 30 46 31Q35 32 34 43Q33 32 22 31Q33 30 34 19ZM103 61l6 8-6 8-6-8ZM96 84l3 4-3 4-3-4Z"/>
+  <circle cx="64" cy="64" r="63" fill="none" stroke="#b09567" stroke-width="2"/>
+</svg>
